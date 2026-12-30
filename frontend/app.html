@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link
+      rel="icon"
+      type="image/x-icon"
+      href="/favicon.ico"
+      sizes="48x48 32x32 16x16"
+    />
+    <link rel="mask-icon" href="/logo-mask.svg" color="#c91d60" />
+    <link rel="apple-touch-icon" href="/favicon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#f6f2f7"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#120a1e"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <script>
+      // Runs before first paint, so a dark-mode visitor never sees the page in light while the
+      // bundle loads. ThemeProvider's effect takes over on mount and stays the source of truth;
+      // this only sets the class early.
+      (function () {
+        try {
+          var stored = localStorage.getItem("axonia-theme");
+          var dark =
+            stored === "dark" ||
+            (stored !== "light" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("theme-dark");
+        } catch (error) {
+          // A blocked storage API is not a reason to fail to render.
+        }
+        // A ceremony handed off across a reload (ceremony-handoff.ts) opens on its dark stage.
+        try {
+          var ceremony = JSON.parse(sessionStorage.getItem("axonia.ceremony"));
+          var path = location.pathname;
+          var reduced = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          if (
+            ceremony &&
+            Date.now() - ceremony.at < 60000 &&
+            (path === "/" || path === "/communities/" + ceremony.slug) &&
+            !reduced
+          ) {
+            document.documentElement.classList.add("ceremony-arrival");
+          }
+        } catch (error) {
+          // No stage then, only the page.
+        }
+      })();
+    </script>
+    <style>
+      html.theme-dark {
+        background: #120a1e;
+        color-scheme: dark;
+      }
+      html.ceremony-arrival:has(#root:empty),
+      html.ceremony-arrival:has(#root:empty) body {
+        background: #0a0513;
+      }
+    </style>
+    <title>axonia</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/cloud/main.tsx"></script>
+  </body>
+</html>

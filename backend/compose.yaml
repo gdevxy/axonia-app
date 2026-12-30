@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: ghcr.io/railwayapp-templates/postgres-ssl:18
+    container_name: axonia-postgres
+    environment:
+      POSTGRES_DB: axonia
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      # The Railway image refuses a PGDATA outside its volume path; this is production's layout.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d axonia"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    # Built from backend/redis/ rather than the stock image so a local run exercises the same
+    # maxmemory policy, persistence settings and listener as production.
+    build: ./redis
+    container_name: axonia-redis
+    environment:
+      # Mirrors the local-constant convention application.properties uses for the edge secret:
+      # a committed value that is obviously local, never a blank that could pass for real config.
+      REDIS_PASSWORD: local-dev-redis-password
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "local-dev-redis-password", "--no-auth-warning", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:v1.28
+    container_name: axonia-mailpit
+    environment:
+      # Bind the SMTP and web listeners to the container only; nothing here relays onward,
+      # so a local invitation can never leave this machine for a real mailbox.
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4-2
+    container_name: axonia-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      GOOGLE_AXONIA_CLIENT_ID: ${GOOGLE_AXONIA_CLIENT_ID:?set it in backend/.env or export it}
+      GOOGLE_AXONIA_CLIENT_SECRET: ${GOOGLE_AXONIA_CLIENT_SECRET:?set it in backend/.env or export it}
+      # The github IdP is disabled in the realm until axonia has a live domain.
+      # No placeholder value: an unset var must never look like a real client id.
+      GITHUB_AXONIA_CLIENT_ID: ${GITHUB_AXONIA_CLIENT_ID:-}
+      GITHUB_AXONIA_CLIENT_SECRET: ${GITHUB_AXONIA_CLIENT_SECRET:-}
+      # The dev twin of the Dockerfile's production realm list for the extension's identity cookie.
+      KC_SPI_COOKIE__AXONIA_IDENTITY_COOKIE__REALMS: axonia-dev
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./keycloak/axonia-dev-realm.json:/opt/keycloak/data/import/axonia-dev-realm.json:ro
+      - ./keycloak/customer-acme-realm.json:/opt/keycloak/data/import/customer-acme-realm.json:ro
+      - ./keycloak/themes/axonia:/opt/keycloak/themes/axonia:ro
+      # Built by `cd backend/keycloak/extension && mvn package`, and by the backend gate. Without it
+      # the local stack behaves like Keycloak did before roadmap 0074, which is the worst kind of
+      # local stack: one that verifies a fix nobody actually loaded.
+      - ./keycloak/extension/target/axonia-keycloak-linking.jar:/opt/keycloak/providers/axonia-keycloak-linking.jar:ro
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

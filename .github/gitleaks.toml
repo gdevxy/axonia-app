@@ -1,0 +1,78 @@
+# gitleaks' own rules, over the tree and every commit. The end-to-end stack's settings and
+# its client metadata server are stand-ins by design and allowed whole; every other allowance is one published test
+# value in the one file that holds it, so the same value anywhere else, or any other value in that file, still fails.
+# Those sit on the rule that finds them: a global allowlist naming a path skips the whole file in a `dir` scan, whatever
+# its condition, so a second value in that file would pass unseen.
+title = "axonia"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The end-to-end stack's stand-in settings and its client metadata server"
+paths = [
+  '''^deploy/test/e2e\.env$''',
+  '''^deploy/test/cimd/''',
+]
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Azurite's published development account key"
+condition = "AND"
+paths = ['''^backend/core/src/test/java/dev/axonia/media/adapter/out/storage/AzureBlobMediaStorageTest\.java$''']
+regexTarget = "secret"
+regexes = ['''^Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==$''']
+
+[[rules.allowlists]]
+description = "The DEV profile's settings key, base64 of dev-local-settings-key-32-bytes!"
+condition = "AND"
+paths = ['''^backend/selfhosted-app/src/main/resources/application-DEV\.properties$''']
+regexTarget = "secret"
+regexes = ['''^ZGV2LWxvY2FsLXNldHRpbmdzLWtleS0zMi1ieXRlcyE=$''']
+
+[[rules.allowlists]]
+description = "The test DEV profile's settings key, base64 of test-local-settings-key-32bytes!"
+condition = "AND"
+paths = ['''^backend/selfhosted-app/src/test/resources/application-DEV\.properties$''']
+regexTarget = "secret"
+regexes = ['''^dGVzdC1sb2NhbC1zZXR0aW5ncy1rZXktMzJieXRlcyE=$''']
+
+[[rules.allowlists]]
+description = "A settings key of the wrong length, base64 of not-32-bytes"
+condition = "AND"
+paths = ['''^backend/selfhosted-app/src/test/java/dev/axonia/installation/configuration/InstallationConfigurationTest\.java$''']
+regexTarget = "secret"
+regexes = ['''^bm90LTMyLWJ5dGVz$''']
+
+[[rules.allowlists]]
+description = "A rotated settings key, base64 of new-rotated-settings-key-32bytes"
+condition = "AND"
+paths = ['''^backend/selfhosted-app/src/test/java/dev/axonia/installation/adapter/out/communication/MailServerAcrossInstancesTest\.java$''']
+regexTarget = "secret"
+regexes = ['''^bmV3LXJvdGF0ZWQtc2V0dGluZ3Mta2V5LTMyYnl0ZXM=$''']
+
+[[rules.allowlists]]
+description = "A personal access token shown once in a dialog test"
+condition = "AND"
+paths = ['''^frontend/src/features/agent/ui/CreateTokenDialog\.test\.tsx$''']
+regexTarget = "secret"
+regexes = ['''^axp_secret123$''']
+
+[[rules.allowlists]]
+description = "A sealed mail password in the mail server card's test helpers"
+condition = "AND"
+paths = ['''^frontend/src/selfhosted/features/mail-server/domain/mail-server\.test-helpers\.ts$''']
+regexTarget = "secret"
+regexes = ['''^v1\.1790950331\.qlAAYzgI0iY2zhAsxRT_eTov4_Gs8lSR_NHX18HN0Nw$''']
+
+[[rules]]
+id = "kubernetes-secret-yaml"
+
+[[rules.allowlists]]
+description = "The chart's test settings key, base64 of CURRENT"
+condition = "AND"
+paths = ['''^deploy/helm/axonia/tests/settings_key_test\.yaml$''']
+regexTarget = "secret"
+regexes = ['''^AXONIA_SETTINGS_KEY: Q1VSUkVOVA==$''']

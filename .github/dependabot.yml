@@ -1,0 +1,152 @@
+version: 2
+
+updates:
+  # GitHub Actions used by every workflow in .github/workflows and every local action
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/frontend-setup"]
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - github-actions
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Backend: Java 26 / Spring Boot / Maven
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - backend
+    ignore:
+      # The Logback appender has no non-alpha release, and its version is welded to
+      # the OpenTelemetry SDK version Spring Boot's BOM manages: 2.34.0-alpha is
+      # built on opentelemetry-bom 1.68.0, which is what Boot 4.2.0 ships. Anything
+      # newer drags opentelemetry-api-incubator ahead of the managed SDK and the SDK
+      # dies at runtime on a missing incubator class. Lift together with the Boot
+      # bump that moves its opentelemetry-bom; see the note in backend/pom.xml.
+      - dependency-name: "io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0"
+        versions: [">=2.35.0-alpha"]
+    groups:
+      # Only versions you actually declare in pom.xml get bumped. Transitive
+      # deps pinned by the Spring Boot BOM (JUnit, Mockito, AssertJ,
+      # Testcontainers, ...) are not managed here and move only when the BOM does.
+      backend:
+        patterns:
+          - "*"
+
+  # Frontend: Vite + React 19 + TypeScript (pnpm, lockfileVersion 9)
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - frontend
+    # pnpm 11 rejects any lockfile entry younger than minimumReleaseAge (1 day),
+    # so a PR proposing a just-published version fails `pnpm install` in CI.
+    # Waiting 3 days keeps every proposal comfortably outside that window.
+    cooldown:
+      default-days: 3
+    ignore:
+      # The ESLint plugin set is still on the ESLint 9 rule context API:
+      # eslint-plugin-react 7.37.5 crashes on ESLint 10 with
+      # "contextOrFilename.getFilename is not a function", and react/import/jsx-a11y
+      # all peer-cap at ^9. Lift once those plugins declare ESLint 10 support.
+      - dependency-name: "eslint"
+        versions: [">=10.0.0"]
+      - dependency-name: "@eslint/js"
+        versions: [">=10.0.0"]
+      # typescript-eslint 8.x peers on typescript <6.1.0 and hard-fails at load
+      # with "typescript-eslint does not support TS 7.0". Tracked upstream in
+      # typescript-eslint#10940; lift once a release supports TS >=7.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
+      # jsdom 30.1 renamed the Blob internal that vitest's jsdom environment reads,
+      # so every URL.createObjectURL call throws "Cannot read properties of undefined
+      # (reading '_buffer')" (vitest#11336, open). 30.1.x also stops Element.closest
+      # matching camelCase SVG tags such as "clipPath". Lift once vitest ships the fix
+      # and the full frontend suite passes on the newest jsdom.
+      - dependency-name: "jsdom"
+        versions: [">=30.1.0"]
+    groups:
+      frontend:
+        patterns:
+          - "*"
+
+  # Edge: Cloudflare Worker (pnpm, lockfileVersion 9)
+  - package-ecosystem: npm
+    directory: /edge
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - edge
+    cooldown:
+      default-days: 3
+    groups:
+      edge:
+        patterns:
+          - "*"
+
+  # Self-hosted edge: a Node 26 server (pnpm, lockfileVersion 9). @types/node describes the runtime,
+  # so it stays on 26.x for as long as the image runs node:26-slim. The label is the
+  # Cloud edge's, rather than a new one somebody would first have to create.
+  - package-ecosystem: npm
+    directory: /selfhosted-edge
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels:
+      - dependencies
+      - edge
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: "@types/node"
+        versions: [">=27.0.0"]
+    groups:
+      selfhosted-edge:
+        patterns:
+          - "*"
+
+  # Keycloak, which is pinned in three files Dependabot can read: the image in the Dockerfile and in
+  # compose.yaml, and the SPI the extension compiles against in its pom. They form the `keycloak`
+  # multi-ecosystem group below, so one pull request moves all three, KeycloakVersionPinTest is green,
+  # and SharedKeycloak (which reads its tag from the Dockerfile) boots the proposed image: the
+  # integration suite imports the committed realms into it and drives real broker sign-ins, so the
+  # PR's CI is a genuine upgrade rehearsal. Nothing else in this file watches a base image, and this
+  # one earns it: Keycloak patches only its newest minor, so a pin stops receiving fixes the moment a
+  # new minor ships, and nothing at runtime reports the gap. See
+  # docs/roadmap/0072-keycloak-26-7-the-patch-line-moved-on-without-us.md.
+  # The Dockerfile's other image, the Maven build stage, rides in the same group: Dependabot takes
+  # one entry per ecosystem and directory, and an image outside every pattern would go unwatched.
+  - package-ecosystem: docker
+    directory: /backend/keycloak
+    patterns: ["*keycloak*", "maven"]
+    multi-ecosystem-group: keycloak
+
+  - package-ecosystem: docker-compose
+    directory: /backend
+    patterns: ["*keycloak*"]
+    multi-ecosystem-group: keycloak
+
+  - package-ecosystem: maven
+    directory: /backend/keycloak/extension
+    patterns: ["org.keycloak:*"]
+    multi-ecosystem-group: keycloak
+
+multi-ecosystem-groups:
+  keycloak:
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - backend

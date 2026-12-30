@@ -1,0 +1,21 @@
+axonia
+Copyright 2026 Gabriel Dinant
+
+This software is licensed under the Apache License, Version 2.0, in the file LICENSE.
+
+It includes and depends on third-party software, each under its own license, as declared by the pom.xml and package.json
+files, and recorded in the software bill of materials attached to each published image.
+
+Three third-party works are also kept in this repository, unchanged or derived, each under its own license in licenses/:
+
+- The Inter font, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1:
+  licenses/inter-OFL-1.1.txt. The file inter-latin-wght-normal.woff2 of the Keycloak theme.
+- The Space Grotesk font, Copyright 2020 The Space Grotesk Project Authors
+  (https://github.com/floriankarsten/space-grotesk), SIL Open Font License 1.1: licenses/space-grotesk-OFL-1.1.txt.
+  The file space-grotesk-latin-wght-normal.woff2 of the Keycloak theme.
+- unicode-emoji-json, Copyright (c) 2019 Mu-An Chiou (https://github.com/muan/unicode-emoji-json), MIT License:
+  licenses/unicode-emoji-json-MIT.txt. The emoji names in frontend/src/features/recognition/domain/emoji-catalog.json.
+
+The Apple, GitHub, Google and Microsoft marks shown beside a sign-in or a calendar are trademarks of their owners.
+
+"axonia" and the axonia logo are trademarks of Gabriel Dinant; TRADEMARKS.md says how they may be used.

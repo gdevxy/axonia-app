@@ -1,0 +1,45 @@
+/* Axonia brand for the Keycloak account console (parent: keycloak.v3 / PatternFly).
+   Best-effort: brand color, font, and background via PatternFly globals. */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --pf-v5-global--primary-color--100: #c91d60;
+  --pf-v5-global--primary-color--200: #a8144e;
+  --pf-v5-global--link--Color: #c91d60;
+  --pf-v5-global--link--Color--hover: #a8144e;
+  --pf-v5-global--FontFamily--text: "Inter Variable", "Inter", system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pf-v5-global--primary-color--100: #ff5f9a;
+    --pf-v5-global--primary-color--200: #ff85b2;
+    --pf-v5-global--link--Color: #ff5f9a;
+    --pf-v5-global--link--Color--hover: #ff85b2;
+  }
+}
+
+body { font-family: "Inter Variable", "Inter", system-ui, sans-serif; }
+
+.pf-v5-c-button.pf-m-primary {
+  background-color: var(--pf-v5-global--primary-color--100);
+  border-radius: 1.5rem;
+}
+.pf-v5-c-button.pf-m-primary:hover {
+  background-color: var(--pf-v5-global--primary-color--200);
+}

@@ -1,0 +1,47 @@
+package dev.axonia.departure.api;
+
+/**
+ * How a membership of an Organization ends and starts again. Every call that changes something runs under the RLS scope
+ * of that Organization, and holds its membership lock until the surrounding transaction ends. Who may ask is the
+ * caller's to decide.
+ */
+public interface Departures {
+
+    /**
+     * Ends everything the person holds in the Organization and keeps them out until an Owner lets them back in.
+     * Repeating it is harmless. Refuses with {@code cannot_remove_self}, {@code managed_by_directory} and
+     * {@code last_owner}.
+     */
+    void remove(Removal removal);
+
+    /**
+     * Ends the same, without a block: any way in works again. Quiet when the person is out already. Refuses with
+     * {@code managed_by_directory} and {@code last_owner}.
+     */
+    void leave(String organizationId, String subject);
+
+    /**
+     * The same for an erasure, which no guard may refuse: it goes through one Organization after another, and stopping
+     * halfway would leave it half done.
+     */
+    void leaveForErasure(String organizationId, String subject);
+
+    /** Whether the person is out, removed or gone. */
+    boolean hasEnded(String organizationId, String subject);
+
+    /**
+     * Makes somebody who is out a member again, the identity provider's membership included. Must not be called inside
+     * a transaction, because the identity provider is asked first. Refuses with {@code account_gone} when it no longer
+     * holds that account.
+     */
+    void letBackIn(String organizationId, String subject);
+
+    /** Refuses with {@code removed_from_organization} whoever an Owner removed. */
+    void requireNotRemoved(String organizationId, String subject);
+
+    /**
+     * Ends the departure of somebody who left and is joining again, in the joining transaction. Returns whether there
+     * was one.
+     */
+    boolean returned(String organizationId, String subject);
+}

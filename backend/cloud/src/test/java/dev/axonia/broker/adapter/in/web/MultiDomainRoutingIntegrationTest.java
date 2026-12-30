@@ -1,0 +1,404 @@
+package dev.axonia.broker.adapter.in.web;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.htmlunit.WebClient;
+import org.htmlunit.html.HtmlElement;
+import org.htmlunit.html.HtmlForm;
+import org.htmlunit.html.HtmlInput;
+import org.htmlunit.html.HtmlPage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.jdbc.Sql;
+import org.testcontainers.containers.GenericContainer;
+
+import dev.axonia.SharedKeycloak;
+import dev.axonia.access.api.AuthorizationGate;
+import dev.axonia.broker.application.CreateSsoConnectionRequest;
+import dev.axonia.broker.application.SsoConnectionService;
+import dev.axonia.broker.application.UpdateConnectionDetailsRequest;
+import dev.axonia.broker.application.port.out.IdentityBrokerAdmin;
+import dev.axonia.broker.domain.SsoProtocol;
+import dev.axonia.broker.domain.SsoProviderConfig;
+import dev.axonia.identity.api.ClaimsReader;
+import dev.axonia.identity.api.IdentityClaims;
+import dev.axonia.identity.api.IdpProvider;
+import dev.axonia.shared.api.tenancy.OrganizationScope;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+
+/**
+ * What a member actually experiences when they type their address, for every domain their connection declares.
+ *
+ * <p>
+ * Roadmap 0035 existed because a connection declaring two domains bound only the first: before Keycloak 26.8 a
+ * provider's {@code kc.org.domain} held exactly one name, so the second domain's members fell through to a password
+ * prompt for an account that has no password. Since 26.8 the binding lives on each of the Organization's domains
+ * instead, through its {@code identityProviderAlias} and {@code autoRedirect}, and the same failure is a domain left
+ * without either. Nothing caught it, and the reason nothing caught it is the point of this class. Every internal check
+ * agreed with itself - verification asserted the same single domain provisioning had written - so the connection
+ * reported healthy while covering a fraction of the people it claimed. The only evidence that could have exposed that
+ * is a real browser typing a real address at a real Keycloak, which is what these drives are.
+ *
+ * <p>
+ * Both drives go through {@link SsoConnectionService}, never straight to {@link IdentityBrokerAdmin}. The second drive
+ * would otherwise prove nothing: the Organization domain union that stops one connection unrouting another is derived
+ * in {@code ConnectionRouting}, above the port, so a test that handed the port a spec would be supplying the very
+ * answer under test.
+ *
+ * <p>
+ * SAML rather than OIDC, which is not a preference: {@code SsoProviderConfigMapper.validateIssuer} requires an
+ * {@code https} issuer on a publicly reachable host, and the container answers on {@code http://localhost}. The routing
+ * mechanism is identical either way - the binding is configuration on the Organization's domain, not on the protocol -
+ * and the SAML branch reaches it without weakening a production validation for a test's convenience.
+ *
+ * <p>
+ * The upstream identity provider is deliberately fictional. Keycloak's SAML broker uses the POST binding, so a routed
+ * member is handed a self-submitting form whose action is the customer's SSO URL; with JavaScript off that form is read
+ * rather than followed. That makes the assertion exact - the action names <em>which</em> connection took the sign-in -
+ * and it means the drives need no upstream realm, no upstream users, and no redirect-URI fixtures.
+ */
+@SpringBootTest
+@ActiveProfiles("DEV")
+@Tag("integration")
+@Sql(scripts = {"/sql/cloud-cleanup.sql", "/sql/cleanup.sql"}, executionPhase = Sql.ExecutionPhase.AFTER_TEST_CLASS)
+public class MultiDomainRoutingIntegrationTest {
+
+    private static final String REALM = "axonia-dev";
+    private static final String SPA_CLIENT = "axonia-frontend";
+    private static final String APP_REDIRECT = "http://localhost:3000/auth/callback";
+
+    private static final String IDP_ONE = "https://idp-one.example/saml/sso";
+    private static final String IDP_TWO = "https://idp-two.example/saml/sso";
+
+    private static final String NOT_ROUTED = "not routed";
+
+    /**
+     * Each test gets its own Organization and its own domains. Keycloak refuses one domain in two Organizations,
+     * {@code sso_connection_domain} is {@code UNIQUE (domain)} across the whole table, and the realm outlives the
+     * class, so a shared name would make the second test depend on the first having run.
+     */
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
+
+    static final GenericContainer<?> KEYCLOAK = SharedKeycloak.container();
+
+    @Autowired
+    private SsoConnectionService connections;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    /** The caller. Nothing under test reads the JWT, and booting a servlet chain to mint one would prove nothing. */
+    @MockitoBean
+    private ClaimsReader claimsReader;
+
+    @MockitoBean
+    private AuthorizationGate gate;
+
+    private final List<Long> created = new ArrayList<>();
+
+    private String organizationId;
+    private String first;
+    private String second;
+    private String unproved;
+
+    @DynamicPropertySource
+    static void keycloakProperties(DynamicPropertyRegistry registry) {
+        registry.add("axonia.idp.keycloak.base-url", SharedKeycloak::baseUrl);
+        registry.add("axonia.idp.keycloak.realm", () -> REALM);
+        registry.add("axonia.idp.keycloak.client-id", () -> "axonia-svc");
+        registry.add("axonia.idp.keycloak.client-secret", () -> "s3cr3t");
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> SharedKeycloak.issuer(REALM));
+    }
+
+    @BeforeEach
+    void seedAnOrganizationThatHasProvedTwoDomains() {
+
+        // No hyphen: SsoAliases derives its no-collision guarantee from hyphen-free Organization ids.
+        var run = SEQUENCE.incrementAndGet();
+        organizationId = "multidomain" + run;
+        first = "md" + run + "a.example";
+        second = "md" + run + "b.example";
+        unproved = "md" + run + "c.example";
+
+        when(claimsReader.read()).thenReturn(IdentityClaims.builder().userId("admin-" + run)
+                .organizationId(organizationId).displayName("Ada Min").email("ada@" + first).build());
+
+        proveDomain(first);
+        proveDomain(second);
+        claimDomain(unproved);
+    }
+
+    /**
+     * The defect this item was written for. A connection declaring two proved domains routes both of them, and the
+     * third domain - declared but never proved - is the control that keeps the drive honest: without it, a drive that
+     * answered "routed" to everything would read exactly the same.
+     */
+    @Test
+    void everyProvedDomainOnOneConnectionReachesTheIdentityProvider() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first, second, unproved));
+
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+        assertThat(land("nobody@" + unproved)).isEqualTo(NOT_ROUTED);
+    }
+
+    /**
+     * The defect the spike found on the way, which this item had not anticipated: reconciling the Organization's domain
+     * list with one connection's domains dropped every domain that fell out of it, and with it that domain's route, so
+     * adding a second connection silently unrouted the first - server-side, while axonia's own row still claimed to
+     * cover the domain. Since Keycloak 26.8 the route sits on the domain itself, so the second connection's write must
+     * also carry the first connection's binding across untouched rather than resending the domain without it.
+     */
+    @Test
+    void aSecondConnectionOnTheSameOrganizationLeavesTheFirstRouting() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+
+        createConnection("Contoso SAML", IDP_TWO, List.of(second));
+
+        assertThat(land("erin@" + first)).as("the first connection stopped routing when the second was added")
+                .isEqualTo(IDP_ONE);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_TWO);
+    }
+
+    /**
+     * The gap the console shipped with: a connection created through the setup walk declares no domain, and nothing
+     * could ever declare one afterwards, so no connection made in the product could ever route anybody.
+     *
+     * <p>
+     * The drive is the only evidence worth having here, for the same reason the two above are. The declaration reaching
+     * the row is provable from the row; that a member typing the address then lands on the customer's identity provider
+     * is provable only by typing it. And the landing is what proves the second half at the same time: the SSO URL a
+     * member is posted to is read from the provider's stored configuration, so a write that had replaced that
+     * configuration - which is what any credential-carrying write would do here, having no credential to carry - would
+     * land nowhere rather than on {@code IDP_ONE}.
+     */
+    @Test
+    void declaringAProvedDomainStartsRoutingIt() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of());
+        assertThat(land("erin@" + first)).as("a connection declaring nothing routed somebody").isEqualTo(NOT_ROUTED);
+
+        renameAndDeclare("Acme Renamed", List.of(first));
+
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+    }
+
+    /**
+     * The other half of the same route, and the reason it is a declaration rather than a proof: taking the domain off
+     * the connection has to stop it reaching the identity provider, or an administrator correcting a mistake could not.
+     *
+     * <p>
+     * The Organization still carries the name afterwards: the reconciler deliberately never blanks a domain list, as
+     * {@code ConnectionRouting.routableDomains} records, so the name stays with no provider bound to it. Up to Keycloak
+     * 26.7 that state had an answer of its own, a notice that the domain matched an organization holding no account for
+     * the address. 26.8 dropped the notice and answers with the password step, the same as an unrouted domain.
+     */
+    @Test
+    void withdrawingADomainStopsItReachingTheIdentityProvider() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+
+        renameAndDeclare("Acme SAML", List.of());
+
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+    }
+
+    private void renameAndDeclare(String displayName, List<String> domains) {
+
+        var id = created.getLast();
+        OrganizationScope.runAs(organizationId,
+                () -> connections.updateDetails(id, new UpdateConnectionDetailsRequest(displayName, domains)));
+    }
+
+    // -------------------------------------------------------------------------
+    // Provisioning, through the service the console calls
+    // -------------------------------------------------------------------------
+
+    private void createConnection(String displayName, String ssoUrl, List<String> domains) {
+
+        var request = new CreateSsoConnectionRequest(SsoProtocol.SAML, displayName, domains, IdpProvider.GENERIC_SAML,
+                null, new SsoProviderConfig(null, metadataFor(ssoUrl)));
+        created.add(OrganizationScope.runAs(organizationId, () -> connections.create(request)).id());
+    }
+
+    /**
+     * The realm outlives this class and every other Keycloak test shares it, so the identity providers these drives
+     * provision are removed rather than left for the suite to step around. {@code cleanup.sql} reaches Postgres only.
+     */
+    @AfterEach
+    void removeTheProvidersFromTheSharedRealm() {
+
+        created.forEach(id -> OrganizationScope.runAs(organizationId, () -> connections.delete(id)));
+        created.clear();
+    }
+
+    /**
+     * What a customer uploads. The certificate is never dereferenced at redirect time, so the fixture's placeholder is
+     * enough; the SSO URL is the part under test, because it is what identifies the connection a member landed on.
+     */
+    private static String metadataFor(String ssoUrl) {
+
+        return """
+                <EntityDescriptor entityID="%s" xmlns="urn:oasis:names:tc:SAML:2.0:metadata">
+                  <IDPSSODescriptor>
+                    <KeyDescriptor use="signing"><KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">
+                      <X509Data><X509Certificate>MIIBcert</X509Certificate></X509Data></KeyInfo></KeyDescriptor>
+                    <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+                        Location="%s"/>
+                  </IDPSSODescriptor>
+                </EntityDescriptor>""".formatted(ssoUrl, ssoUrl);
+    }
+
+    private void proveDomain(String domain) {
+
+        insertClaim(domain, Instant.now());
+    }
+
+    private void claimDomain(String domain) {
+
+        insertClaim(domain, null);
+    }
+
+    private void insertClaim(String domain, Instant verifiedAt) {
+
+        var now = Instant.now();
+        jdbc.update("""
+                INSERT INTO sso_email_domain_claim
+                    (organization_id, domain, token, verified_at, created_at, updated_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, 0)
+                """, organizationId, domain, "token-" + domain,
+                verifiedAt == null ? null : java.sql.Timestamp.from(verifiedAt), java.sql.Timestamp.from(now),
+                java.sql.Timestamp.from(now));
+    }
+
+    // -------------------------------------------------------------------------
+    // What a member actually experiences
+    // -------------------------------------------------------------------------
+
+    /**
+     * Types {@code email} at the realm's identity-first sign-in and reports where it took them: the SSO URL of the
+     * identity provider they were handed to, or {@link #NOT_ROUTED} when the realm answered with its own password form
+     * instead.
+     */
+    private String land(String email) throws IOException {
+
+        try (var web = new WebClient()) {
+            web.getOptions().setThrowExceptionOnScriptError(false);
+            web.getOptions().setThrowExceptionOnFailingStatusCode(false);
+            web.getOptions().setCssEnabled(false);
+            // Off so the broker's self-submitting POST form is read rather than followed to a host that does not exist.
+            web.getOptions().setJavaScriptEnabled(false);
+
+            var page = openSignIn(web);
+            var form = loginForm(page);
+            ((HtmlInput) form.getInputByName("username")).setValue(email);
+            HtmlElement submit = form.getFirstByXPath(".//*[@type='submit']");
+            HtmlPage landed = submit.click();
+
+            assertThat(landed.getUrl().toString()).as("left the container after submitting the address")
+                    .startsWith(SharedKeycloak.baseUrl());
+            return destinationOf(landed);
+        }
+    }
+
+    /**
+     * The SPA client enforces PKCE S256. Without a challenge Keycloak error-redirects to the SPA's own callback, and a
+     * developer's dev stack listening on that port then starts its own sign-in against a different Keycloak entirely -
+     * so the drive reads another server's login page and reports whatever that server does. Both the challenge and the
+     * assertion below exist because that is exactly what happened while this feature was being probed.
+     */
+    private static HtmlPage openSignIn(WebClient web) throws IOException {
+
+        var authUrl = SharedKeycloak.issuer(REALM) + "/protocol/openid-connect/auth?client_id=" + SPA_CLIENT
+                + "&response_type=code&scope=openid&redirect_uri=" + enc(APP_REDIRECT)
+                + "&state=drive&nonce=drive&code_challenge_method=S256&code_challenge=" + s256(randomUrlSafe());
+
+        HtmlPage page = web.getPage(authUrl);
+        assertThat(page.getUrl().toString()).as("left the container - another Keycloak answered instead")
+                .startsWith(SharedKeycloak.baseUrl());
+        return page;
+    }
+
+    private static HtmlForm loginForm(HtmlPage page) {
+
+        HtmlForm form = page.getFirstByXPath("//form[@id='kc-form-login']");
+        assertThat(form).as("no sign-in form: %s", summarise(page)).isNotNull();
+        return form;
+    }
+
+    /**
+     * A routed member is handed Keycloak's SAML POST-binding page, whose single form posts the AuthnRequest to the
+     * customer's SSO URL. An unrouted one is handed the realm's own password step, which is what the members of an
+     * unbound domain used to see for an account that has no password.
+     *
+     * <p>
+     * The password field is asserted rather than inferred from the absence of a form action. Anything else Keycloak
+     * might answer with - an error page, a rate-limit notice, a realm misconfiguration - also has no {@code https}
+     * action, and reading all of those as "not routed" would let the control in the first drive pass while proving
+     * nothing about routing at all. The container serves {@code http}, so no page it renders can fake the routed answer
+     * either.
+     */
+    private static String destinationOf(HtmlPage page) {
+
+        HtmlForm posted = page.getFirstByXPath("//form[@action]");
+        var action = posted == null ? "" : posted.getAttribute("action");
+        if (action.startsWith("https://")) {
+            return action;
+        }
+        assertThat(page.<HtmlInput>getFirstByXPath("//input[@type='password']"))
+                .as("neither routed nor asked for a password: %s", summarise(page)).isNotNull();
+        return NOT_ROUTED;
+    }
+
+    private static String summarise(HtmlPage page) {
+
+        var body = page.asNormalizedText().replaceAll("\\s+", " ").trim();
+        return body.length() > 160 ? body.substring(0, 160) : body;
+    }
+
+    private static String randomUrlSafe() {
+
+        var bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String s256(String verifier) {
+
+        try {
+            var digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static String enc(String value) {
+
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

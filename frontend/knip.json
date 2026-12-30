@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/**/*.test.{ts,tsx}",
+    "src/cloud/main.tsx",
+    "src/cloud/prerender.tsx",
+    "src/selfhosted/main.tsx",
+    "src/test/setup.ts",
+    "vite.shared.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignoreDependencies": ["tailwindcss", "lint-staged"],
+  "vite": false,
+  "vitest": false
+}

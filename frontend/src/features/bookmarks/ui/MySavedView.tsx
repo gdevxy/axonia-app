@@ -1,0 +1,241 @@
+import { useState } from "react";
+import { Button } from "react-aria-components";
+
+import { EmptyState } from "@/components/patterns/EmptyState";
+import { LoadFailed } from "@/components/patterns/LoadFailed";
+import { LoadingBlock } from "@/components/patterns/LoadingBlock";
+import { PAGE_FRAME_LIST } from "@/components/patterns/page-frame";
+import { PageHeader } from "@/components/patterns/PageHeader";
+import { buttonClass } from "@/components/ui/Button";
+import { useMySaved } from "@/features/bookmarks/api/use-save";
+import type { SavedItem } from "@/features/bookmarks/domain/saved";
+import {
+  ALL_COMMUNITIES,
+  ALL_TYPES,
+  filterSaved,
+  type SavedKind,
+  type SavedSort,
+  sortSaved,
+  toReviewCount,
+} from "@/features/bookmarks/domain/saved-filter";
+import { SavedArtifactRow } from "@/features/bookmarks/ui/SavedArtifactRow";
+import { SavedSessionRow } from "@/features/bookmarks/ui/SavedSessionRow";
+import { SavedToolbar } from "@/features/bookmarks/ui/SavedToolbar";
+import { useUsers } from "@/features/identity/api/use-users";
+import { useArtifactTypes } from "@/features/knowledge/api/use-artifact-types";
+import type { ArtifactType } from "@/features/knowledge/domain/artifact-type";
+import { failedToLoad } from "@/lib/failed-to-load";
+
+const PAGE_SIZE = 25;
+
+function typesById(types: ArtifactType[] | undefined) {
+  return new Map((types ?? []).map((type) => [type.id, type]));
+}
+
+function distinctCommunities(items: ReadonlyArray<SavedItem>) {
+  const byId = new Map<number, { id: number; label: string }>();
+  for (const item of items) {
+    if (item.community) {
+      byId.set(item.community.id, {
+        id: item.community.id,
+        label: item.community.name,
+      });
+    }
+  }
+  return [...byId.values()];
+}
+
+/** Facilitator ids across every session save, resolved in one batched lookup
+ * rather than one `useUsers` call per row. */
+function distinctFacilitatorIds(items: ReadonlyArray<SavedItem>): string[] {
+  const ids = items
+    .filter((item) => item.kind === "session")
+    .map((item) => item.session.facilitatorUserId)
+    .filter((id): id is string => id !== null);
+  return [...new Set(ids)];
+}
+
+interface SavedResultsProps {
+  isLoading: boolean;
+  hasItems: boolean;
+  visible: ReadonlyArray<SavedItem>;
+  windowed: ReadonlyArray<SavedItem>;
+  typeById: Map<number, ArtifactType>;
+  facilitatorNameOf: (userId: string | null) => string | undefined;
+  onClearFilters: () => void;
+  onShowMore: () => void;
+}
+
+function SavedResults({
+  isLoading,
+  hasItems,
+  visible,
+  windowed,
+  typeById,
+  facilitatorNameOf,
+  onClearFilters,
+  onShowMore,
+}: Readonly<SavedResultsProps>) {
+  if (isLoading) {
+    return <LoadingBlock className="h-40" />;
+  }
+
+  if (!hasItems) {
+    return (
+      <EmptyState
+        title="Nothing saved yet"
+        description="Tap the bookmark on any talk, RFC, recording, or session to keep it here for later."
+      />
+    );
+  }
+
+  if (visible.length === 0) {
+    return (
+      <EmptyState
+        title="No saved items match these filters"
+        description="Try a different search or type, or clear the filters to see everything."
+        action={
+          <Button onPress={onClearFilters} className={buttonClass("outline")}>
+            Clear filters
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <ul className={PAGE_FRAME_LIST}>
+        {windowed.map((item) =>
+          item.kind === "artifact" ? (
+            <SavedArtifactRow
+              key={`a-${item.artifact.id}`}
+              item={item}
+              type={typeById.get(item.artifact.typeId)}
+            />
+          ) : (
+            <SavedSessionRow
+              key={`s-${item.session.id}`}
+              item={item}
+              facilitatorName={facilitatorNameOf(
+                item.session.facilitatorUserId,
+              )}
+              showCommunity
+            />
+          ),
+        )}
+      </ul>
+      {visible.length > windowed.length && (
+        <div className="flex flex-col items-center gap-2">
+          <Button onPress={onShowMore} className={buttonClass("outline")}>
+            Show more
+          </Button>
+          <span className="text-muted-foreground text-sm">
+            Showing {windowed.length} of {visible.length}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function MySavedView() {
+  const saved = useMySaved();
+  const items: SavedItem[] = saved.data ?? [];
+  const typeById = typesById(useArtifactTypes().data);
+  const users = useUsers(distinctFacilitatorIds(items)).data;
+  const facilitatorNameOf = (userId: string | null) =>
+    userId ? users?.[userId]?.displayName : undefined;
+
+  const [query, setQuery] = useState("");
+  const [communityId, setCommunityId] = useState(ALL_COMMUNITIES);
+  const [kind, setKind] = useState<SavedKind>("all");
+  const [typeId, setTypeId] = useState(ALL_TYPES);
+  const [sort, setSort] = useState<SavedSort>("recent");
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const [shown, setShown] = useState(PAGE_SIZE);
+
+  const filterKey = `${query}|${communityId}|${kind}|${typeId}|${sort}|${reviewOnly}`;
+  const [pageKey, setPageKey] = useState(filterKey);
+  // Reset the visible window to the first page whenever the filters change.
+  // This is the "adjust state during render" pattern (React docs: "You Might Not
+  // Need an Effect") - intentionally NOT a useEffect, which would reintroduce a
+  // react-hooks/set-state-in-effect violation and an extra render round-trip.
+  if (filterKey !== pageKey) {
+    setPageKey(filterKey);
+    setShown(PAGE_SIZE);
+  }
+
+  function clearFilters() {
+    setQuery("");
+    setCommunityId(ALL_COMMUNITIES);
+    setKind("all");
+    setTypeId(ALL_TYPES);
+    setReviewOnly(false);
+  }
+
+  const visible = sortSaved(
+    filterSaved(items, { query, communityId, kind, typeId, reviewOnly }),
+    sort,
+  );
+  const windowed = visible.slice(0, shown);
+  const reviewCount = toReviewCount(items);
+
+  return (
+    <section className="flex flex-col gap-8">
+      <div>
+        <PageHeader title="Saved" />
+        {items.length > 0 && (
+          <p className="text-muted-foreground mt-3 text-lg">
+            {items.length} saved
+            {reviewCount > 0 && `, ${reviewCount} to review`}
+          </p>
+        )}
+      </div>
+
+      {items.length > 0 && (
+        <SavedToolbar
+          query={query}
+          onQuery={setQuery}
+          communities={distinctCommunities(items)}
+          communityId={communityId}
+          onCommunity={setCommunityId}
+          kind={kind}
+          onKind={(next) => {
+            setKind(next);
+            // "To review" is an artifact-only filter; leaving it on while
+            // switching to Sessions would silently empty the tab.
+            if (next === "session") {
+              setReviewOnly(false);
+            }
+          }}
+          typeId={typeId}
+          onType={setTypeId}
+          sort={sort}
+          onSort={setSort}
+          reviewOnly={reviewOnly}
+          onReviewToggle={() => setReviewOnly((v) => !v)}
+        />
+      )}
+
+      {failedToLoad(saved) ? (
+        <LoadFailed
+          inline
+          message="Could not load the saved items."
+          query={saved}
+        />
+      ) : (
+        <SavedResults
+          isLoading={saved.isLoading}
+          hasItems={items.length > 0}
+          visible={visible}
+          windowed={windowed}
+          typeById={typeById}
+          facilitatorNameOf={facilitatorNameOf}
+          onClearFilters={clearFilters}
+          onShowMore={() => setShown((n) => n + PAGE_SIZE)}
+        />
+      )}
+    </section>
+  );
+}

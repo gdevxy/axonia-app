@@ -1,0 +1,22 @@
+import { CONTROLLER } from "../domain/controller";
+
+# Legal notice
+
+axonia is operated by:
+
+<address>
+  {CONTROLLER.legalName}
+  {CONTROLLER.address.map((line) => (
+    <span key={line}>
+      <br />
+      {line}
+    </span>
+  ))}
+</address>
+
+{CONTROLLER.registrationNumber && <p>Registration number: {CONTROLLER.registrationNumber}</p>}
+
+Written enquiries: {CONTROLLER.contactEmail}
+
+For how axonia handles personal data, see the [privacy notice](/legal/privacy).
+For the terms that apply when you use it, see the [terms of use](/legal/terms).

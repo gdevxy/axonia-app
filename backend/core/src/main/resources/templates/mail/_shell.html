@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<!--
+This file is never rendered on its own - MailRenderer only ever processes a `session-*.html` file by name. It exists
+purely as a library of Thymeleaf fragments the message templates compose: the envelope (outer table, card, header,
+footer) plus the reusable inner pieces (section heading, posters, talk rows, chip, resource row, action-point row,
+primary button). Every hex literal in the mail feature lives here. A message template supplies content,
+never colour.
+-->
+<head>
+<meta charset="UTF-8">
+<title>axonia mail shell</title>
+</head>
+<body>
+
+<!--
+The envelope: outer background table, the white card (header plus the caller's own body rows), and the axonia/
+unsubscribe footer below it. `body` is a fragment expression - each message template passes its own content rows as
+`~{::content}`, the standard Thymeleaf way to project markup into a shared layout without a layout dialect. The header
+leads with the SENDER's own monogram and name (the `sender` fact - null when there is none, never an empty map), then
+the series, then the headline and its `when`-prefixed date; the axonia wordmark no longer lives up here. The sender is
+a community for a session message and the organization itself for a roundup - a roundup is about every community at
+once, so no single one of them could be behind it - which is the whole reason this fact is not called `community`:
+the shape is the same three things either way, a name, its initials and a resolved tint. axonia is deliberately never
+the sender, because nobody subscribed to axonia's mail; the wordmark stays at the foot, where the host belongs.
+
+`when` and `reason` are the two parameters every message template supplies alongside `body`: `when` is the short verb
+phrase the date line completes ('Happening', 'Held', 'Was on for', 'Covering'), and `reason` is a clause the footer
+completes into a full sentence ('Sent to members of' + sender name + '.'), never a whole sentence on its own - the
+sender's name is a fact, not a literal, so composing the sentence here rather than in each template keeps every
+template's own parameter a short, static literal it can pass without knowing that name. The footer reads
+unsubscribePageUrl straight off the ambient context, same as before: every session-* template shares the exact same
+fact map shape (SessionFacts#of), so there is nothing template-specific to pass in for that one.
+
+The line under the headline has two mutually exclusive arms, because a message is about a moment or about a period. A
+session message carries `scheduledAt` and gets `scheduledAtLabel`; a roundup carries `periodLabel` ('April to June
+2026') and gets that instead. Separate paragraphs rather than one ternary: each is guarded on the other's facts being
+absent as well as on its own being present, so no two can ever both render. A roundup that carries `quarterLabel`
+shows the quarter as display type ("Q3.2026") in place of both the headline and the period line.
+
+`scheduledAtLabel` is derived in Java, by MomentLine, and set by MailRenderer on every render - never composed here.
+The rule it applies is not one a template can state: the hour is read on the RECIPIENT's clock where one is known, the
+session's own hour is named alongside only when the two genuinely differ at that instant, and an untimed occurrence
+names its day alone on the session's clock rather than the reader's. Composing that here is how the plain-text parts
+and this one would come to say different things about the same message, which they already did once when both
+formatted in UTC and one of them got the day wrong.
+
+The card's own 28px inset - top, right, bottom, left - lives in exactly one place: the single `<td>` wrapping the
+inner content table below. No header row and no body-row fragment (sectionHeading, wrapUpTalk, ...) sets
+its own horizontal padding any more, and each sets only its own top padding, the gap from whatever rendered
+immediately before it. The exceptions are actionPointRow and checkedItemRow, which also carry 12px below so that
+their own border-bottom clears the badges hanging under their text; that padding is interior to the row and
+never reaches the card's edge. That is what makes the card's bottom inset always exactly 28px regardless
+of which optional block happens to be last - the closing gap is the container's, never a trailing block's own - and
+symmetric with the top inset, which is the same container padding above a header that is always first, unconditionally.
+-->
+<table th:fragment="page(body, when, reason)" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+    style="background-color:#f6f2f7;">
+<tr>
+<td align="center" style="padding:28px 16px;">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"
+    style="max-width:600px; width:100%; background-color:#ffffff; border:1px solid #ddd3e3; border-radius:16px;
+           font-family:'Inter Variable',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr>
+<td style="padding:28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tbody>
+<tr>
+<td style="padding:0;">
+<table th:if="${sender} != null" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px 0;">
+<tr>
+<td width="36" style="padding:0 10px 0 0;">
+<div th:text="${sender.initials}"
+    th:attr="style='width:36px;height:36px;border-radius:10px;font-size:13px;font-weight:700;line-height:36px;text-align:center;background-color:' + ${sender.tintBackground} + ';color:' + ${sender.tintForeground} + ';'">AA</div>
+</td>
+<td>
+<p th:text="${sender.name}" style="margin:0; font-size:15px; font-weight:700; line-height:1.25; color:#1f1230;">Community</p>
+<p th:if="not ${#strings.isEmpty(seriesTitle)}" th:text="${seriesTitle}"
+    style="margin:0; font-size:13px; line-height:1.35; color:#635673;">Series</p>
+</td>
+</tr>
+</table>
+<p th:if="${sender} == null and not ${#strings.isEmpty(seriesTitle)}" th:text="${seriesTitle}"
+    style="margin:0 0 6px 0; font-size:14px; font-weight:600; color:#635673;">Series</p>
+<h1 th:if="${quarterLabel} != null"
+    style="margin:4px 0 12px 0; font-size:56px; line-height:0.95; font-weight:700; letter-spacing:-0.03em; color:#1f1230;
+           font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;"><th:block th:text="${quarterLabel}">Q3</th:block><span style="color:#c91d60;">.</span><th:block th:text="${yearLabel}">2026</th:block></h1>
+<h1 th:if="${quarterLabel} == null" th:text="${sessionTitle} ?: 'This session'"
+    style="margin:0 0 8px 0; font-size:32px; line-height:1.1; font-weight:600; letter-spacing:-0.035em; color:#1f1230;
+           font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">Session title</h1>
+<p th:if="${scheduledAtLabel} != null" th:text="${when} + ' ' + ${scheduledAtLabel}"
+    style="margin:0; font-size:14px; color:#635673;">a date</p>
+<p th:if="${scheduledAt} == null and ${quarterLabel} == null and not ${#strings.isEmpty(periodLabel)}" th:text="${when} + ' ' + ${periodLabel}"
+    style="margin:0; font-size:14px; color:#635673;">a period</p>
+</td>
+</tr>
+</tbody>
+<tbody th:insert="${body}"></tbody>
+</table>
+</td>
+</tr>
+</table>
+
+<table role="presentation" width="600" cellpadding="0"
+    cellspacing="0" border="0" style="max-width:600px; width:100%; font-family:'Inter Variable',Helvetica,Arial,sans-serif;">
+<tr>
+<td align="center" style="padding:18px 16px 26px 16px;">
+<p style="margin:0 0 6px 0; font-size:18px; font-weight:700; letter-spacing:-0.02em; color:#1f1230; font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">axonia</p>
+<p th:if="${sender} != null and not ${#strings.isEmpty(reason)}" th:text="${reason} + ' ' + ${sender.name} + '.'"
+    style="margin:0 0 4px 0; font-size:13px; color:#635673;">Why you got this</p>
+<p th:if="not ${#strings.isEmpty(unsubscribePageUrl)}" style="margin:0; font-size:13px; color:#635673;">
+<a th:href="${unsubscribePageUrl}" style="color:#635673; text-decoration:underline;">Unsubscribe</a>
+</p>
+</td>
+</tr>
+</table>
+
+</td>
+</tr>
+</table>
+
+<!--
+The hidden preheader line a mail client lifts as its inbox preview. Naming who spoke (or, before a session, who is
+presenting) is far more useful than repeating the subject, which is what the div carrying this used to hold verbatim.
+Built entirely from facts already on the context - talks and actionPoints - never from a fact of its own. Falls back to
+the caller-supplied text when there are no talks to name.
+-->
+<th:block th:fragment="preheader(fallback)"
+    th:with="hasTalks=${talks} != null and not ${talks.isEmpty()}, hasActionPoints=${actionPoints} != null and not ${actionPoints.isEmpty()}">
+<th:block th:if="${hasTalks}"
+><th:block th:each="talk, talkStat : ${talks}"
+    ><th:block th:unless="${talkStat.first}">, </th:block
+    ><th:block th:with="talkTopic=(${talk.subjects} != null and not ${talk.subjects.isEmpty()}) ? ${talk.subjects[0]} : (${talk.title} ?: 'a talk'), talkPhrase=${#strings.isEmpty(talk.presenter)} ? ${talkTopic} : ${talk.presenter} + ' on ' + ${talkTopic}"
+        th:text="${talkPhrase}">talk</th:block
+    ></th:block
+><th:block th:if="${hasActionPoints}" th:with="actionPointCount=${actionPoints.size()}">, and <th:block
+        th:text="${actionPointCount} + (${actionPointCount} == 1 ? ' action point' : ' action points')">n</th:block></th:block
+></th:block
+><th:block th:unless="${hasTalks}" th:text="${fallback}">fallback</th:block>
+</th:block>
+
+<!-- The nudge's talk-count chip: how many talks this session carries, omitted entirely when there are none. The
+     emptiness guard sits HERE, on the fragment's own definition, and never on a caller's th:replace tag: a th:if beside
+     a th:replace never runs at all (inclusion is order 1, conditional evaluation order 3, and inclusion stops the host
+     tag's remaining attributes). Every self-guarding fragment in this file carries its condition the same way. -->
+<td th:fragment="talkCountCell" th:if="${talks} != null and not ${talks.isEmpty()}" style="padding:0 8px 8px 0;">
+<span th:text="${talks.size()} + (${talks.size()} == 1 ? ' talk' : ' talks')"
+    style="display:inline-block; background:#f1ebf4; border-radius:999px; padding:6px 12px; font-size:13px; font-weight:600; color:#1f1230;">talks</span>
+</td>
+
+<!-- The nudge's own chip row: the alert chip its caller supplies, then the agenda count read straight off `talks`,
+     the same fact the upcoming notice already renders as a list. Self-guarding rather than leaving its
+     condition to a caller's th:replace tag, where a th:if would never run - so the caller picks the arm's copy as a
+     value, not as a condition.
+
+     The row's own condition is the DISJUNCTION of its
+     cells' conditions, and each cell still guards itself. The two chips are independent facts - the arm is frozen at
+     enqueue and the count is read off `talks` - so hanging the whole row off `alert` alone drops the count with the
+     arm, and an outbox row enqueued before nudgeArm existed (this template predates it) renders no count in the HTML
+     while its .txt twin, which gates on `talks` alone, still prints one. -->
+<tr th:fragment="nudgeStrip(alert)"
+    th:if="(not ${#strings.isEmpty(alert)}) or (${talks} != null and not ${talks.isEmpty()})">
+<td style="padding:16px 0 0 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td th:if="not ${#strings.isEmpty(alert)}" style="padding:0 8px 8px 0;">
+<span th:text="${alert}"
+    style="display:inline-block; background:#fbe6ee; border-radius:999px; padding:6px 12px; font-size:13px; font-weight:600; color:#a8144e;">Alert</span>
+</td>
+<td th:replace="~{::talkCountCell}">talks</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The empty-agenda invitation. Brand-tinted rather than neutral for the same reason an open slot is: this block is
+     asking for something. It replaces the sentence "The agenda is still being put together.", which described the
+     state accurately and asked for nothing, in the one state where asking matters most. -->
+<tr th:fragment="inviteBlock(heading, text)">
+<td style="padding:12px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fbe6ee; border-radius:11px;">
+<tr>
+<td style="padding:18px;">
+<p th:text="${heading}" style="margin:0 0 6px 0; font-size:16px; font-weight:700; color:#1f1230;">Heading</p>
+<p th:text="${text}" style="margin:0; font-size:15px; line-height:1.55; color:#1f1230;">Invitation</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The second act a message can offer, always as a link and never as a button: a message carries ONE call to
+     action (see primaryButton), and a second pill competing with it is how that rule dies. -->
+<tr th:fragment="closingInvite(text, url, label)">
+<td align="center" style="padding:14px 0 0 0;">
+<p style="margin:0; font-size:14px; color:#635673;">
+<span th:text="${text} + ' '">Prompt</span><a th:href="${url}" th:text="${label}"
+    style="color:#a8144e; text-decoration:underline; font-weight:600;">Link</a>
+</p>
+</td>
+</tr>
+
+<!-- One bar of wrapUpVote's rising row, bottom-aligned so the row rises left to right. -->
+<td th:fragment="risingBar(height, ink)" valign="bottom" style="padding:0 2px 0 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td width="5" th:attr="height=${height},style='width:5px;height:' + ${height} + 'px;font-size:0;line-height:0;border-radius:1px;background-color:' + ${ink} + ';'">&nbsp;</td>
+</tr>
+</table>
+</td>
+
+<!-- A section label - "What happened", "What we agreed to do", "From the session", "Agenda". Top padding
+     only: a fixed 24px gap from whatever precedes it, so a new section always reads as a new section - never doubled
+     up with a preceding block's own spacing, because no block below sets a bottom gap of its own to add to it. -->
+<tr th:fragment="sectionHeading(text)">
+<td style="padding:24px 0 0 0;">
+<p th:text="${text}" style="margin:0; font-size:16px; font-weight:700; letter-spacing:-0.01em; color:#1f1230;">Section</p>
+</td>
+</tr>
+
+<!-- A plain body paragraph - the only furniture piece with no structure of its own, for the handful of sentences
+     that are neither a heading nor a block (an empty-state line, an explanatory sentence). -->
+<tr th:fragment="bodyText(text)">
+<td style="padding:10px 0 0 0;">
+<p th:text="${text}" style="margin:0; font-size:16px; line-height:1.55; color:#1f1230;">Body text</p>
+</td>
+</tr>
+
+<!-- The same paragraph with its line breaks kept, for text somebody typed as several lines and meant as several
+     lines - a dial-in block is a number, an ID and a passcode, and collapsing them into one run is how a reader
+     ends up dialling the conference ID. Quieter than bodyText because what it carries is a detail rather than a
+     sentence. -->
+<tr th:fragment="preservedText(text)">
+<td style="padding:8px 0 0 0;">
+<p th:text="${text}" style="margin:0; font-size:14px; line-height:1.55; color:#635673; white-space:pre-wrap;">Details</p>
+</td>
+</tr>
+
+<!-- An upcoming session's agenda item: presenters as initialled avatars, the title, subjects as chips, and the one
+     thing only a future talk has a use for, its duration. It deliberately does NOT reuse wrapUpTalk: a wrap-up names
+     who presented and lists what they left behind, an agenda names who is about to and how long they have. The
+     presenter-less branch
+     is the only block on the card wearing the brand tint, because it is the only one asking for something. -->
+<tr th:fragment="agendaItem(talk)" th:with="talkIsOpen=${#strings.isEmpty(talk.presenter)}">
+<td style="padding:12px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+    th:attr="style='border-radius:11px;background:' + (${talkIsOpen} ? '#fbe6ee' : '#f1ebf4') + ';'">
+<tr>
+<td style="padding:16px 18px;">
+<p th:text="${talk.title} ?: 'Untitled talk'"
+    style="margin:0 0 10px 0; font-size:17px; font-weight:700; line-height:1.3; color:#1f1230;">Talk title</p>
+<table th:unless="${talkIsOpen}" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 10px 0;">
+<tr>
+<th:block th:each="presenter, presenterStat : ${talk.presenters}">
+<td width="24"
+    th:with="avatarColor=(${presenterStat.index % 3 == 0} ? '#de3b78' : (${presenterStat.index % 3 == 1} ? '#6e3ceb' : '#1f9d63')), avatarCellPadding=(${presenterStat.last} ? '10px' : '8px')"
+    th:attr="style='padding:0 ' + ${avatarCellPadding} + ' 0 0;'">
+<div th:text="${presenter.initials}"
+    th:attr="style='width:24px;height:24px;border-radius:999px;color:#ffffff;font-size:10px;font-weight:700;line-height:24px;text-align:center;background-color:' + ${avatarColor} + ';'">AA</div>
+</td>
+</th:block>
+<td style="font-size:14px; color:#635673;"
+    th:text="${talk.presenter} + (${talk.durationMinutes} != null ? ' · ' + ${talk.durationMinutes} + ' min' : '')">Presenters</td>
+</tr>
+</table>
+<p th:if="${talkIsOpen} and ${talk.durationMinutes} != null" th:text="${talk.durationMinutes} + ' min'"
+    style="margin:0 0 10px 0; font-size:14px; color:#635673;">Duration</p>
+<table th:if="${talk.subjects} != null and not ${talk.subjects.isEmpty()}" role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<th:block th:each="subject : ${talk.subjects}">
+<td style="padding:0 6px 0 0;" th:insert="~{::chip(text=${subject})}">Subject</td>
+</th:block>
+</tr>
+</table>
+<p th:if="${talkIsOpen}" style="margin:0; font-size:14px; font-weight:600; color:#a8144e;">Awaiting a presenter</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- A subject chip on an agenda item. -->
+<span th:fragment="chip(text)" th:text="${text}"
+    style="display:inline-block; background:#ffffff; border:1px solid #ddd3e3; border-radius:999px; padding:4px 10px; font-size:13px; font-weight:600; color:#635673;">Chip</span>
+
+<!-- A session-level resource as its own row, for the "From the session" list, rendered by its label (its title, else
+     its host), or by its title or url for a row frozen before labels. Only ever an <a> for an http(s) url, text
+     otherwise, so a resource carrying an unexpected scheme can never become a clickable link. -->
+<tr th:fragment="resourceRow(resource)"
+    th:with="resourceIsSafe=${#strings.startsWith(resource.url,'https://') or #strings.startsWith(resource.url,'http://')}, resourceLabel=${resource.label} ?: (${resource.title} ?: ${resource.url})">
+<td style="padding:10px 0 0 0;">
+<p style="margin:0 0 6px 0; font-size:15px;">
+<a th:if="${resourceIsSafe}" th:href="${resource.url}" th:text="${resourceLabel}"
+    style="color:#a8144e; text-decoration:underline; font-weight:500;">Resource</a>
+<span th:unless="${resourceIsSafe}" th:text="${resourceLabel}" style="color:#1f1230;">Resource</span>
+</p>
+</td>
+</tr>
+
+<!-- One action point: nothing in an email is clickable, so an empty checkbox invites a click that does nothing and
+     reads as a broken control. State is reported through typography and a label instead - an open item's title sits
+     in foreground text, a resolved one (done OR dropped) is struck through and muted, and a pill on the meta line is
+     what now distinguishes which resolution it got, the same pill shape as the due chip beside it. done and dropped
+     are two separate facts, never one collapsed boolean: a dropped item is resolved exactly like a done one, but
+     must never render identically to it, or to a still-open one - see SessionFacts#actionPoint's own javadoc. assignee
+     is already resolved to a display name or null by SessionFacts; a null reads as "Unassigned" here regardless of
+     whether it was never assigned or could not be resolved. No marker column:
+     the text lines up with the section heading above it rather than being indented past a phantom control, and the
+     divider below never runs past the card's own 28px inset because that inset now lives on the container, never on
+     this row. This is the one body row that sets bottom padding as well as top - the due and outcome badges hang
+     below their text line through their own padding, and without it they sit on the border rather than clear of it. -->
+<tr th:fragment="actionPointRow(actionPoint)">
+<td style="padding:10px 0 12px 0; border-bottom:1px solid #ddd3e3;">
+<p th:if="${actionPoint.done} or ${actionPoint.dropped}" th:text="${actionPoint.title} ?: 'Untitled action point'"
+    style="margin:0 0 4px 0; font-size:15px; font-weight:600; color:#635673; text-decoration:line-through;">Title</p>
+<p th:unless="${actionPoint.done} or ${actionPoint.dropped}" th:text="${actionPoint.title} ?: 'Untitled action point'"
+    style="margin:0 0 4px 0; font-size:15px; font-weight:600; color:#1f1230;">Title</p>
+<p style="margin:0; font-size:13px; color:#635673;">
+<span th:text="${actionPoint.assignee} ?: 'Unassigned'">Assignee</span>
+<span th:if="${actionPoint.done}"
+    style="display:inline-block; background-color:#f1ebf4; color:#1f654f; border-radius:4px; padding:1px 6px; font-weight:700; margin-left:6px;">Done</span>
+<span th:if="${actionPoint.dropped}"
+    style="display:inline-block; background-color:#f1ebf4; color:#635673; border-radius:4px; padding:1px 6px; font-weight:700; margin-left:6px;">Dropped</span>
+<span th:if="${actionPoint.dueDate} != null" th:text="'Due ' + ${#temporals.format(actionPoint.dueDate, 'd MMM')}"
+    style="display:inline-block; background-color:#f1ebf4; color:#a8144e; border-radius:4px; padding:1px 6px; font-weight:700; margin-left:6px;">Due date</span>
+</p>
+</td>
+</tr>
+
+<!-- One checked item: a decision this session logged about something raised earlier, not necessarily at this
+     session. No strike-through branch, unlike actionPointRow - Done, Carried and Dropped are the only three legal
+     checkpoint outcomes, so every row here already reports a resolved state, never an open one. assignee is already
+     resolved to a display name or null by SessionFacts, the same drop-if-unresolved rule actionPointRow's assignee
+     follows; a null reads as "Unassigned" here for the same reason. Bottom padding matches actionPointRow's, for the
+     same reason: the outcome badge hangs below the text line through it. The badge colour keys off outcomeKey (the
+     raw CheckpointOutcome name), never off the rendered outcome label, the same th:with + th:attr style-concatenation
+     shape agendaItem's avatarColor already uses: Done keeps actionPointRow's own Done green, Carried takes this
+     template's existing still-outstanding colour (the due chip above, "Awaiting a presenter" in agendaItem) because a
+     carried item is precisely the one still owing an answer, and Dropped takes the muted grey already used for a
+     struck-through done title - nothing further will happen, without
+     claiming failure. -->
+<tr th:fragment="checkedItemRow(checkedItem)">
+<td style="padding:10px 0 12px 0; border-bottom:1px solid #ddd3e3;">
+<p th:text="${checkedItem.title} ?: 'Untitled action point'"
+    style="margin:0 0 4px 0; font-size:15px; font-weight:600; color:#1f1230;">Title</p>
+<p style="margin:0; font-size:13px; color:#635673;"
+    th:with="outcomeColor=(${checkedItem.outcomeKey} == 'DONE' ? '#1f654f' : (${checkedItem.outcomeKey} == 'CARRIED' ? '#a8144e' : '#635673'))">
+<span th:text="${checkedItem.assignee} ?: 'Unassigned'">Assignee</span>
+<span th:text="${checkedItem.outcome}"
+    th:attr="style='display:inline-block; background-color:#f1ebf4; color:' + ${outcomeColor} + '; border-radius:4px; padding:1px 6px; font-weight:700; margin-left:6px;'">Outcome</span>
+</p>
+</td>
+</tr>
+
+<!-- The one call to action a message carries, always brand pink, never a bare link. It takes the same 28px the
+     card gives it below, on the top only: the button is the end of the message, and a tighter gap above it read as
+     attached to the paragraph before it rather than as its own closing move. -->
+<tr th:fragment="primaryButton(url, label)">
+<td align="center" style="padding:28px 0 0 0;">
+<a th:href="${url}" th:text="${label}"
+    style="display:inline-block; background-color:#c91d60; color:#ffffff; text-decoration:none; font-size:16px; font-weight:600; padding:13px 28px; border-radius:999px;">Button</a>
+</td>
+</tr>
+
+<!-- One word of the roundup's topic cloud, sized and coloured by the same rules the Expertise page's TagConstellation
+     uses, so the quarter reads the same in the mail as it does in the app: five size bands, three colours, the
+     heaviest tag in brand pink, the lightest muted, everything between in body ink. The weight arrives already
+     resolved as 1 to 5 - RoundupFacts owns the ratio arithmetic, this owns only the hexes and the pixels, which is
+     the division every fragment in this file keeps. -->
+<span th:fragment="topicWord(topic)"
+    th:with="topicSize=(${topic.weight} == 5 ? '26px' : (${topic.weight} == 4 ? '22px' : (${topic.weight} == 3 ? '18px' : (${topic.weight} == 2 ? '15px' : '13px')))),
+             topicColor=(${topic.weight} == 5 ? '#c91d60' : (${topic.weight} == 1 ? '#635673' : '#1f1230'))"
+    th:text="${topic.label}"
+    th:styleappend="'font-size:' + ${topicSize} + '; color:' + ${topicColor} + ';'"
+    style="display:inline-block; margin:0 16px 8px 0; line-height:1.1; font-weight:600;
+           font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">topic</span>
+
+<!-- The roundup's own pieces. A letter repeats them up to a hundred times, so their inline styles are written tight:
+     Gmail clips a message past about 102 KB of HTML, and MailRendererTest pins the busiest letter the caps allow. -->
+
+<!-- The lead sentence: "11 talks by 8 people over 3 sessions, and 17 things worth keeping." Each figure arrives as its
+     own phrase with its singular arm resolved, or null to drop it with its joining words. The highlight is a colour
+     with a gradient over it, so a client without gradients shows a full marker instead. -->
+<tr th:fragment="roundupFigures(talks, people, sessions, things)">
+<td style="padding:2px 0 0 0;">
+<p style="margin:0;font-size:18px;line-height:1.5;font-weight:500;color:#1f1230;"><th:block th:if="${talks} != null"
+><span th:replace="~{::roundupFigure(text=${talks})}">11 talks</span><th:block th:if="${people} != null"> by <span
+th:replace="~{::roundupFigure(text=${people})}">8 people</span></th:block> over </th:block><span
+th:replace="~{::roundupFigure(text=${sessions})}">3 sessions</span><th:block th:if="${things} != null">, and <span
+th:replace="~{::roundupFigure(text=${things})}">17 things</span> worth keeping</th:block>.</p>
+</td>
+</tr>
+
+<span th:fragment="roundupFigure(text)" th:text="${text}"
+    style="font-weight:700;white-space:nowrap;background-color:#ffd0e1;background-image:linear-gradient(#ffffff 62%,#ffd0e1 62%);">11 talks</span>
+
+<tr th:fragment="roundupPill(text)">
+<td style="padding:14px 0 0 0;"><span th:text="${text}"
+    style="display:inline-block;background-color:#fbe6ee;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;color:#a8144e;">4 first time presenters</span></td>
+</tr>
+
+<!-- One community's block, dressed in its own tints: a header row (badge or monogram, name, then the session count
+     with up to five avatars floated right on its line, so a long name keeps the full width; below 480px the letter's
+     head drops the float and the avatars follow the count), one poster per shown session, the first session the cap
+     left out, and the next session as a calendar chip. Every hex a community brings arrives precomputed in `tints`; there is no color-mix in mail. -->
+<tr th:fragment="roundupCommunity(community)"
+    th:with="tints=${community.tints} ?: ${ #{'accent':'#786a7e','blockBackground':'#f6f5f6','blockBorder':'#e9e7ea','bandDark':'#312835','chipBackground':'#f3f2f3','chipText':'#5d5067','linkText':'#66586e'} },
+             badgeIsImage=(not ${#strings.isEmpty(community.badgeUrl)})
+                          and (${#strings.startsWith(community.badgeUrl,'https://')} or ${#strings.startsWith(community.badgeUrl,'http://')}),
+             hasPresenters=${community.presenters} != null and not ${community.presenters.isEmpty()}">
+<td style="padding:22px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" th:attr="bgcolor=${tints.blockBackground},style='border-collapse:separate;background-color:' + ${tints.blockBackground} + ';border:1px solid ' + ${tints.blockBorder} + ';border-radius:20px;'">
+<tr>
+<td style="padding:16px 18px 2px 18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td width="44" style="padding:0 12px 0 0;">
+<img th:if="${badgeIsImage}" th:src="${community.badgeUrl}" th:alt="${community.name}" width="44" height="44"
+    style="display:block;width:44px;height:44px;border:0;border-radius:12px;">
+<div th:unless="${badgeIsImage}" th:text="${community.initials}"
+    th:attr="style='width:44px;height:44px;border-radius:12px;background-color:#ffffff;font-size:16px;font-weight:700;line-height:44px;text-align:center;font-family:\'Space Grotesk Variable\',\'Inter Variable\',Helvetica,Arial,sans-serif;color:' + ${tints.linkText} + ';'">AA</div>
+</td>
+<td>
+<p th:text="${community.name}"
+    style="margin:0;font-size:20px;font-weight:700;line-height:1.15;color:#1f1230;font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">Community</p>
+<div style="margin:3px 0 0 0;font-size:12px;font-weight:500;line-height:22px;color:#635673;"><th:block th:text="${community.sessionCountLabel}">3 sessions</th:block><div
+    th:if="${hasPresenters}" class="rc-stack" style="float:right;white-space:nowrap;"
+><th:block th:each="presenter, presenterStat : ${community.presenters}"
+><div th:replace="~{::roundupAvatar(person=${presenter}, ring=true, overlap=${not presenterStat.first})}">AA</div
+></th:block
+><th:block th:if="${community.morePresenterCount} > 0"
+><div th:replace="~{::roundupRemainder(count=${community.morePresenterCount})}">+2</div
+></th:block
+></div></div>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td style="padding:0 14px 14px 14px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<th:block th:each="session : ${community.sessions}">
+<tr>
+<td style="padding:12px 0 0 0;"><table th:replace="~{::roundupPoster(session=${session}, tints=${tints})}">Poster</table></td>
+</tr>
+</th:block>
+<tr th:if="not ${#strings.isEmpty(community.moreSessionsLabel)}">
+<td th:text="${community.moreSessionsLabel}" style="padding:12px 6px 0 6px;font-size:13px;font-weight:500;color:#635673;">+ Week 07 · 15 July</td>
+</tr>
+<th:block th:if="not ${#strings.isEmpty(community.nextLabel)}">
+<tr th:replace="~{::roundupNextUp(community=${community}, tints=${tints})}">Next up</tr>
+</th:block>
+</table>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- A 22px initials avatar. In a stacked row it is ringed in white and pulled over the one before it; Outlook ignores the
+     negative margin and spreads the row out instead, and nothing breaks. -->
+<div th:fragment="roundupAvatar(person, ring, overlap)" th:text="${person.initials}"
+    th:attr="style='display:inline-block;' + (${ring} ? 'width:18px;height:18px;border:2px solid #fff;line-height:18px;vertical-align:middle;' : 'width:22px;height:22px;line-height:22px;') + (${overlap} ? 'margin-left:-6px;' : '') + 'border-radius:50%;color:#fff;font-size:9px;font-weight:700;text-align:center;background-color:' + ${person.tint} + ';'">AA</div>
+
+<!-- The "+N" circle after the avatars a stacked row has no room for. -->
+<div th:fragment="roundupRemainder(count)" th:text="'+' + ${count}"
+    style="display:inline-block;width:18px;height:18px;border:2px solid #fff;line-height:18px;margin-left:-6px;border-radius:50%;color:#635673;font-size:9px;font-weight:700;text-align:center;vertical-align:middle;background-color:#e2d6de;">+2</div>
+
+<!-- One session as a poster: a posterBand that plays the recording (or opens the session when there is none), the
+     titled talks, the going count, and what the session kept counted by kind. -->
+<table th:fragment="roundupPoster(session, tints)" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+    th:with="hasRecording=not ${#strings.isEmpty(session.recordingUrl)},
+             hasTitle=not ${#strings.isEmpty(session.title)},
+             hasTalks=${session.talks} != null and not ${session.talks.isEmpty()},
+             hasGroups=${session.resourceGroups} != null and not ${session.resourceGroups.isEmpty()},
+             hasGoing=${session.goingCount} != null and ${session.goingCount} > 0,
+             moreTalkCount=${session.moreTalkCount} ?: 0,
+             bandLink=${hasRecording} ? ${session.recordingUrl} : ${session.sessionUrl},
+             moreTalks=(${moreTalkCount} == 1 ? '+ 1 more talk' : '+ ' + ${moreTalkCount} + ' more talks'),
+             linkStyle='color:' + ${tints.linkText} + ';font-size:12.5px;font-weight:700;text-decoration:none;'"
+    th:attr="style='border-collapse:separate;background-color:#ffffff;border-radius:16px;box-shadow:0 1px 0 ' + ${tints.blockBorder} + ';'">
+<tr>
+<td th:replace="~{::posterBand(link=${bandLink}, kicker=${hasTitle} ? ${session.dateLabel} : null,
+    line=${hasTitle} ? ${session.title} : ${session.dateLabel}, duration=${session.durationLabel},
+    thumbnail=${session.thumbnailUrl}, playable=${hasRecording}, tints=${tints})}">Band</td>
+</tr>
+<tr th:if="${hasTalks}">
+<td style="padding:6px 18px 2px 18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14.5px;font-weight:500;line-height:1.4;color:#1f1230;">
+<th:block th:each="talk, talkStat : ${session.talks}"
+><tr th:replace="~{::roundupTalk(talk=${talk}, tints=${tints}, rule=(${talkStat.last} and ${moreTalkCount} == 0) ? '' : 'border-bottom:1px dashed #ddd3e3;')}">Talk</tr
+></th:block>
+<tr th:if="${moreTalkCount} > 0"><td colspan="2" th:text="${moreTalks}" style="padding:8px 0;font-size:13px;font-weight:500;color:#635673;">+ 2 more talks</td></tr>
+</table>
+</td>
+</tr>
+<tr th:if="${hasGoing} or not ${hasGroups}">
+<td style="padding:8px 18px 12px 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr
+><td style="font-size:12.5px;font-weight:500;color:#635673;"><th:block th:if="${hasGoing}"><b th:text="${session.goingCount}" style="color:#1f1230;">31</b> going</th:block></td
+><td th:unless="${hasGroups}" align="right"><a th:href="${session.sessionUrl}" th:attr="style=${linkStyle}">Open session</a></td
+></tr></table></td>
+</tr>
+<tr th:if="${hasGroups}">
+<td style="padding:11px 18px;border-top:1px solid #ddd3e3;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr
+><td style="font-size:12.5px;font-weight:600;color:#635673;"><th:block th:each="group, groupStat : ${session.resourceGroups}"><th:block th:unless="${groupStat.first}"> · </th:block><th:block th:text="${group.label} + ' ' + ${group.count}">Repo 2</th:block></th:block></td
+><td align="right" style="padding:0 0 0 12px;white-space:nowrap;"><a th:href="${session.sessionUrl}" th:attr="style=${linkStyle}">Open session</a></td
+></tr></table></td>
+</tr>
+</table>
+
+<!-- A poster's band: plays the recording when `playable`, else opens the session. It paints the composed thumbnail three
+     ways: `background` for old clients, a CSS background image, and a VML frame for desktop Outlook, which ignores
+     both; the dark mix is the colour under all of them. Without a thumbnail the band is the accent gradient. The play
+     disc is a text glyph, never an image or SVG, so it shows with images blocked. Desktop Outlook ignores the block link
+     around the band's table, so the disc and the line each carry their own link too. -->
+<td th:fragment="posterBand(link, kicker, line, duration, thumbnail, playable, tints)" valign="bottom" height="140"
+    th:with="hasThumbnail=not ${#strings.isEmpty(thumbnail)},
+             bandBase='height:140px;border-radius:16px 16px 0 0;background-color:' + ${tints.bandDark} + ';'"
+    th:attr="background=${hasThumbnail} ? ${thumbnail} : null,
+             bgcolor=${tints.bandDark},
+             style=${hasThumbnail}
+                   ? ${bandBase} + 'background-image:url(\'' + ${thumbnail} + '\');background-size:cover;background-position:center;'
+                   : ${bandBase} + 'background-image:linear-gradient(120deg,#1b1420 0%,' + ${tints.bandDark} + ' 65%,' + ${tints.accent} + ' 130%);'"
+><th:block th:if="${hasThumbnail}" th:utext="'&lt;!--[if gte mso 9]&gt;&lt;v:rect xmlns:v=&quot;urn:schemas-microsoft-com:vml&quot; fill=&quot;true&quot; stroke=&quot;false&quot; style=&quot;width:512px;height:140px;&quot;&gt;&lt;v:fill type=&quot;frame&quot; src=&quot;' + ${#strings.escapeXml(thumbnail)} + '&quot; color=&quot;' + ${tints.bandDark} + '&quot;/&gt;&lt;v:textbox inset=&quot;0,0,0,0&quot; style=&quot;mso-fit-shape-to-text:true;&quot;&gt;&lt;![endif]--&gt;'"></th:block
+><a th:href="${link}" style="display:block;color:#ffffff;text-decoration:none;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td th:if="${playable}" width="48" valign="bottom" style="padding:16px 14px 16px 18px;"><div
+    style="width:48px;height:48px;text-indent:3px;border-radius:50%;background-color:#ffffff;box-shadow:0 0 0 6px rgba(255,255,255,0.16);color:#1f1230;font-size:17px;line-height:48px;text-align:center;"><a th:href="${link}" style="color:#1f1230;text-decoration:none;">&#9654;&#65038;</a></div></td>
+<td valign="bottom" th:attr="style=${playable} ? 'padding:16px 0 18px 0;' : 'padding:16px 0 18px 18px;'">
+<p th:if="not ${#strings.isEmpty(kicker)}" th:text="${kicker}"
+    style="margin:0 0 3px 0;font-size:13px;font-weight:600;color:#e6dfe8;">16 September</p>
+<p style="margin:0;font-size:21px;font-weight:700;line-height:1.15;color:#ffffff;font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;"><a th:href="${link}" th:text="${line}"
+    style="color:#ffffff;text-decoration:none;">Session</a></p>
+</td>
+<td th:if="not ${#strings.isEmpty(duration)}" valign="bottom" align="right" style="padding:16px 18px 18px 12px;white-space:nowrap;"><span th:text="${duration}"
+    style="display:inline-block;background-color:rgba(255,255,255,0.16);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;color:#ffffff;">1h 12</span></td>
+</tr>
+</table></a
+><th:block th:if="${hasThumbnail}" th:utext="'&lt;!--[if gte mso 9]&gt;&lt;/v:textbox&gt;&lt;/v:rect&gt;&lt;![endif]--&gt;'"></th:block>
+</td>
+
+<!-- One titled talk on a poster: the first presenter's avatar and a muted "+N" for co-presenters, in a cell of one
+     fixed width so every title in the letter starts at the same x; then the title and the talk's tag
+     as a chip in the community's tint. The chip sits inline after the title, so a phone keeps the title's width; the
+     letter's head floats `rp-tag` right above 480px and drops its left margin below, so a chip that wraps starts flush
+     with the title; a client without that style shows it after the title.
+     `rule` is the dashed divider, empty on the last row. -->
+<tr th:fragment="roundupTalk(talk, tints, rule)">
+<td width="40" th:attr="style='padding:8px 10px 8px 0;' + ${rule}"><div style="width:40px;white-space:nowrap;"><th:block th:if="${talk.presenter} != null"><div
+    th:replace="~{::roundupAvatar(person=${talk.presenter}, ring=false, overlap=false)}">AA</div></th:block><span
+    th:if="${talk.presenter} != null and ${talk.morePresenterCount} > 0" th:text="'+' + ${talk.morePresenterCount}"
+    style="margin-left:3px;font-size:10px;font-weight:700;color:#635673;">+1</span></div></td>
+<td width="100%" th:attr="style='padding:8px 0;' + ${rule}"><th:block th:text="${talk.title}">Talk</th:block> <span
+    th:if="not ${#strings.isEmpty(talk.tag)}" class="rp-tag" th:text="${talk.tag}"
+    th:attr="style='display:inline-block;margin-left:4px;white-space:nowrap;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;line-height:18px;background-color:' + ${tints.chipBackground} + ';color:' + ${tints.chipText} + ';'">tag</span></td>
+</tr>
+
+<!-- The community's next session as a small calendar chip in its accent, inside a dashed tinted frame. A wrap-up frozen
+     before the chip existed carries only the next session's line, so the calendar goes when there is no day. -->
+<tr th:fragment="roundupNextUp(community, tints)" th:with="nextTitled=not ${#strings.isEmpty(community.nextTitle)}, hasDay=not ${#strings.isEmpty(community.nextDay)}">
+<td style="padding:12px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+    th:attr="style='border-collapse:separate;border:2px dashed ' + ${tints.blockBorder} + ';border-radius:14px;'">
+<tr>
+<td th:if="${hasDay}" width="44" style="padding:12px 14px 12px 16px;">
+<table role="presentation" width="44" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+    style="border-collapse:separate;background-color:#ffffff;border:1px solid #ddd3e3;border-radius:9px;">
+<tr>
+<td align="center" th:text="${community.nextMonth}"
+    th:attr="style='padding:2px 0;border-radius:8px 8px 0 0;font-size:9px;font-weight:700;letter-spacing:0.1em;color:#ffffff;background-color:' + ${tints.linkText} + ';'">OCT</td>
+</tr>
+<tr>
+<td align="center" th:text="${community.nextDay}"
+    style="padding:2px 0;font-size:18px;font-weight:700;line-height:1.2;color:#1f1230;font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">14</td>
+</tr>
+</table>
+</td>
+<td th:attr="style=${hasDay} ? 'padding:12px 16px 12px 0;' : 'padding:12px 16px;'">
+<p style="margin:0;font-size:13px;font-weight:600;color:#635673;">Next up</p>
+<p th:text="${nextTitled} ? ${community.nextTitle} : ${community.nextLabel}"
+    style="margin:2px 0 0 0;font-size:14.5px;font-weight:700;line-height:1.3;color:#1f1230;">Signals in React</p>
+<p th:if="${nextTitled}" th:text="${community.nextLabel}" style="margin:2px 0 0 0;font-size:12.5px;color:#635673;">Tuesday 14 October</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The letter's one button: the open talks as a dark closing card. An empty `url` drops the button and keeps the
+     count. -->
+<tr th:fragment="roundupAsk(headline, url)">
+<td style="padding:24px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1f1230"
+    style="border-collapse:separate;background-color:#1f1230;border-radius:16px;">
+<tr>
+<td style="padding:18px 8px 18px 20px;">
+<p th:text="${headline}" style="margin:0;font-size:17px;font-weight:700;line-height:1.3;color:#ffffff;font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">4 talks still wanted</p>
+<p style="margin:2px 0 0 0;font-size:12.5px;line-height:1.4;color:#bcbabe;">Open topics waiting for a presenter</p>
+</td>
+<td th:if="not ${#strings.isEmpty(url)}" align="right" style="padding:18px 20px 18px 8px;white-space:nowrap;"><a th:href="${url}"
+    style="display:inline-block;background-color:#c91d60;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:10px 16px;border-radius:999px;">Pick one</a></td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The wrap-up's own pieces. The letter leads with the recording, then the vote, the takeaways and the talks; the
+     community's colours arrive precomputed in `tints`, the shape roundupCommunity reads. -->
+
+<!-- The recording as a poster: a posterBand that plays the recording, or opens the session when there is none, and a
+     footer row with the counts and the session link. A recording with any scheme but http(s) is no recording. -->
+<tr th:fragment="wrapUpPoster(tints)"
+    th:with="hasRecording=${recordingUrl != null and (recordingUrl.startsWith('https://') or recordingUrl.startsWith('http://'))},
+             hasSession=not ${#strings.isEmpty(sessionUrl)},
+             talkCount=${talks == null ? 0 : talks.size()},
+             roomCount=${attendeeCount} ?: 0,
+             dateLabel=${scheduledAtDay},
+             bandLink=${hasRecording} ? ${recordingUrl} : (${hasSession} ? ${sessionUrl} : null),
+             linkStyle='color:' + ${tints.linkText} + ';font-size:12.5px;font-weight:700;text-decoration:none;'">
+<td style="padding:20px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+    style="border-collapse:separate;background-color:#ffffff;border-radius:16px;">
+<tr>
+<td th:replace="~{::posterBand(link=${bandLink}, kicker=${hasRecording} ? 'Recording' : ${dateLabel},
+    line=${hasRecording} ? 'Watch the session' : 'Open the session', duration=${durationLabel},
+    thumbnail=${thumbnailUrl}, playable=${hasRecording}, tints=${tints})}">Band</td>
+</tr>
+<tr>
+<td style="padding:10px 18px;border:1px solid #ddd3e3;border-top:0;border-radius:0 0 16px 16px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr
+><td style="font-size:12.5px;font-weight:500;line-height:1.4;color:#635673;"><th:block th:if="${talkCount} > 0"><b th:text="${talkCount}" style="color:#1f1230;">5</b><th:block th:text="${talkCount} == 1 ? ' talk' : ' talks'"> talks</th:block></th:block><th:block
+    th:if="${talkCount} > 0 and ${roomCount} > 0"> &middot; </th:block><th:block th:if="${roomCount} > 0"><b th:text="${roomCount}" style="color:#1f1230;">23</b> in the room</th:block></td>
+<td th:if="${hasSession}" align="right" style="padding:0 0 0 12px;white-space:nowrap;"><a th:href="${sessionUrl}" th:attr="style=${linkStyle}">Open session</a></td>
+</tr></table></td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The vote: the rising bars in the sender's ink, the ask, and the letter's one pink button. Below 480px the head's
+     `wv-btn` rule drops the button under the text. -->
+<tr th:fragment="wrapUpVote(text, url)" th:with="markInk=${sender} != null ? ${sender.tintForeground} : '#c91d60'">
+<td style="padding:16px 0 0 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbe6ee"
+    style="border-collapse:separate;background-color:#fbe6ee;border-radius:14px;">
+<tr>
+<td style="padding:16px 18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td class="wv-text" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle" style="padding:0 12px 0 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" aria-hidden="true">
+<tr>
+<td th:replace="~{_shell.html :: risingBar(height=6, ink=${markInk})}">Bar</td>
+<td th:replace="~{_shell.html :: risingBar(height=9, ink=${markInk})}">Bar</td>
+<td th:replace="~{_shell.html :: risingBar(height=12, ink=${markInk})}">Bar</td>
+<td th:replace="~{_shell.html :: risingBar(height=15, ink=${markInk})}">Bar</td>
+<td th:replace="~{_shell.html :: risingBar(height=18, ink=${markInk})}">Bar</td>
+<td th:replace="~{_shell.html :: risingBar(height=21, ink=${markInk})}">Bar</td>
+</tr>
+</table>
+</td>
+<td valign="middle">
+<p style="margin:0;font-size:17px;font-weight:700;line-height:1.25;color:#1f1230;font-family:'Space Grotesk Variable','Inter Variable',Helvetica,Arial,sans-serif;">How was it?</p>
+<p th:text="${text}" style="margin:2px 0 0 0;font-size:12.5px;line-height:1.4;color:#635673;">Two taps</p>
+</td>
+</tr></table></td>
+<td class="wv-btn" align="right" valign="middle" style="padding:0 0 0 12px;white-space:nowrap;"><a th:href="${url}"
+    style="display:inline-block;background-color:#c91d60;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:10px 16px;border-radius:999px;">Give feedback</a></td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+
+<!-- The organizer's note, already rendered to inline-styled HTML by the note renderer, which escapes every character
+     of the source; nothing else in a template may reach th:utext. -->
+<tr th:fragment="formattedNote(html)">
+<td style="padding:10px 0 0 0;font-size:15px;line-height:1.6;color:#1f1230;" th:utext="${html}">Note</td>
+</tr>
+
+<!-- One talk of the wrap-up, shaped like a poster's talk row: the first presenter's avatar and "+N" in a fixed column,
+     then the title, who presented, the short description, and a meta line of tags and links. A row frozen before the
+     avatar existed draws one from the presenters list. `rule` is the dashed divider, empty on the last row. -->
+<tr th:fragment="wrapUpTalk(talk, tints, rule)"
+    th:with="hasPresenters=${talk.presenters} != null and not ${talk.presenters.isEmpty()},
+             avatar=${talk.avatar} ?: (${hasPresenters} ? ${ #{'initials': talk.presenters[0].initials, 'tint': '#c91d60'} } : null),
+             morePresenters=${talk.morePresenterCount} ?: (${hasPresenters} ? ${talk.presenters.size() - 1} : 0),
+             hasTags=${talk.subjects} != null and not ${talk.subjects.isEmpty()},
+             hasResources=${talk.resources} != null and not ${talk.resources.isEmpty()},
+             chipStyle='display:inline-block;margin:0 4px 4px 0;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;line-height:18px;background-color:' + ${tints.chipBackground} + ';color:' + ${tints.chipText} + ';'">
+<td width="40" valign="top" th:attr="style='padding:14px 12px 14px 0;' + ${rule}"><div style="width:40px;white-space:nowrap;"><th:block th:if="${avatar} != null"><div
+    th:replace="~{::roundupAvatar(person=${avatar}, ring=false, overlap=false)}">AA</div></th:block><span
+    th:if="${avatar} != null and ${morePresenters} > 0" th:text="'+' + ${morePresenters}"
+    style="margin-left:3px;font-size:10px;font-weight:700;color:#635673;">+1</span></div></td>
+<td width="100%" valign="top" th:attr="style='padding:14px 0;' + ${rule}">
+<p th:text="${talk.title} ?: 'Untitled talk'" style="margin:0;font-size:15px;font-weight:700;line-height:1.35;color:#1f1230;">Talk</p>
+<p th:text="${#strings.isEmpty(talk.presenter)} ? 'Presenter unknown' : ${talk.presenter}"
+    style="margin:2px 0 0 0;font-size:12.5px;line-height:1.4;color:#635673;">Presenter</p>
+<p th:if="not ${#strings.isEmpty(talk.description)}" th:text="${talk.description}"
+    style="margin:4px 0 0 0;font-size:13.5px;line-height:1.5;color:#4c4152;">Description</p>
+<p th:if="${hasTags} or ${hasResources}" style="margin:6px 0 0 0;font-size:12.5px;line-height:22px;color:#635673;"><th:block th:if="${hasTags}"
+><span th:each="tag, tagStat : ${talk.subjects}" th:text="${tag}"
+    th:attr="style=${chipStyle} + (${tagStat.last} and ${hasResources} ? 'margin-right:12px;' : '')">tag</span></th:block
+><th:block th:if="${hasResources}"
+><th:block th:each="resource : ${talk.resources}"
+    th:with="resourceIsSafe=${#strings.startsWith(resource.url,'https://') or #strings.startsWith(resource.url,'http://')},
+             resourceRepeatsTitle=(not ${#strings.isEmpty(resource.title)}) and (not ${#strings.isEmpty(talk.title)}) and (${#strings.toLowerCase(#strings.trim(resource.title))} == ${#strings.toLowerCase(#strings.trim(talk.title))}),
+             resourceLabel=${resource.label} ?: ((${#strings.isEmpty(resource.title)} or ${resourceRepeatsTitle}) ? ${resource.url} : ${resource.title})"
+><a th:if="${resourceIsSafe}" th:href="${resource.url}" th:text="'↗ ' + ${resourceLabel}"
+    style="display:inline-block;margin:0 12px 4px 0;font-size:13px;font-weight:600;color:#a8144e;text-decoration:none;">Slides</a><span
+    th:unless="${resourceIsSafe}" th:text="${resourceLabel}" style="display:inline-block;margin:0 12px 4px 0;font-size:13px;color:#1f1230;">Slides</span></th:block
+></th:block></p>
+</td>
+</tr>
+
+</body>
+</html>

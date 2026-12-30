@@ -1,0 +1,75 @@
+package dev.axonia.departure.application;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoSettings;
+
+import dev.axonia.organization.api.OrganizationIds;
+import dev.axonia.shared.api.schedule.SweepHeartbeat;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@MockitoSettings
+class IdentityRemovalSweepTest {
+
+    @Mock
+    private OrganizationIds organizationIds;
+
+    @Mock
+    private IdentityRemoval identityRemoval;
+
+    @Mock
+    private SweepHeartbeat heartbeat;
+
+    @InjectMocks
+    private IdentityRemovalSweep sut;
+
+    @BeforeEach
+    void theHeartbeatRunsWhatItRecords() {
+
+        doAnswer(invocation -> {
+            invocation.<Runnable>getArgument(1).run();
+            return null;
+        }).when(heartbeat).record(eq(DepartureMeters.IDENTITY_REMOVAL), any());
+        when(organizationIds.all()).thenReturn(List.of("acme", "globex"));
+    }
+
+    @Test
+    void oneFailedRemovalDoesNotStopTheOthers() {
+
+        // given
+        when(identityRemoval.overdueIn("acme")).thenReturn(List.of("alice", "bob"));
+        when(identityRemoval.overdueIn("globex")).thenReturn(List.of("carol"));
+        doThrow(new IllegalStateException("kc down")).when(identityRemoval).catchUp("acme", "alice");
+
+        // when
+        sut.tick();
+
+        // then
+        verify(identityRemoval).catchUp("acme", "bob");
+        verify(identityRemoval).catchUp("globex", "carol");
+    }
+
+    @Test
+    void anOrganizationThatCannotBeReadDoesNotStopTheOthers() {
+
+        // given
+        when(identityRemoval.overdueIn("acme")).thenThrow(new IllegalStateException("database down"));
+        when(identityRemoval.overdueIn("globex")).thenReturn(List.of("carol"));
+
+        // when
+        sut.tick();
+
+        // then
+        verify(identityRemoval).catchUp("globex", "carol");
+    }
+}

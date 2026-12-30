@@ -1,0 +1,207 @@
+# Production is deployed by this repository's main alone, and only from a commit CI passed on. A fork's pull request, a
+# release and its tag never reach this workflow: CI runs on a pull request or a push to main, and only the second is
+# accepted below. A run started by hand is held to the same rule by its first step.
+name: Deploy
+# The commit this run deploys, which the next run reads back. The run's own head_sha is main's newest commit at the time,
+# which may be one CI has not passed on.
+run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Needed to ask the API which commit was last deployed successfully.
+  actions: read
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'gdevxy/axonia-app' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    # On the job, not the workflow: a run the condition above skips never enters the group, so CI finishing on a fork's
+    # pull request cannot displace a deploy that waits.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Refuse a commit CI has not passed on
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          passed=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.total_count')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed on $GITHUB_SHA, so it is not deployed."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      # Which targets need redeploying is decided in this job rather than in a
+      # separate `changes` job: an extra job would re-pay checkout and its own
+      # rounded-up billed minute, which is the cost this filtering exists to avoid.
+      #
+      # The base is the last commit that DEPLOYED successfully, not the previous
+      # push. Anything else silently drops changes: if a deploy fails or is never
+      # triggered, the commits it would have shipped must stay in scope until they
+      # actually reach production.
+      #
+      # The Worker bundles the SPA's dist directory (see edge/wrangler.toml
+      # assets.directory), so a frontend-only change still requires redeploying
+      # the edge Worker.
+      #
+      # edge/dev-sso-test-route.ts and edge/dev-telemetry-plugin.ts are not in its bundle: they are
+      # the Node-side adapters the Cloud's dev server uses and reach no Worker entry point, so they
+      # need no deploy trigger of their own. The `^edge/` half of the edge filter already redeploys
+      # on them, which over-ships rather than under-ships and is left alone deliberately.
+      - name: Work out what changed since the last successful deploy
+        id: changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          base=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].display_title | ltrimstr("Deploy ")' 2>/dev/null || true)
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A human asked for this run explicitly. Ship everything: the whole
+            # point of the manual trigger is to recover from a bad state.
+            all=true
+            reason="manual dispatch"
+          elif [ -z "$base" ] || [ "$base" = "null" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            # First deploy, history aged out, or the sha vanished in a force-push.
+            all=true
+            reason="no usable previous deploy ($base)"
+          else
+            all=false
+            reason="diff against $base"
+          fi
+          echo "Scope: $reason"
+
+          files=""
+          if [ "$all" = false ]; then
+            files=$(git diff --name-only "$base" HEAD)
+            echo "  ${files//$'\n'/$'\n'  }"
+          fi
+
+          # Any edit to this workflow redeploys everything: it can change what
+          # each target ships.
+          if [ "$all" = false ] && grep -q '^\.github/workflows/deploy\.yml$' <<< "$files"; then
+            all=true
+            echo "Scope widened to everything: deploy.yml itself changed"
+          fi
+
+          # Every predicate answers true when scope is "everything", so a widened
+          # scope cannot leave a target behind.
+          touched() {
+            [ "$all" = true ] && return 0
+            grep -qE "$1" <<< "$files"
+          }
+
+          # backend/keycloak and backend/redis are separate Railway services with
+          # their own Dockerfiles, so they must not drag the app image with them.
+          # This has to be "a backend file that is not one of those" rather than
+          # "no keycloak file was touched": a push can very well change both.
+          touched_backend_app() {
+            [ "$all" = true ] && return 0
+            grep -qE '^backend/' <<< "$(grep -vE '^backend/(keycloak|redis)/' <<< "$files")"
+          }
+
+          emit() {
+            echo "$1=$2" >> "$GITHUB_OUTPUT"
+            echo "  -> $1=$2"
+          }
+          decide() {
+            if "$2" "${3:-}"; then emit "$1" true; else emit "$1" false; fi
+          }
+
+          decide backend  touched_backend_app
+          decide keycloak touched '^backend/keycloak/'
+          decide edge     touched '^(edge|frontend)/'
+
+      - name: Install the Railway CLI
+        if: steps.changed.outputs.backend == 'true' || steps.changed.outputs.keycloak == 'true'
+        run: npm install -g @railway/cli@5.26.1
+
+      - name: Deploy backend to Railway
+        id: backend
+        if: steps.changed.outputs.backend == 'true'
+        run: |
+          started=$(railway up --service backend --detach --json)
+          echo "$started"
+          id=$(printf '%s' "$started" | grep -oE '"deploymentId": *"[^"]+"' | cut -d'"' -f4 || true)
+          echo "deployment=$id" >> "$GITHUB_OUTPUT"
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - name: Deploy keycloak to Railway
+        if: steps.changed.outputs.keycloak == 'true'
+        run: railway up --service keycloak --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.changed.outputs.edge == 'true'
+        with:
+          package_json_file: frontend/package.json
+      # ci.yml caches the pnpm store on every app job; this workflow did not, so
+      # each of its installs resolved from the network on every deploy.
+      - uses: actions/setup-node@v7
+        if: steps.changed.outputs.edge == 'true'
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            edge/pnpm-lock.yaml
+
+      - name: Build the SPA
+        if: steps.changed.outputs.edge == 'true'
+        run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: frontend
+
+      # The website may call a route only the new backend has, so it goes out once that
+      # backend serves. A status that cannot be read holds nothing back for good.
+      - name: Wait for the backend to serve
+        if: steps.changed.outputs.edge == 'true' && steps.backend.outputs.deployment != ''
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DEPLOYMENT: ${{ steps.backend.outputs.deployment }}
+        run: |
+          for _ in $(seq 1 80); do
+            status=$(railway deployment list --service backend --json 2>/dev/null |
+              jq -r --arg id "$DEPLOYMENT" '.[] | select(.id == $id) | .status' || true)
+            echo "backend: ${status:-unknown}"
+            case "$status" in
+              SUCCESS) exit 0 ;;
+              FAILED | CRASHED | REMOVED)
+                echo "::error::The backend did not come up ($status), so the website stays as it is."
+                exit 1
+                ;;
+            esac
+            sleep "${POLL_SECONDS:-15}"
+          done
+          echo "::warning::The backend was not reported as serving after 20 minutes. The website goes out regardless."
+
+      - name: Deploy the edge Worker
+        if: steps.changed.outputs.edge == 'true'
+        run: pnpm install --frozen-lockfile && pnpm exec wrangler deploy
+        working-directory: edge
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

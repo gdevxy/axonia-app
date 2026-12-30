@@ -1,0 +1,6 @@
+**/target/
+.git/
+compose.yaml
+keycloak/
+*.md
+.env

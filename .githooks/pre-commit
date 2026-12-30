@@ -1,0 +1,41 @@
+#!/bin/sh
+# Monorepo pre-commit. Formats staged backend Java (Eclipse JDT + impsort), runs lint-staged
+# (eslint --fix + prettier) on staged frontend files, and Prettier on staged
+# selfhosted-edge files. Each project's block only runs when that project has staged files.
+set -e
+
+staged_java=$(git diff --cached --name-only --diff-filter=ACMR | grep '^backend/.*\.java$' || true)
+# backend/keycloak/extension is a SEPARATE Maven module, so backend/pom.xml's source roots do not
+# cover it and the run below would leave its Java unformatted while reporting success.
+staged_extension_java=$(printf '%s\n' "$staged_java" | grep '^backend/keycloak/extension/' || true)
+staged_frontend=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^frontend/.*\.(ts|tsx|js|jsx|css|json|md)$' || true)
+staged_selfhosted_edge=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^selfhosted-edge/.*\.(ts|json|md|yaml)$' | grep -v '^selfhosted-edge/pnpm-lock\.yaml$' || true)
+
+if [ -n "$staged_java" ]; then
+	echo "[pre-commit] Formatting backend Java (formatter:format + impsort:sort)..."
+	( cd backend && ./mvnw -q net.revelc.code.formatter:formatter-maven-plugin:format net.revelc.code:impsort-maven-plugin:sort )
+	if [ -n "$staged_extension_java" ]; then
+		echo "[pre-commit] Formatting the Keycloak extension module (its own source roots)..."
+		( cd backend && ./mvnw -q -f keycloak/extension/pom.xml net.revelc.code.formatter:formatter-maven-plugin:format net.revelc.code:impsort-maven-plugin:sort )
+	fi
+	echo "$staged_java" | while IFS= read -r f; do
+		if [ -f "$f" ]; then
+			git add "$f"
+		fi
+	done
+fi
+
+if [ -n "$staged_frontend" ]; then
+	echo "[pre-commit] Linting/formatting staged frontend files (lint-staged)..."
+	( cd frontend && pnpm exec lint-staged )
+fi
+
+if [ -n "$staged_selfhosted_edge" ]; then
+	echo "[pre-commit] Formatting staged selfhosted-edge files (prettier)..."
+	( cd selfhosted-edge && printf '%s\n' "$staged_selfhosted_edge" | sed 's|^selfhosted-edge/||' | xargs pnpm exec prettier --write )
+	echo "$staged_selfhosted_edge" | while IFS= read -r f; do
+		if [ -f "$f" ]; then
+			git add "$f"
+		fi
+	done
+fi

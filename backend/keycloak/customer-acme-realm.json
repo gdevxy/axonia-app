@@ -1,0 +1,142 @@
+{
+  "realm": "customer-acme",
+  "enabled": true,
+  "registrationAllowed": false,
+  "groups": [
+    {
+      "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      "name": "platform-leads",
+      "path": "/platform-leads",
+      "attributes": {},
+      "realmRoles": [],
+      "clientRoles": {},
+      "subGroups": []
+    }
+  ],
+  "loginWithEmailAllowed": true,
+  "clients": [
+    {
+      "clientId": "axonia-broker",
+      "name": "Axonia SSO Broker",
+      "description": "Confidential OIDC client used by the axonia-dev realm to federate (broker) logins from this customer IdP.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "broker-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8081/realms/axonia-dev/broker/customer-acme/endpoint"
+      ],
+      "webOrigins": [],
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "display name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "displayName",
+            "claim.name": "name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "http://localhost:8081/realms/axonia-dev",
+      "name": "Axonia SAML Broker",
+      "description": "SAML client representing the axonia-dev realm as an SP, brokered as identity provider customer-acme-saml. Signing is off: these are dev/test realms, and the broker login flow is what is being exercised, not certificate exchange.",
+      "enabled": true,
+      "protocol": "saml",
+      "fullScopeAllowed": true,
+      "redirectUris": ["http://localhost:8081/realms/axonia-dev/broker/customer-acme-saml/endpoint"],
+      "attributes": {
+        "saml.assertion.signature": "false",
+        "saml.server.signature": "false",
+        "saml.client.signature": "false",
+        "saml_assertion_consumer_url_post": "http://localhost:8081/realms/axonia-dev/broker/customer-acme-saml/endpoint",
+        "saml_name_id_format": "email",
+        "saml_force_name_id_format": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "saml",
+          "protocolMapper": "saml-user-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic"
+          }
+        },
+        {
+          "name": "tenantid",
+          "protocol": "saml",
+          "protocolMapper": "saml-hardcode-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "attribute.name": "http://schemas.microsoft.com/identity/claims/tenantid",
+            "attribute.nameformat": "URI Reference",
+            "attribute.value": "44444444-4444-4444-4444-444444444444"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      "username": "erin@acme.example",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "erin@acme.example",
+      "attributes": { "displayName": ["Erin Evans"] },
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "groups": ["/platform-leads"]
+    },
+    {
+      "id": "ssssssss-ssss-ssss-ssss-ssssssssssss",
+      "username": "sam@acme.example",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "sam@acme.example",
+      "attributes": { "displayName": ["Sam Smith"] },
+      "credentials": [{ "type": "password", "value": "password", "temporary": false }],
+      "groups": ["/platform-leads"]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"displayName\",\"displayName\":\"Display name\",\"validations\":{\"length\":{\"max\":255}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false}],\"groups\":[]}"
+          ]
+        }
+      }
+    ]
+  }
+}

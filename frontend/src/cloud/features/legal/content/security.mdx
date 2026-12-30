@@ -1,0 +1,34 @@
+import { CONTROLLER } from "../domain/controller";
+import { effectiveDateOf } from "../domain/effective-dates";
+
+# Security
+
+<p>Effective {effectiveDateOf("security")}.</p>
+
+How axonia protects the data it holds, and what it does not have.
+Everything listed as protection is in place today.
+
+## What protects the data
+
+- **Hosting.** The application, its database and its sign-in service run on Railway in Amsterdam, behind Cloudflare. A request that did not come through Cloudflare is refused. Uploaded files are kept in Cloudflare R2.
+- **Encryption.** Every connection uses HTTPS, and mail leaves over an encrypted connection.
+- **Separation.** The database itself keeps one organisation’s data apart from another’s, underneath the checks of the application, which cannot bypass it.
+- **Sign-in.** People sign in with Google or GitHub, or through their company’s own identity provider over OpenID Connect or SAML. A company can add and remove its people through SCIM 2.0.
+- **Sessions and tokens.** The sign-in is kept in a sealed cookie the page cannot read. Access tokens for integrations are stored only as hashes and can be revoked at once.
+- **Permissions.** Roles count within one organisation. Nobody can grant or remove a permission they do not hold, and an organisation cannot lose its last owner.
+- **Browser.** Pages load code only from axonia itself. There are no analytics, advertising or session recording scripts.
+- **Changes.** Every change passes the full test suite and a static security analysis before it goes live. Dependencies are pinned and checked for updates every week.
+- **Backups.** The database can be restored to any moment of roughly the last four weeks.
+
+Who else handles data, and how to export or delete it, is in the [privacy notice](/legal/privacy).
+
+## What axonia does not have
+
+- No security certification, such as ISO 27001 or SOC 2, and no independent audit. One person, {CONTROLLER.legalName}, builds and operates it.
+- No availability commitment, no status page and no formal incident response process.
+- No multi-factor authentication of its own: it comes from the identity provider used to sign in.
+- No published data processing agreement. A company that needs one can ask at {CONTROLLER.contactEmail}.
+
+## Reporting a vulnerability
+
+Write to {CONTROLLER.supportEmail}, with enough detail to reproduce it.

@@ -1,0 +1,65 @@
+name: Dependabot auto-merge
+
+# Merges a Dependabot pull request once every CI job passed on its head. It hooks `workflow_run` rather than GitHub's own
+# auto-merge, so it needs no list of required checks to keep in step with ci.yml.
+#
+# This workflow runs with a token that writes, on an event any fork can cause by opening a pull request. So it runs no
+# code of the pull request, reads the branch name through the environment only, and accepts a CI run only when Dependabot
+# itself started it from a branch of this repository.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # Resolve the open PR for the branch CI just ran on, but only if it is a
+      # Dependabot PR whose head still matches the commit CI actually tested.
+      #
+      # `gh --json author` renders a bot as `app/<login>`, so Dependabot reads
+      # `app/dependabot` here, never the REST spelling `dependabot[bot]`. Selecting
+      # on the branch alone keeps gh on the immediately consistent pullRequests
+      # query; `--author`/`--app` would switch it to the lagging search index.
+      # The raw listing is echoed so a skip is diagnosable instead of silent.
+      - name: Find matching Dependabot PR
+        id: pr
+        run: |
+          prs=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open \
+            --json number,author,headRefOid)
+          echo "Open PRs on $BRANCH: $prs"
+          number=$(jq -r --arg sha "$HEAD_SHA" \
+            '.[] | select((.author.login | ltrimstr("app/")) == "dependabot" and .headRefOid == $sha) | .number' \
+            <<< "$prs")
+          if [ -z "$number" ]; then
+            echo "No matching Dependabot PR at CI-tested commit; skipping."
+          else
+            echo "number=$number" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Merge via the REST API with an explicit head SHA guard: if the branch
+      # advanced after CI ran, the merge is rejected rather than shipping an
+      # untested commit.
+      - name: Merge
+        if: steps.pr.outputs.number != ''
+        run: |
+          gh api -X PUT "repos/$REPO/pulls/${{ steps.pr.outputs.number }}/merge" \
+            -f merge_method=squash \
+            -f sha="$HEAD_SHA"

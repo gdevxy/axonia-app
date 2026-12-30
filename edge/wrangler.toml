@@ -1,0 +1,97 @@
+name = "axonia-edge"
+main = "src/index.ts"
+compatibility_date = "2026-07-13"
+
+# The Worker, not the asset server, decides what an unmatched path gets: index.html is the
+# prerendered landing page and must never be served at an arbitrary URL, so single-page-app
+# handling would answer every typo with a page full of marketing copy. app.html is the shell.
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "none"
+# Without this, a request matching a static asset exactly is answered by the asset server and never
+# invokes the Worker - which is true of "/" and "/app", the two documents a content security policy
+# most needs to reach. ADR-0023 recorded that bypass as harmless for X-Robots-Tag; for a CSP it is a
+# hole exactly where the header matters. The consequence is that /og-card.png and /app now carry
+# X-Robots-Tag: noindex where before they carried nothing; see ADR-0025.
+run_worker_first = true
+
+# Cloudflare's own retention, as a floor under the OTLP path in src/telemetry.ts. Without this a
+# Worker error leaves nothing behind once the request ends, which is the state this repo shipped
+# in until now.
+[observability]
+enabled = true
+
+# How many times one client address may post to /telemetry per minute, counted per Cloudflare
+# location. Faro batches every 250 milliseconds and an idle tab sends nothing, so a page that is busy
+# for four seconds costs about sixteen requests, and 600 is some forty page loads in one minute from
+# one address. Past it only telemetry is lost: the Worker answers 429 and the application goes on.
+[[ratelimits]]
+name = "TELEMETRY_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 600
+period = 60
+
+[vars]
+# The backend's public hostname. The edge gate, not the hostname, is what keeps it private.
+BACKEND_ORIGIN = "https://axonia-backend.up.railway.app"
+
+# This Worker is the OAuth client: it performs the code exchange and holds the refresh token, so
+# the browser never receives a credential that outlives the tab. The issuer and the client id are
+# public values and belong here; the two things that make the design work are secrets and are
+# listed below.
+OIDC_ISSUER = "https://login.axonia.dev/realms/axonia"
+OIDC_CLIENT_ID = "axonia-frontend"
+
+# Sixty days. This MUST track the axonia-dev realm's ssoSessionIdleTimeout, and there is no default
+# in the code that could paper over the two drifting apart: a cookie outliving the session strands
+# a member on a refresh that can only fail, and a cookie expiring first signs out somebody Keycloak
+# still considers present.
+SESSION_MAX_AGE_SECONDS = "5184000"
+
+# The configurable half of both cookie names; see sealed-cookie.ts for why the `__Host-` prefix
+# itself is not part of this value.
+COOKIE_NAME_PREFIX = "axonia"
+
+# The scopes every login asks for, with the member's organization appended when one is held, and
+# how a sign-out ends the session at the identity provider. Both are Keycloak's values: the Worker
+# finds its endpoints by discovery and assumes nothing else about the provider, so these are the
+# two places a Keycloak behaviour is chosen rather than built in. "refresh-token-post" posts the
+# refresh token to the end-session endpoint, which ends the Keycloak SSO session; the alternative,
+# "revoke", is RFC 7009 revocation for providers that have no such extension.
+OIDC_SCOPES = "openid profile email"
+OIDC_SESSION_END = "refresh-token-post"
+
+# OIDC_CLIENT_SECRET and SESSION_COOKIE_KEY are Wrangler secrets, and the whole point of both is
+# that they never reach a browser.
+#
+#   OIDC_CLIENT_SECRET  authenticates this Worker to Keycloak's token endpoint. It is what makes a
+#                       refresh token lifted out of a cookie useless on its own, and it is why the
+#                       axonia-frontend client is confidential rather than public.
+#   SESSION_COOKIE_KEY  seals the session cookie: 32 random bytes, base64url, generated with
+#                       `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`. Rotating it signs
+#                       everybody out, because a cookie sealed under the old key no longer opens -
+#                       which is a blunt but genuine "sign out everybody" lever.
+#
+# EDGE_SHARED_SECRET is a Wrangler secret, never a var: `wrangler secret put EDGE_SHARED_SECRET`.
+# It must match one entry of the backend's axonia.edge.shared-secrets. Rotate by adding the new
+# value to the backend list, deploying, running secret put here, then dropping the old entry.
+#
+# FARO_COLLECTOR_URL, OTEL_ENDPOINT and OTEL_AUTH are Wrangler secrets for the same reason. Keeping
+# them off the public bundle is half of why /telemetry is served from this origin at all: the Faro
+# collector URL carries its own app key in the path, and OTEL_AUTH is a Grafana Cloud credential.
+# The Worker treats an absent value as telemetry being switched off rather than as a failure, so a
+# deployment without them serves the site normally and reports nothing.
+
+[[routes]]
+pattern = "axonia.dev/*"
+zone_name = "axonia.dev"
+
+# www is proxied in DNS but is not a second site: without a route here Cloudflare skips the Worker
+# entirely and tries to reach an origin that does not exist, which is a 522 rather than a redirect.
+# The Worker answers this hostname with a permanent redirect to the apex; see canonicalHostRedirect.
+[[routes]]
+pattern = "www.axonia.dev/*"
+zone_name = "axonia.dev"

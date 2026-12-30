@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The PNG and the .ico exist for Google, not for browsers: SVG is not one of the favicon
+         formats Search accepts, and it wants a source larger than 48x48 to render the logo beside
+         a result. Removing either one costs the logo in search results, silently. -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link
+      rel="icon"
+      type="image/x-icon"
+      href="/favicon.ico"
+      sizes="48x48 32x32 16x16"
+    />
+    <link rel="mask-icon" href="/logo-mask.svg" color="#c91d60" />
+    <link rel="apple-touch-icon" href="/favicon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#f6f2f7"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#120a1e"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Runs before first paint, so a dark-mode visitor never sees the page in light while the
+      // bundle loads. ThemeProvider's effect takes over on mount and stays the source of truth;
+      // this only sets the class early.
+      (function () {
+        try {
+          var stored = localStorage.getItem("axonia-theme");
+          var dark =
+            stored === "dark" ||
+            (stored !== "light" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("theme-dark");
+        } catch (error) {
+          // A blocked storage API is not a reason to fail to render.
+        }
+        // A ceremony handed off across a reload (ceremony-handoff.ts) opens on its dark stage.
+        try {
+          var ceremony = JSON.parse(sessionStorage.getItem("axonia.ceremony"));
+          var path = location.pathname;
+          var reduced = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          if (
+            ceremony &&
+            Date.now() - ceremony.at < 60000 &&
+            (path === "/" || path === "/communities/" + ceremony.slug) &&
+            !reduced
+          ) {
+            document.documentElement.classList.add("ceremony-arrival");
+          }
+        } catch (error) {
+          // No stage then, only the page.
+        }
+      })();
+    </script>
+    <style>
+      html.theme-dark {
+        background: #120a1e;
+        color-scheme: dark;
+      }
+      html.ceremony-arrival:has(#root:empty),
+      html.ceremony-arrival:has(#root:empty) body {
+        background: #0a0513;
+      }
+    </style>
+    <title>axonia · what a guild learns stays alive</title>
+    <meta
+      name="description"
+      content="axonia is the home of a software engineering Community of Practice. It plans the sessions, keeps what was said and ties it to everything before. Free for every guild."
+    />
+    <link rel="canonical" href="https://axonia.dev/" />
+    <meta
+      property="og:title"
+      content="axonia · what a guild learns stays alive"
+    />
+    <meta
+      property="og:description"
+      content="The home of a software engineering Community of Practice. Free, open to all or on own servers."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://axonia.dev/" />
+    <meta property="og:site_name" content="axonia" />
+    <meta property="og:image" content="https://axonia.dev/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="axonia: what a guild learns stays alive, beside a ring of coloured threads"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://axonia.dev/og-card.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://axonia.dev/#organization",
+            "name": "axonia",
+            "url": "https://axonia.dev/",
+            "logo": "https://axonia.dev/favicon-512.png",
+            "email": "support@axonia.dev",
+            "founder": { "@id": "https://axonia.dev/#founder" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://axonia.dev/#founder",
+            "name": "Gabriel Dinant",
+            "sameAs": [
+              "https://github.com/gdevxy",
+              "https://www.linkedin.com/in/gabriel-dinant"
+            ]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "axonia",
+            "url": "https://axonia.dev/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "publisher": { "@id": "https://axonia.dev/#organization" },
+            "description": "axonia is the home of a software engineering Community of Practice. It plans the sessions, keeps what was said and ties it to everything before. Free for every guild."
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/cloud/main.tsx"></script>
+  </body>
+</html>

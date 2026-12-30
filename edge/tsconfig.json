@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // auth.ts is compiled twice: by wrangler for workerd, and by the Vite dev servers that run the
+    // same module in Node (frontend/dev-auth-middleware.ts). Vite's native config loader resolves the
+    // import itself and warns on an extensionless one, so the specifier carries its extension.
+    "allowImportingTsExtensions": true,
+    "types": ["@cloudflare/workers-types"],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": true
+  },
+  "include": ["src"],
+  "exclude": ["src/csp-hash.test.ts", "src/legal-pages.test.ts"]
+}

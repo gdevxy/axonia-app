@@ -1,0 +1,14 @@
+# One group on purpose. robots.txt matching is most-specific-wins: a named User-agent group
+# makes that crawler ignore this group entirely, including the Disallow lines below. Adding a
+# friendly "User-agent: GPTBot / Allow: /" block would therefore hand GPTBot the invite URLs.
+# Every AI crawler is already welcome under the wildcard, which is the whole stance. Add a
+# named group only when the stance actually diverges, and repeat these rules inside it.
+#
+# The disallowed path is a URL where the code is the authorization. For a credential in a URL,
+# not being fetched matters more than not being indexed, which is why it is here rather than
+# relying on the X-Robots-Tag the edge already sends.
+User-agent: *
+Allow: /
+Disallow: /invite/
+
+Sitemap: https://axonia.dev/sitemap.xml

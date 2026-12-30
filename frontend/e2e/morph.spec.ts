@@ -1,0 +1,194 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+import { community, shellOfCommunity, SLUG, stubReads } from "./community-home";
+import {
+  group,
+  groupsDuring,
+  morphsSeen,
+  noGroupsDuring,
+  recordMorphs,
+} from "./morph-support";
+
+const SESSION_ID = 42;
+const TITLE = "Virtual threads deep dive";
+
+const sessionGroups = ["surface", "title"].map((part) =>
+  group(part, `session-${SESSION_ID}`),
+);
+
+const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString();
+
+function agenda(talk: string) {
+  const slot = {
+    id: 1,
+    sectionId: 1,
+    position: 0,
+    presenterUserIds: [],
+    topicId: null,
+    title: talk,
+    notes: null,
+    durationMinutes: 30,
+    tags: [],
+  };
+  return [
+    {
+      id: 1,
+      sessionId: SESSION_ID,
+      position: 0,
+      sectionTypeId: null,
+      sectionType: null,
+      sectionTypeIcon: null,
+      sectionTypeAccentColor: null,
+      title: null,
+      durationMinutes: 30,
+      slots: [slot],
+    },
+  ];
+}
+
+const occurrence = {
+  seriesId: null,
+  title: TITLE,
+  displayTitle: TITLE,
+  status: "SCHEDULED",
+  occurrenceDate: null,
+  scheduledAt: inTwoDays,
+  hasTime: true,
+  durationMinutes: 60,
+  seriesTimeZone: null,
+  place: null,
+  sections: agenda(TITLE),
+};
+
+const session = {
+  ...occurrence,
+  id: SESSION_ID,
+  communityId: community.id,
+  facilitatorUserId: null,
+  attendeeCount: 0,
+  audience: {
+    recorded: false,
+    attendedCount: null,
+    selfAttended: false,
+    people: null,
+    guests: null,
+  },
+  notes: null,
+  recordingUrl: null,
+  placeOverride: null,
+  seriesPlace: null,
+  automaticTitle: TITLE,
+  createdAt: "2026-05-31T10:00:00Z",
+  updatedAt: "2026-05-31T10:00:00Z",
+};
+
+const scheduleEntry = { ...occurrence, sessionId: SESSION_ID, virtual: false };
+
+const savedSession = {
+  kind: "session",
+  session: { ...session, slotCount: 1 },
+  community: { ...community, accentColor: null },
+  savedAt: "2026-06-02T00:00:00Z",
+};
+
+/**
+ * Points at the session link and clicks once the reads it waits for have answered. A morph only
+ * plays when its destination is ready within the 300 ms budget (use-morph-navigate.ts); a
+ * route-fulfilled read under a loaded parallel run can take longer, and the app then rightly
+ * navigates without morphing. Pointing first is what a reader does, and it starts the same reads.
+ */
+async function openSession(page: Page, reads: string[]): Promise<void> {
+  const link = page.getByRole("link", { name: TITLE });
+  const answered = reads.map((path) =>
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === path,
+    ),
+  );
+  await link.hover();
+  await Promise.all(answered);
+  await link.click();
+}
+
+const SESSION_READ = `/axonia/sessions/${SESSION_ID}`;
+const COMMUNITY_READ = `/axonia/communities/${SLUG}`;
+
+async function visitSession(
+  page: Page,
+  from: string,
+  talk = TITLE,
+): Promise<void> {
+  await recordMorphs(page);
+  await stubReads(page, {
+    ...shellOfCommunity,
+    [`/axonia/communities/${SLUG}/schedule`]: [
+      { ...scheduleEntry, sections: agenda(talk) },
+    ],
+    [SESSION_READ]: { ...session, displayTitle: talk, sections: agenda(talk) },
+    "/axonia/me/saved": [savedSession],
+  });
+  await page.goto(from);
+}
+
+test("a schedule card morphs into its session", async ({ page }) => {
+  // given
+  await visitSession(page, `/communities/${SLUG}/schedule?view=timeline`);
+
+  // when / then
+  await groupsDuring(
+    page,
+    () => openSession(page, [SESSION_READ]),
+    sessionGroups,
+  );
+  await expect(page).toHaveURL(`/communities/${SLUG}/sessions/${SESSION_ID}`);
+});
+
+test("a schedule card the session page heads otherwise morphs without its title", async ({
+  page,
+}) => {
+  // given
+  await visitSession(
+    page,
+    `/communities/${SLUG}/schedule?view=timeline`,
+    "Signals in React 19",
+  );
+
+  // when / then
+  await groupsDuring(page, () => openSession(page, [SESSION_READ]), [
+    group("surface", `session-${SESSION_ID}`),
+  ]);
+  await expect(page).toHaveURL(`/communities/${SLUG}/sessions/${SESSION_ID}`);
+  expect(await morphsSeen(page)).not.toContain(
+    group("title", `session-${SESSION_ID}`),
+  );
+});
+
+test("the breadcrumb is a plain link and never morphs", async ({ page }) => {
+  // given
+  await visitSession(page, `/communities/${SLUG}/sessions/${SESSION_ID}`);
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb).toContainText(TITLE);
+
+  // when / then
+  await noGroupsDuring(
+    page,
+    () => breadcrumb.getByRole("link", { name: "Sessions" }).click(),
+    () =>
+      expect(
+        page.getByRole("heading", { level: 1, name: "Sessions" }),
+      ).toBeVisible(),
+  );
+});
+
+test("a saved session morphs into its session page", async ({ page }) => {
+  // given
+  await visitSession(page, "/me/saved");
+
+  // when / then
+  await groupsDuring(
+    page,
+    () => openSession(page, [SESSION_READ, COMMUNITY_READ]),
+    sessionGroups,
+  );
+  await expect(page).toHaveURL(`/communities/${SLUG}/sessions/${SESSION_ID}`);
+});

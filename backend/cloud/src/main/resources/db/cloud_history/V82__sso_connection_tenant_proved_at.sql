@@ -1,0 +1,22 @@
+-- Proof that the Organization owning this connection also owns the Microsoft tenant it names (AX-13).
+--
+-- aad_tenant_id decides which directory every Microsoft Graph call reads, and axonia's Azure app
+-- registration is multi-tenant, so the Graph credential identifies axonia rather than a customer.
+-- Until now the only constraint on that value was that it equalled the first path segment of the
+-- connection's login target - and both of those are typed by the same administrator, so the pair
+-- proved self-consistency and nothing else. Any tenant that had granted admin consent to axonia's
+-- app could be named by any Organization and have its whole group directory listed.
+--
+-- This column records the one fact that is NOT the administrator's to assert: somebody Microsoft
+-- authenticated at that tenant has signed in through this very connection. Null means unproved, and
+-- unproved means no Graph call is made at all.
+--
+-- Deliberately NOT a reuse of graph_consent / graph_consent_checked_at. Those record whether the
+-- Microsoft tenant consented to axonia's app - a fact about Microsoft's side, which is TRUE of the
+-- victim tenant in the exploit above (it is the exploit's precondition), and which says nothing
+-- about who in axonia may read that directory. graph_consent_checked_at likewise records when the
+-- probe last ran, whatever its verdict, not when anything was proved.
+--
+-- No backfill. Every existing row is unproved, which is exactly true: nothing has ever been checked.
+ALTER TABLE sso_connection
+    ADD COLUMN tenant_proved_at TIMESTAMPTZ;

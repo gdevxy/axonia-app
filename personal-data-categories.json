@@ -1,0 +1,15 @@
+[
+  { "section": "who-you-are", "title": "Who you are" },
+  { "section": "what-you-contribute", "title": "What you contribute" },
+  { "section": "how-you-take-part", "title": "How you take part" },
+  { "section": "what-you-know", "title": "What you know" },
+  { "section": "what-you-want-to-learn", "title": "What you want to learn" },
+  { "section": "mentoring-availability", "title": "Mentoring availability" },
+  { "section": "mentoring", "title": "Mentoring" },
+  { "section": "words-from-mentees", "title": "Words from mentees" },
+  { "section": "what-you-saved", "title": "What you saved" },
+  { "section": "when-you-contact-us", "title": "When you contact us" },
+  { "section": "when-axonia-contacts-you", "title": "When axonia contacts you" },
+  { "section": "access-and-security", "title": "Access and security" },
+  { "section": "rights-you-exercised", "title": "Rights you exercised" }
+]

@@ -1,0 +1,118 @@
+1	baseline	SQL	366134991
+2	expertise tag dismissal	SQL	155682978
+3	slot tag	SQL	38174936
+4	contribution level love	SQL	341796949
+5	community scoped tag vocabulary	SQL	-1599421801
+6	one tag spelling	SQL	226189120
+7	prune orphan vocabulary rows	SQL	-762434651
+8	sso connection health	SQL	1554645151
+9	sso connection provider	SQL	510807938
+10	drop scim token provider	SQL	-1065385158
+11	sso connection aad tenant unique	SQL	53032546
+12	sso connection tenant index excludes drafts	SQL	230807084
+13	topic action item	SQL	-1554366739
+14	backoffice read role and audit event	SQL	-1341871463
+15	organization lifecycle state	SQL	222337317
+16	people drill down	SQL	-48420138
+17	impersonation session	SQL	-24517442
+18	erasure receipt	SQL	2061347652
+19	backfill owner export permission	SQL	-691115757
+20	one role binding per subject and role	SQL	-134962248
+21	support report receipt	SQL	540540800
+22	clear claim sourced avatar urls	SQL	-280149926
+23	community communication settings	SQL	1039950370
+24	organization communications enabled	SQL	-1169105164
+25	session asserted lifecycle	SQL	1747769176
+26	backfill held sessions	JDBC	
+27	communication preference	SQL	-1433956794
+28	communication outbox	SQL	1185105700
+29	communication outbox claim widening	SQL	537013531
+30	communication read role	SQL	-29500076
+31	production watermark	SQL	-272973265
+32	session upcoming release	SQL	292601164
+33	backfill session upcoming release	JDBC	
+34	communication outbox message and delivery	SQL	-1887320637
+35	suppression reason subject off	SQL	-348546281
+36	roundup settings	SQL	1567449242
+37	communication write permission	SQL	-256407889
+38	communication delivery channel	SQL	1191764435
+39	community chat destinations	SQL	-1208937792
+41	record arrival and backfill scim id	SQL	-272624361
+42	add sso connection graph consent	SQL	1404453210
+43	billing plan and usage	SQL	1795995469
+44	backfill owner billing read permission	SQL	2141498354
+45	grant organization kind to communication read	SQL	1353041324
+46	billing payment and transactions	SQL	-453201645
+47	backfill owner billing pay permission	SQL	-517973339
+48	grant billing transaction reconciliation read	SQL	-1751598162
+49	billing payment method subscription id	SQL	-1444112234
+50	billing customer	SQL	1177410112
+51	billing customer address and business	SQL	-1828520444
+52	billing customer belongs to one organization	SQL	417599220
+53	billing adjustment	SQL	-1003278587
+54	grant billing customer correlation read	SQL	257874436
+55	communication in app channel and retention	SQL	1748141339
+56	identity user avatar override	SQL	-10859759
+57	series time zone	SQL	-911368286
+58	meeting room	SQL	-1082177978
+59	calendar subscription	SQL	1897777601
+60	meeting place	SQL	2033680296
+61	session has time	SQL	787148350
+62	artifact opening	SQL	831774636
+63	standing	SQL	1466070132
+64	standing charge and card	SQL	-1162632368
+65	grant standing charge reconciliation read	SQL	754250193
+66	standing charge anonymisation policy	SQL	81141695
+67	reactions	SQL	1172776796
+68	backfill owner reaction permissions	SQL	-657444908
+69	contribution reaction definition index	SQL	1798361857
+70	grant backoffice read on standing	SQL	2129381383
+71	standing adjustment	SQL	674486136
+72	standing adjustment anonymisation policy	SQL	173000
+73	standing rate	SQL	-2024038392
+74	standing discount event	SQL	-1404171190
+75	standing discount event ended at	SQL	435440168
+76	standing charge purchased	SQL	-758972332
+77	standing charge discount event	SQL	332717889
+78	backfill standing charge discount event	SQL	-1229012285
+79	grant sso alias holder read	SQL	447540801
+80	sso email domain claim	SQL	-2031810426
+81	backfill sso email domain claim	SQL	1778366445
+82	sso connection tenant proved at	SQL	-165795881
+83	directory group confirmed at	SQL	-1787385244
+84	community asset focal point	SQL	-1744775064
+85	foreign key and sort indexes	SQL	1743777132
+86	sso connection domain	SQL	860352739
+87	sso email domain claim proof method	SQL	1497939845
+88	sso connection test	SQL	1529921419
+89	sso connection issuer and callback	SQL	1965749586
+90	sso connection provider catalogue	SQL	570550978
+91	sso connection metadata url	SQL	-809887450
+92	sso connection secret expiry	SQL	-1932335243
+93	sso connection expiry notice	SQL	1685187978
+94	backoffice read sso routes	SQL	555548070
+95	sso connection saml trust root	SQL	634135235
+96	sso connection route test	SQL	1423429515
+97	connection succession	SQL	2117906642
+98	succession matched total	SQL	228000438
+99	onboarding path	SQL	1895740579
+100	identity user time zone	SQL	-833275633
+101	community session time zone	SQL	-342459087
+102	community can credit contributions	SQL	-1351722107
+103	expertise declaration	SQL	853873274
+104	action item	SQL	-1407507766
+105	action item seq offset	SQL	459089893
+106	action item backfill	SQL	1071429394
+107	expertise named area	SQL	-964677179
+108	identity user user id index	SQL	-1486159568
+109	platform account	SQL	-893394213
+110	platform account enterprise boundary	SQL	1960934199
+111	enterprise only requires active	SQL	177651694
+112	enterprise identity without hub	SQL	-1687171730
+113	agent connection	SQL	-233718662
+114	agent tool call credential	SQL	985779501
+115	learning intent	SQL	680439019
+116	hub card	SQL	-94540322
+117	hub card contract	SQL	-466607632
+118	reaction image url default	SQL	-419760727
+119	media url columns dropped	SQL	196478075

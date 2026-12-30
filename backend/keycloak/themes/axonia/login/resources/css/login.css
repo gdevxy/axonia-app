@@ -1,0 +1,640 @@
+/* Axonia brand for the Keycloak login page (parent: keycloak.v2 / PatternFly v5).
+   Tokens are copied verbatim from frontend/src/styles/globals.css.
+
+   Every rule below that names a `pf-v5-` class is welded to the PatternFly major the parent theme
+   ships, and a major bump there kills those selectors silently: the page half-reverts to stock
+   Keycloak with the build green and nothing logged. No test can see it, and no markup assertion
+   can either. Look at the page on every Keycloak upgrade.
+
+   Checked on 2026-09-04 against 26.7.3 (roadmap 0072): still PatternFly v5, the parent still loads
+   vendor/patternfly-v5/patternfly.min.css, and nothing here needed changing. 26.7 lays the login
+   action buttons out horizontally via pf-v5-u-display-flex on .pf-v5-c-form__actions, but the
+   submit keeps pf-m-block, so the full-width primary button below still wins. Verified at 1280px
+   and at 390px: no horizontal overflow, social buttons still stacked and full width.
+
+   Checked on 2026-10-06 against 26.8.0: still PatternFly v5, but the social buttons moved from
+   pf-m-secondary to pf-m-tertiary, their marks from inline SVG to image files, and the "Or sign in
+   with" band became an "or" divider over "Sign in with <provider>" labels. The tertiary rule below
+   is what that cost; the new copy is kept. */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --ax-background: #f6f2f7;
+  --ax-surface: #ffffff;
+  --ax-surface-sunken: #ece5ef;
+  --ax-foreground: #1f1230;
+  --ax-muted-foreground: #635673;
+  --ax-border: #ddd3e3;
+  --ax-border-strong: #c8bad1;
+  --ax-primary: #c91d60;
+  --ax-primary-strong: #a8144e;
+  --ax-primary-foreground: #ffffff;
+  --ax-secondary: #5b34c9;
+  --ax-focus-ring: #c91d60;
+  --ax-radius-sm: 0.875rem;
+  --ax-radius-pill: 1.5rem;
+  --ax-control-height: 3rem;
+  --ax-ring: url("../img/ring-light.webp");
+  --ax-font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --ax-font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+
+  /* Map onto the PatternFly v5 globals keycloak.v2 consumes. */
+  --pf-v5-global--primary-color--100: var(--ax-primary);
+  --pf-v5-global--primary-color--200: var(--ax-primary-strong);
+  --pf-v5-global--link--Color: var(--ax-primary);
+  --pf-v5-global--link--Color--hover: var(--ax-primary-strong);
+  --pf-v5-global--BackgroundColor--100: var(--ax-surface);
+  --pf-v5-global--Color--100: var(--ax-foreground);
+  --pf-v5-global--FontFamily--text: var(--ax-font-sans);
+  --pf-v5-global--FontFamily--heading: var(--ax-font-display);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ax-background: #120a1e;
+    --ax-surface: #1c112d;
+    --ax-surface-sunken: #271a3b;
+    --ax-foreground: #f6f0ff;
+    --ax-muted-foreground: #b9acd0;
+    --ax-border: #33264a;
+    --ax-border-strong: #4a3a66;
+    --ax-primary: #ff5f9a;
+    --ax-primary-strong: #ff85b2;
+    --ax-primary-foreground: #22030f;
+    --ax-secondary: #a78bff;
+    --ax-focus-ring: #ff5f9a;
+    --ax-ring: url("../img/ring-dark.webp");
+  }
+}
+
+/* Page background + base font */
+html, body, .login-pf {
+  background: var(--ax-background) !important;
+  color: var(--ax-foreground);
+  font-family: var(--ax-font-sans);
+  font-size: 1.0625rem;
+}
+
+/* The ring of the welcome page, as a still picture. Its own element rather than a background of the
+   body, because a mask is what lets its square edge melt into the ground. On a phone it stands above
+   the form, on anything wider beside it, so no word ever lies on it. A phone held sideways is wide
+   but low, so there both the ring and the room kept for it follow the height. */
+:root { --ax-ring-unit: 1vw; }
+@media (orientation: landscape) {
+  :root { --ax-ring-unit: min(1vw, 0.45svh); }
+}
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  top: calc(-9 * var(--ax-ring-unit));
+  right: calc(-14 * var(--ax-ring-unit));
+  width: calc(76 * var(--ax-ring-unit));
+  aspect-ratio: 1;
+  background: var(--ax-ring) center / contain no-repeat;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  pointer-events: none;
+}
+.pf-v5-c-login {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0;
+}
+.pf-v5-c-login__container {
+  display: block;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 3rem;
+}
+.pf-v5-c-login__header {
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 768px) {
+  body::before {
+    top: 50%;
+    right: -5vw;
+    width: min(62vw, 104vh);
+    translate: 0 -50%;
+  }
+  .pf-v5-c-login {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .pf-v5-c-login__container {
+    width: 28rem;
+    margin: 0 0 0 max(5vw, 2rem);
+    padding: 6rem 0 4rem;
+  }
+}
+
+/* Brand header: the realm text gives way to the axonia mark and its name. */
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  height: calc(58 * var(--ax-ring-unit));
+  padding: 0;
+  color: transparent !important;
+  font-size: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#kc-header-wrapper::before {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: 1.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: url("../img/logo.svg") center / contain no-repeat;
+}
+#kc-header-wrapper::after {
+  content: "axonia";
+  position: absolute;
+  top: 1rem;
+  left: 4.125rem;
+  line-height: 2.25rem;
+  font-family: var(--ax-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ax-foreground);
+}
+@media (min-width: 768px) {
+  #kc-header-wrapper { height: 0; }
+  #kc-header-wrapper::before { top: 1.5rem; left: max(5vw, 2rem); }
+  #kc-header-wrapper::after { top: 1.5rem; left: calc(max(5vw, 2rem) + 2.875rem); }
+}
+
+/* The form stands on the page itself: PatternFly's card, its shadow and its blue rule are gone. */
+.pf-v5-c-login__main {
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ax-foreground);
+}
+.pf-v5-c-login__main-header {
+  padding: 0 0 1.75rem;
+  border-top: 0;
+}
+.pf-v5-c-login__main-body { padding: 0; }
+.pf-v5-c-login__main-footer { padding: 0; }
+.pf-v5-c-login__main-footer-band {
+  padding-inline: 0;
+  text-align: start;
+}
+#kc-logout-confirm > p { margin-block-end: 1.5rem; }
+
+/* Headings */
+#kc-page-title, h1, h2 {
+  font-family: var(--ax-font-display);
+  color: var(--ax-foreground);
+}
+#kc-page-title {
+  font-size: clamp(2.25rem, 4.4vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pf-v5-c-form { --pf-v5-c-form--GridGap: 1.25rem; }
+.pf-v5-c-form__label-text { font-size: 0.9375rem; font-weight: 600; }
+.pf-v5-c-helper-text__item-text { font-size: 0.9375rem; }
+
+/* Inputs. keycloak.v2 wraps every input in a .pf-v5-c-form-control span, and that span is the box:
+   the input inside it paints nothing. The bare input selectors are for base/ templates that render
+   an input with no wrapper. */
+input[type="text"], input[type="password"], input[type="email"],
+.pf-v5-c-form-control {
+  background: var(--ax-surface);
+  color: var(--ax-foreground);
+  border: 1px solid var(--ax-border-strong);
+  border-radius: var(--ax-radius-pill);
+}
+/* A phone zooms the page into any field whose text is smaller than 16 pixels. */
+input[type="text"], input[type="password"], input[type="email"],
+.pf-v5-c-form-control > input {
+  min-height: calc(var(--ax-control-height) - 2px);
+  padding-inline: 1.125rem;
+  font-size: 1.0625rem;
+}
+/* PatternFly draws its own border and underline on ::before and ::after with square corners, so
+   under a rounded box the underline pokes out below both corners. The box's own border replaces it. */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--before--BorderStyle: none;
+  --pf-v5-c-form-control--after--BorderStyle: none;
+}
+input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus,
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--ax-focus-ring);
+  outline: 2px solid color-mix(in srgb, var(--ax-focus-ring) 40%, transparent);
+  outline-offset: 1px;
+}
+.pf-v5-c-form-control.pf-m-error { border-color: var(--pf-v5-global--danger-color--100); }
+
+/* A field nobody can type in has to look like one. The block above sets background, colour and
+   border unconditionally, which beats PatternFly's own disabled treatment, so without this the
+   username on Review Profile - read-only whenever editUsernameAllowed is false, which it is -
+   paints identically to the empty email beside it and invites an edit that silently does nothing.
+
+   Recessed rather than annotated, and the border stays SOLID. A dashed border here was the first
+   attempt, and it is the wrong instrument: the identity-first login form renders its fixed
+   username read-only beside a password carrying a validation error, so a form with one problem
+   drew two fields as broken and the dashes read as a second failure rather than as a settled
+   value. The sunken ground plus the muted text say "not editable" without borrowing the vocabulary
+   error styling owns, and they stay clearly distinct from the empty editable field beside them on
+   Review Profile, which is the case this rule exists for.
+
+   No gate can see any of this. Keycloak loads this file, nothing type-checks it and no test
+   renders it, so both screens have to be looked at on a real login page after any change here. */
+input[readonly], input:disabled,
+.pf-v5-c-form-control:has(> input[readonly], > input:disabled) {
+  background: var(--ax-surface-sunken);
+  color: var(--ax-muted-foreground);
+  cursor: not-allowed;
+}
+.pf-v5-c-form-control.pf-m-error > input { padding-inline-end: 2.75rem; }
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > input:focus {
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+}
+
+/* An input and its add-on button (restart login beside the username, show password beside the
+   password) are one control: one rounded outline, the inner corners squared where they meet, and a
+   single divider, since PatternFly overlaps the items by the border width. The button's outline is a
+   ::after box whose radius PatternFly pins to `initial`, so it is re-inherited from the button. */
+.pf-v5-c-input-group { border-radius: var(--ax-radius-pill); }
+/* PatternFly's dark theme adds a border of its own between items, which splits the seam in two. */
+.pf-v5-c-input-group > * + * { border-inline-start: 0; }
+.pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:first-child) > * {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) > * {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.pf-v5-c-button.pf-m-control {
+  --ax-control-border: var(--ax-border-strong);
+  min-width: 3.25rem;
+  min-height: var(--ax-control-height);
+  --pf-v5-c-button--m-control--BorderRadius: var(--ax-radius-pill);
+  --pf-v5-c-button--m-control--after--BorderTopColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--after--BorderRightColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--after--BorderBottomColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--after--BorderLeftColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--hover--after--BorderBottomColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--focus--after--BorderBottomColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--active--after--BorderBottomColor: var(--ax-control-border);
+  --pf-v5-c-button--m-control--hover--after--BorderBottomWidth: 1px;
+  --pf-v5-c-button--m-control--focus--after--BorderBottomWidth: 1px;
+  --pf-v5-c-button--m-control--active--after--BorderBottomWidth: 1px;
+  --pf-v5-c-button--m-control--BackgroundColor: var(--ax-surface);
+  --pf-v5-c-button--m-control--hover--BackgroundColor: var(--ax-surface);
+  --pf-v5-c-button--m-control--focus--BackgroundColor: var(--ax-surface);
+  --pf-v5-c-button--m-control--active--BackgroundColor: var(--ax-surface);
+  --pf-v5-c-button--m-control--Color: var(--ax-muted-foreground);
+  --pf-v5-c-button--m-control--hover--Color: var(--ax-primary);
+  --pf-v5-c-button--m-control--focus--Color: var(--ax-primary);
+  --pf-v5-c-button--m-control--active--Color: var(--ax-primary);
+}
+.pf-v5-c-button.pf-m-control::after { border-radius: inherit; }
+/* Focus on either half rings the whole control, not the half that holds it. */
+.pf-v5-c-input-group:has(:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--ax-focus-ring) 40%, transparent);
+  outline-offset: 1px;
+}
+.pf-v5-c-input-group :focus-visible,
+.pf-v5-c-input-group .pf-v5-c-form-control:focus-within { outline: none; }
+.pf-v5-c-input-group:has(:focus-visible) .pf-v5-c-form-control:not(.pf-m-error) {
+  border-color: var(--ax-focus-ring);
+}
+.pf-v5-c-input-group:has(:focus-visible) .pf-v5-c-button.pf-m-control {
+  --ax-control-border: var(--ax-focus-ring);
+}
+.pf-v5-c-input-group:has(.pf-v5-c-form-control.pf-m-error) .pf-v5-c-button.pf-m-control {
+  --ax-control-border: var(--pf-v5-global--danger-color--100);
+}
+
+/* The code page's expanded panel is PatternFly's neutral grey, a slab in dark mode. */
+.pf-v5-c-clipboard-copy__expandable-content {
+  --pf-v5-c-clipboard-copy__expandable-content--BackgroundColor: var(--ax-surface-sunken);
+  --pf-v5-c-clipboard-copy__expandable-content--BorderColor: var(--ax-border);
+  color: var(--ax-foreground);
+  border-radius: 0 0 var(--ax-radius-sm) var(--ax-radius-sm);
+}
+
+/* The blocks template.ftl stacks above the form (the fixed username, the "Required fields" note) are
+   spaced by a utility that gives 16px from 768px up and nothing below, against the 24px between
+   every other pair of fields. */
+.pf-v5-c-login__main-body > .pf-v5-u-mb-md-on-md {
+  margin-bottom: var(--pf-v5-c-form--GridGap, 1.5rem) !important;
+}
+/* The same utility's top-margin twin puts "Try another way" flush against the button above it on a
+   phone. */
+.pf-v5-c-login__main-body .pf-v5-u-mt-md-on-md {
+  margin-top: var(--pf-v5-global--spacer--md) !important;
+}
+
+/* keycloak.v2 hangs the restart tooltip off the button's right edge, where on a phone it widens the
+   page past the viewport even while hidden. It opens above the button instead, flush with its right
+   edge, and on keyboard focus as well as on hover. */
+.kc-login-tooltip .kc-tooltip-text {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 1;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--ax-radius-sm);
+  background: var(--ax-foreground);
+  color: var(--ax-background);
+  box-shadow: none;
+  font-size: 0.875rem;
+  transition: opacity 0.15s ease;
+}
+.kc-login-tooltip .kc-tooltip-text::after { display: none; }
+.kc-login-tooltip:hover .kc-tooltip-text,
+.kc-login-tooltip:focus-visible .kc-tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Checkboxes. A native checkbox ignores every PatternFly token and paints itself with the
+   browser's own accent colour, so any checkbox Keycloak renders arrives blue on an otherwise
+   pink form unless accent-color says otherwise. */
+.pf-v5-c-check__input,
+input[type="checkbox"] {
+  accent-color: var(--ax-primary);
+}
+
+/* Primary button */
+.pf-v5-c-button.pf-m-primary, #kc-login {
+  background: var(--ax-primary) !important;
+  color: var(--ax-primary-foreground) !important;
+  border: none;
+  border-radius: var(--ax-radius-pill);
+  font-family: var(--ax-font-sans);
+  font-weight: 600;
+}
+/* Every button of a form is as tall as its fields. */
+.pf-v5-c-button.pf-m-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ax-control-height);
+  padding-inline: 1.25rem;
+  font-size: 1.0625rem;
+}
+.pf-v5-c-button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--ax-focus-ring);
+  outline-offset: 3px;
+}
+.pf-v5-c-button.pf-m-primary:hover, #kc-login:hover {
+  background: var(--ax-primary-strong) !important;
+}
+
+.kc-login-divider { color: var(--ax-muted-foreground); font-size: 0.9375rem; }
+.kc-login-divider::before, .kc-login-divider::after { border-color: var(--ax-border); }
+
+/* Links */
+a, .pf-v5-c-button.pf-m-link { color: var(--ax-primary); }
+
+/* The username step closes its form with a group that holds only the remember-me box, which the
+   realm switches off, and the empty group still takes a full row gap above the button. */
+#kc-form-login > .pf-v5-c-form__group:not(:has(*)) { display: none; }
+
+/* Social login buttons (Google / GitHub). Since 26.8 keycloak.v2 draws them as tertiary buttons
+   with an outline of its own grey; they keep the quiet secondary look below instead - neutral
+   outline, brand outline when pointed at. Like the secondary one, the outline is a ::after
+   box-shadow reached only through the component's tokens. The provider marks are image files since
+   26.8, light and dark variants included, so nothing here recolours them. */
+#kc-social-providers a, a[id^="social-"] {
+  color: var(--ax-foreground) !important;
+  background: color-mix(in srgb, var(--ax-surface) 70%, transparent) !important;
+  white-space: normal;
+}
+#kc-social-providers .pf-v5-c-button.pf-m-tertiary {
+  --pf-v5-c-button--m-tertiary--after--BorderColor: var(--ax-border-strong);
+  --pf-v5-c-button--m-tertiary--hover--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--m-tertiary--focus--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--m-tertiary--active--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--BorderRadius: var(--ax-radius-pill);
+  --pf-v5-c-button--after--BorderRadius: var(--ax-radius-pill);
+  font-family: var(--ax-font-sans);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Account-linking flow. Three pages Keycloak never modernised - the two "login-idp-link-*"
+   templates still come from base/, not keycloak.v2 - so they arrive in the v2 card shell with
+   stock chrome underneath.
+
+   Two blocks here are deliberately realm-wide, because the defect is: the secondary button and the
+   alert are stock on every page that shows one. The rest is pinned to one page by
+   `body[data-page-id]` (template.ftl emits `login-${pageId}`) or to the `select-auth-*` hooks
+   keycloak.v2 names in theme.properties and then never styles.
+   --------------------------------------------------------------------------------------------- */
+
+/* Secondary button. theme.properties now resolves kcButtonDefaultClass to pf-m-secondary, which
+   PatternFly paints with its own primary colour - pink, here, because :root remaps that token. Two
+   pink outlines beside a pink primary is no hierarchy at all, so the quiet action stays neutral
+   until it is pointed at.
+
+   The outline is a ::after inset box-shadow, not a border, so `border-color` on the button does
+   nothing at all: it has to go through the component's own token or the rule silently loses. */
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--ax-border-strong);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--Color: var(--ax-foreground);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--active--Color: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--BackgroundColor: transparent;
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: transparent;
+  --pf-v5-c-button--m-secondary--focus--BackgroundColor: transparent;
+  --pf-v5-c-button--m-secondary--active--BackgroundColor: transparent;
+  /* The button and its ::after outline each take their corners from a token of their own. */
+  --pf-v5-c-button--BorderRadius: var(--ax-radius-pill);
+  --pf-v5-c-button--after--BorderRadius: var(--ax-radius-pill);
+  font-family: var(--ax-font-sans);
+  font-weight: 600;
+}
+
+/* Alerts. PatternFly shouts: a saturated fill, bold coloured body copy, and in dark mode a slab of
+   neutral grey that belongs to no palette here. Rebuilt as a note - brand surface, one accent rule,
+   ordinary text - with the severity carried by the rule and the icon rather than by the whole box. */
+.pf-v5-c-login__main-body .pf-v5-c-alert {
+  --ax-alert-accent: var(--ax-secondary);
+  background: color-mix(in srgb, var(--ax-foreground) 4%, transparent);
+  border: 1px solid var(--ax-border);
+  border-left: 3px solid var(--ax-alert-accent);
+  border-radius: var(--ax-radius-sm);
+  padding: 0.875rem 1rem;
+  color: var(--ax-foreground);
+}
+.pf-v5-c-login__main-body .pf-v5-c-alert.pf-m-danger { --ax-alert-accent: #e5484d; }
+.pf-v5-c-login__main-body .pf-v5-c-alert.pf-m-warning { --ax-alert-accent: #d9a441; }
+.pf-v5-c-login__main-body .pf-v5-c-alert.pf-m-success { --ax-alert-accent: #30a46c; }
+.pf-v5-c-login__main-body .pf-v5-c-alert .pf-v5-c-alert__title {
+  color: var(--ax-foreground);
+  font-family: var(--ax-font-sans);
+  font-weight: 400;
+}
+.pf-v5-c-login__main-body .pf-v5-c-alert .pf-v5-c-alert__icon { color: var(--ax-alert-accent); }
+
+/* "Account already exists" is a fork in the road, not a failure, but Keycloak classifies its
+   message as an error and template.ftl paints it pf-m-danger. Nothing went wrong, so the accent
+   drops back to the note default. */
+body[data-page-id="login-login-idp-link-confirm"] .pf-v5-c-alert.pf-m-danger {
+  --ax-alert-accent: var(--ax-secondary);
+}
+
+/* The same page stacks two pf-m-block buttons in one form group with no gap, which fuses them into
+   a single slab. Linking is the path the flow exists to offer, so it takes the primary treatment;
+   reviewing the profile is the way out. Visual order follows the DOM, so the keyboard agrees. */
+body[data-page-id="login-login-idp-link-confirm"] .pf-v5-c-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+body[data-page-id="login-login-idp-link-confirm"] #linkAccount {
+  --pf-v5-c-button--m-secondary--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--active--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--Color: var(--ax-primary-foreground);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--ax-primary-foreground);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--ax-primary-foreground);
+  --pf-v5-c-button--m-secondary--active--Color: var(--ax-primary-foreground);
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--ax-primary);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--ax-primary-strong);
+  --pf-v5-c-button--m-secondary--focus--BackgroundColor: var(--ax-primary-strong);
+  --pf-v5-c-button--m-secondary--active--BackgroundColor: var(--ax-primary-strong);
+}
+
+/* Same reason the accent is neutral: an exclamation mark on a page where nothing failed reads as a
+   warning the reader then has to talk themselves out of. Font Awesome 4's info-circle. */
+body[data-page-id="login-login-idp-link-confirm"] .pf-v5-c-alert__icon .fa-exclamation-circle::before {
+  content: "\f05a";
+}
+
+/* Body copy on the pages that carry any: base/ marks it up as bare paragraphs and keycloak.v2 has
+   no rule for them, so they inherit the browser's margins and the card's full measure. */
+.pf-v5-c-login__main-body .ax-instruction {
+  margin: 0 0 1rem;
+  line-height: 1.55;
+  color: var(--ax-foreground);
+}
+.ax-instruction-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 1rem;
+}
+.ax-instruction-prompt { color: var(--ax-muted-foreground); }
+
+/* "Select login method". keycloak.v2 names these hooks in theme.properties and then ships no rule
+   for any of them, so the rows arrive as an undivided grey column with no hover, no focus ring and
+   no sign that they are the controls. */
+.select-auth-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 0;
+  padding: 0;
+}
+.select-auth-container .pf-v5-c-data-list__item {
+  border: 0;
+  background: transparent;
+}
+.select-auth-container .pf-v5-c-data-list__item::after { display: none; }
+/* The row is a data list: every cell brings its own padding, the icon cell keeps a 16px right
+   margin even at zero width - which is what indents the heading past the description wrapping below
+   it - and the content and action blocks add 24px of their own top and bottom. Cleared through the
+   component's tokens rather than by out-shouting the utility classes, and the box owns the padding. */
+.select-auth-box-parent {
+  --pf-v5-c-data-list__cell--PaddingTop: 0;
+  --pf-v5-c-data-list__cell--PaddingBottom: 0;
+  --pf-v5-c-data-list__cell--md--PaddingBottom: 0;
+  --pf-v5-c-data-list__cell--cell--PaddingTop: 0;
+  --pf-v5-c-data-list__cell--cell--md--PaddingTop: 0;
+  --pf-v5-c-data-list__cell--m-icon--cell--PaddingTop: 0;
+  --pf-v5-c-data-list__cell--m-icon--MarginRight: 0;
+  --pf-v5-c-data-list__item-content--md--PaddingBottom: 0;
+  --pf-v5-c-data-list__item-action--PaddingTop: 0;
+  --pf-v5-c-data-list__item-action--PaddingBottom: 0;
+  --pf-v5-c-data-list__item-action--MarginLeft: 1rem;
+  --pf-v5-c-data-list__item-action--md--MarginLeft: 1rem;
+  border: 1px solid var(--ax-border);
+  border-radius: var(--ax-radius-sm);
+  padding: 0.875rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.select-auth-box-parent .pf-v5-c-data-list__item-content { row-gap: 0.25rem; }
+.select-auth-box-parent .pf-v5-c-data-list__item-action { align-self: center; }
+/* select-authenticator.ftl also hangs pf-v5-u-pt-md/pb-md on the heading cell itself, and a
+   PatternFly utility carries !important, so this one has to out-specify rather than out-token it. */
+.select-auth-box-parent .pf-v5-c-data-list__cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+.select-auth-box-parent:hover {
+  border-color: var(--ax-primary);
+  background: color-mix(in srgb, var(--ax-primary) 6%, transparent);
+}
+.select-auth-box-parent:focus-visible {
+  outline: 2px solid var(--ax-focus-ring);
+  outline-offset: 2px;
+}
+.select-auth-box-headline {
+  margin: 0;
+  font-family: var(--ax-font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ax-foreground);
+}
+.select-auth-box-desc { color: var(--ax-muted-foreground) !important; }
+.select-auth-box-parent .pf-v5-c-data-list__item-action { color: var(--ax-muted-foreground); }
+.select-auth-box-parent:hover .pf-v5-c-data-list__item-action { color: var(--ax-primary); }
+
+/* An authenticator with no icon of its own falls back to a generic list glyph that says nothing -
+   and in this flow both rows land on it, so it says nothing twice. theme.properties renames that
+   fallback so the empty cells can go.
+
+   Only when the whole list is icon-less, though: dropping the cell from some rows and not others
+   would leave their headings on different left edges. A 2FA list, where every row carries a real
+   glyph, keeps all of them. */
+.select-auth-container:not(:has(.pf-v5-c-data-list__cell.pf-m-icon i:not(.ax-auth-icon-none)))
+  .pf-v5-c-data-list__cell.pf-m-icon {
+  display: none !important;
+}

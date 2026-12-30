@@ -1,0 +1,2 @@
+dev.axonia.keycloak.linking.SiblingLinkAuthenticatorFactory
+dev.axonia.keycloak.linking.SuccessionLinkAuthenticatorFactory

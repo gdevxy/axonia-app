@@ -1,0 +1,58 @@
+target/
+__pycache__/
+.local
+.tool-versions
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.serena
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### Secrets ###
+# Real OAuth client credentials for the local Keycloak IdPs.
+backend/.env
+# Every mode reads frontend/.env and none needs it: each mode's settings live in its own file.
+frontend/.env
+
+### Frontend ###
+# A vitest run started from the repo root writes here, and one such cache file reached a
+# commit (0fb690e27) because only the per-package paths below were ignored.
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/dist-selfhosted/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.vite/
+frontend/.vitest/
+
+### Edge ###
+edge/node_modules/
+edge/.wrangler/
+
+### Self-hosted edge ###
+selfhosted-edge/node_modules/
+selfhosted-edge/coverage/
+
+# security-review
+security-review.md
+
+# Work plans and scratch space of the coding assistants, never published
+.superpowers/
+docs/superpowers/
+
+# Parallel-execution worktrees
+.worktrees/

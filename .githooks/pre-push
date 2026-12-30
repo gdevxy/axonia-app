@@ -1,0 +1,157 @@
+#!/bin/sh
+# Monorepo pre-push. Runs a project's full quality gate only when that project's
+# files are part of the push. Falls back to running every gate when the pushed
+# range can't be bounded (new branch with no remote main, etc.).
+set -e
+
+is_zero() {
+	# True for an all-zero object id (SHA-1 or SHA-256).
+	case "$1" in
+	*[!0]*) return 1 ;;
+	*) return 0 ;;
+	esac
+}
+
+changed=""
+fallback_all=0
+updated_refs=0
+ranges=""
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+	if is_zero "$local_sha"; then
+		continue # branch deletion: nothing to verify
+	fi
+	updated_refs=$((updated_refs + 1))
+	if is_zero "$remote_sha"; then
+		if base=$(git merge-base origin/main "$local_sha" 2>/dev/null); then
+			range="$base..$local_sha"
+		else
+			# A ref sharing no history with origin/main (a new orphan branch): every gate runs, its whole history is
+			# scanned for secrets below, and every other ref of the push is read as usual.
+			fallback_all=1
+			ranges="$ranges $local_sha"
+			continue
+		fi
+	else
+		range="$remote_sha..$local_sha"
+	fi
+	ranges="$ranges $range"
+	changed="$changed
+$(git diff --name-only "$range")"
+done
+
+if [ "$updated_refs" -eq 0 ]; then
+	echo "[pre-push] no updated refs (deletion only): nothing to verify"
+	exit 0
+fi
+
+run_backend=0
+run_frontend=0
+run_edge=0
+run_selfhosted_edge=0
+run_selfhosted_deploy=0
+if [ "$fallback_all" -eq 1 ] || [ -z "$(printf '%s' "$changed" | tr -d '[:space:]')" ]; then
+	run_backend=1
+	run_frontend=1
+	run_edge=1
+	run_selfhosted_edge=1
+	run_selfhosted_deploy=1
+else
+	printf '%s\n' "$changed" | grep -q '^backend/' && run_backend=1
+	# CI's selfhosted-edition jobs build the backend and the frontend without the Cloud's files. The
+	# frontend branch below runs the open gate's two static checks after `pnpm verify`, for what only
+	# they see: open code that compiles only beside the Cloud's files, and an open module only Cloud
+	# code uses. The rest of the open gate (its tests and its build) and the backend's open build have
+	# no counterpart here: a failure there shows in CI after the push. `pnpm run verify:selfhosted` in
+	# frontend/ is the whole open frontend gate, one command away.
+	# Both apps' tests read the personal data catalogue, as CI's backend and frontend filters record.
+	printf '%s\n' "$changed" | grep -qx 'personal-data-categories\.json' && run_backend=1 && run_frontend=1
+	# RealmSessionPolicyTest reads these two files: the realm's session idle timeout is written down
+	# again in the Worker that must expire its cookie with it, and again in the dev server standing in
+	# for that Worker. Nothing else in the build reads either of them, so without this line an edit to
+	# one of them alone skips the only gate that can see the drift.
+	printf '%s\n' "$changed" | grep -qxE 'edge/wrangler\.toml|frontend/dev-auth\.ts' && run_backend=1
+	# SelfHostedDevProfileTest reads frontend/.env.selfhosted, to keep the Self-hosted DEV run and its dev server
+	# on the same addresses and client, as CI's backend filter records.
+	printf '%s\n' "$changed" | grep -qx 'frontend/\.env\.selfhosted' && run_backend=1
+	# SelfHostedDevComposeTest reads deploy/dev/compose.yaml, as CI's backend filter records.
+	printf '%s\n' "$changed" | grep -qx 'deploy/dev/compose\.yaml' && run_backend=1
+	# SelfHostedImageBuildContextTest reads the release's build arguments.
+	printf '%s\n' "$changed" | grep -qx '\.github/workflows/release\.yml' && run_backend=1
+	# DeployComposeTest reads the compose files, their settings, the chart's image defaults, the edge's required
+	# settings and its Dockerfile, as CI's backend filter records.
+	printf '%s\n' "$changed" |
+		grep -qxE 'deploy/compose(\.test)?\.yaml|deploy/\.env\.example|deploy/test/e2e\.env|deploy/helm/axonia/values\.yaml|selfhosted-edge/src/config\.ts|selfhosted-edge/Dockerfile' &&
+		run_backend=1
+	# KindHueTest, AccentTintTest, SessionFactsTest, FrontendPermissionCatalogTest,
+	# CloudFrontendPermissionCatalogTest and SelfHostedFrontendPermissionCatalogTest read these frontend
+	# files, each a value the backend writes down again, so an edit to one of them alone must run the
+	# backend gate.
+	printf '%s\n' "$changed" |
+		grep -qxE 'frontend/src/lib/kind-hue\.ts|frontend/src/styles/globals\.css|frontend/src/components/patterns/KindBadge\.tsx|frontend/src/features/events/domain/session\.ts|frontend/src/features/admin/domain/permission-catalog\.ts|frontend/src/cloud/features/[^/]+/permission-group\.ts|frontend/src/selfhosted/features/[^/]+/permission-group\.ts' &&
+		run_backend=1
+	printf '%s\n' "$changed" | grep -q '^frontend/' && run_frontend=1
+	# personal-access-token.test.ts reads AgentScope.java, so an edit to it alone must run the frontend gate.
+	printf '%s\n' "$changed" |
+		grep -qx 'backend/core/src/main/java/dev/axonia/agent/domain/AgentScope\.java' &&
+		run_frontend=1
+	printf '%s\n' "$changed" | grep -q '^edge/' && run_edge=1
+	# csp-hash.test.ts and legal-pages.test.ts read these four frontend files, so an edit to one of
+	# them alone must run the edge gate, as CI's edge filter records.
+	printf '%s\n' "$changed" |
+		grep -qxE 'frontend/index\.html|frontend/public/sitemap\.xml|frontend/src/cloud/public-pages\.ts|frontend/src/cloud/features/legal/domain/legal-pages\.ts' &&
+		run_edge=1
+	# The frontend compiles edge/src/auth.ts too: frontend/dev-auth-middleware.ts serves /auth/* in
+	# local development by running that very module, so it is typechecked under Node as well as workerd.
+	# Without this line an edge-only change could break the frontend build with nothing run to see it.
+	printf '%s\n' "$changed" | grep -q '^edge/' && run_frontend=1
+	# selfhosted-edge/src/shared.ts runs four edge/src modules as they stand, and guards.test.ts reads
+	# frontend/selfhosted.html, as CI's selfhosted_edge filter records. CI also runs this gate with
+	# every other edge/ file deleted; this hook runs it on the whole tree.
+	printf '%s\n' "$changed" |
+		grep -qE '^selfhosted-edge/|^edge/src/|^frontend/selfhosted\.html$' && run_selfhosted_edge=1
+	# The Helm chart's gate, and the check that docs/selfhosted/configuration.md names every variable
+	# the backend's configuration files, the edge, the compose file and the chart read or set. CI also
+	# installs the chart into a kind cluster; that needs the two images built, minutes of time and a
+	# container runtime, so it has no counterpart here.
+	printf '%s\n' "$changed" |
+		grep -qE '^deploy/|^docs/selfhosted/configuration\.md$|^backend/core/src/main/resources/axonia-core\.properties$|^backend/selfhosted-app/src/main/resources/axonia-selfhosted\.properties$|^selfhosted-edge/src/config\.ts$' &&
+		run_selfhosted_deploy=1
+fi
+
+echo "[pre-push] release scripts"
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -q -s .github/scripts -p '*_test.py'
+
+# A public repository cannot take a pushed secret back, and CI's own scan runs only after the push.
+echo "[pre-push] gitleaks: every pushed commit"
+for range in $ranges; do
+	bash .github/scripts/gitleaks.sh git . --log-opts="$range"
+done
+
+if [ "$run_backend" -eq 1 ]; then
+	echo "[pre-push] backend: ./mvnw verify"
+	( cd backend && ./mvnw -q verify )
+fi
+
+if [ "$run_frontend" -eq 1 ]; then
+	echo "[pre-push] frontend: pnpm verify, typecheck:selfhosted, knip:selfhosted"
+	( cd frontend && pnpm verify && pnpm run typecheck:selfhosted && pnpm run knip:selfhosted )
+fi
+
+if [ "$run_edge" -eq 1 ]; then
+	echo "[pre-push] edge: pnpm verify"
+	( cd edge && pnpm verify )
+fi
+
+if [ "$run_selfhosted_edge" -eq 1 ]; then
+	echo "[pre-push] selfhosted-edge: pnpm verify"
+	( cd selfhosted-edge && pnpm verify )
+fi
+
+if [ "$run_selfhosted_deploy" -eq 1 ]; then
+	echo "[pre-push] deploy: helm chart checks, configuration docs"
+	bash deploy/helm/check.sh
+	bash deploy/check-configuration-docs.sh
+fi
+
+echo "[pre-push] OK"

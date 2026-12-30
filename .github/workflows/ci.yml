@@ -1,0 +1,428 @@
+# A pull request from a fork runs this file with a read-only token and no secret. No job may name a secret other than
+# GITHUB_TOKEN, and the trigger stays `pull_request`, never `pull_request_target`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A superseded run is budget spent on an answer nobody will read. Safe to cancel
+# on any ref because `changes` below never advances its diff base past a run that
+# did not finish green - see the base resolution in that job.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Needed by `changes` to ask the API which commit CI last went green on.
+  actions: read
+  # Declaring this block sets every unlisted scope to `none`. On a pull_request
+  # the paths filter has no explicit base and asks the API for the PR's changed
+  # files, which is a `pulls.listFiles` call: without this the job dies on
+  # "Resource not accessible by integration" and no PR can ever go green.
+  pull-requests: read
+
+jobs:
+  # Per-app filtering lives here as a job rather than as a workflow-level `paths:`
+  # filter. A workflow-level filter skips the whole workflow, so the workflow_run
+  # event never fires and both deploy.yml and dependabot-auto-merge.yml silently
+  # stop working. A skipped job still leaves the workflow conclusion at success,
+  # which is what those two consume.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.backend }}
+      frontend: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.frontend }}
+      edge: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.edge }}
+      selfhosted_edge: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.selfhosted_edge }}
+      selfhosted_images: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.selfhosted_images }}
+      selfhosted_deploy: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.selfhosted_deploy }}
+      selfhosted_tree: ${{ steps.base.outputs.all == 'true' || steps.filter.outputs.selfhosted_tree }}
+      base: ${{ steps.base.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The diff base decides what gets verified, so getting it wrong ships
+      # untested code. `github.event.before` (the previous push) is the obvious
+      # choice and is wrong: if a run is cancelled or fails, its commits are
+      # verified by nothing, yet the next push treats them as already covered and
+      # skips the very job that would have caught the breakage.
+      #
+      # The last commit CI actually went green on has neither hole. A red or
+      # cancelled run does not advance it, so every app touched since then stays
+      # in scope until it has genuinely passed. A run whose jobs were skipped does
+      # advance it, which is correct: those apps had no changes to verify.
+      - name: Resolve diff base
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          last=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&status=success&event=push&per_page=1" \
+            --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          # No green run yet, history aged out, or the sha gone after a force-push: nothing is known to be verified, so
+          # every job runs.
+          if [ -z "$last" ] || [ "$last" = "null" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "No green run to compare with: everything is in scope"
+            echo "all=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Diffing against $last"
+          echo "sha=$last" >> "$GITHUB_OUTPUT"
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: steps.base.outputs.all != 'true'
+        with:
+          # Empty on pull_request, where the action's own default (diff against
+          # the base branch) is already the right answer.
+          base: ${{ steps.base.outputs.sha }}
+          # Editing this file re-verifies every app: a change here can alter what
+          # any of them runs.
+          filters: |
+            backend:
+              - 'backend/**'
+              # RealmSessionPolicyTest reads these two files, because the realm's session idle
+              # timeout is written down again in the Worker that must expire its cookie with it and
+              # again in the dev server standing in for that Worker. Nothing else in the build reads
+              # either of them, so without these lines an edit to one of them alone skips the only
+              # gate that can see the drift - and the repair for a drifted realm is exactly such an
+              # edit, which would break the backend gate with nothing running to see it and the
+              # blame landing on the next unrelated backend push.
+              - 'edge/wrangler.toml'
+              - 'frontend/dev-auth.ts'
+              # SelfHostedDevProfileTest reads it, to keep the Self-hosted DEV run and its dev server on the same
+              # addresses and client.
+              - 'frontend/.env.selfhosted'
+              # SelfHostedDevComposeTest reads it, to keep the Self-hosted DEV run's services on the addresses,
+              # the issuer and the audience its profile names.
+              - 'deploy/dev/compose.yaml'
+              # DataCategoryManifestTest reads it, and the frontend's privacy-notice-sections test
+              # reads it too; it sits outside both apps, so without this line an edit to it alone
+              # runs neither gate.
+              - 'personal-data-categories.json'
+              # KindHueTest, AccentTintTest, SessionFactsTest, FrontendPermissionCatalogTest,
+              # CloudFrontendPermissionCatalogTest and SelfHostedFrontendPermissionCatalogTest read these
+              # frontend files, each holding a value the backend writes down again (kind hues, the accent
+              # tint, session facts, the permission catalogs); without these lines an edit to one of them
+              # alone skips the gate that sees the drift.
+              - 'frontend/src/lib/kind-hue.ts'
+              - 'frontend/src/styles/globals.css'
+              - 'frontend/src/components/patterns/KindBadge.tsx'
+              - 'frontend/src/features/events/domain/session.ts'
+              - 'frontend/src/features/admin/domain/permission-catalog.ts'
+              - 'frontend/src/cloud/features/*/permission-group.ts'
+              - 'frontend/src/selfhosted/features/*/permission-group.ts'
+              # DeployComposeTest reads these, to hold the compose files and the chart's image defaults to every
+              # setting the backend and the edge require; without these lines an edit to one of them alone skips the
+              # gate that sees the drift.
+              - 'deploy/compose.yaml'
+              - 'deploy/compose.test.yaml'
+              # SelfHostedImageBuildContextTest reads it, to hold a release's build arguments to the Dockerfile's.
+              - '.github/workflows/release.yml'
+              - 'deploy/.env.example'
+              - 'deploy/test/e2e.env'
+              - 'deploy/helm/axonia/values.yaml'
+              - 'selfhosted-edge/src/config.ts'
+              - 'selfhosted-edge/Dockerfile'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - 'personal-data-categories.json'
+              # personal-access-token.test.ts reads it, to keep the frontend's scope list equal to the backend's.
+              - 'backend/core/src/main/java/dev/axonia/agent/domain/AgentScope.java'
+              # frontend/dev-auth-middleware.ts serves /auth/* in local development by running
+              # edge/src/auth.ts itself, so the frontend typechecks it under Node, and the Cloud's
+              # vite.config.ts does the same with edge/dev-sso-test-route.ts and
+              # edge/dev-telemetry-plugin.ts. An edge-only change can break the frontend build, so it
+              # has to run here too.
+              - 'edge/src/**'
+              - 'edge/dev-sso-test-route.ts'
+              - 'edge/dev-telemetry-plugin.ts'
+              - '.github/workflows/ci.yml'
+              # Every frontend job starts with this composite action, so a change to it
+              # changes what every one of them runs. Without this line an edit that broke the
+              # install or pinned the wrong Node would go green here and surface on whatever
+              # unrelated frontend change came next, with the blame on the wrong commit.
+              - '.github/actions/frontend-setup/**'
+            edge:
+              - 'edge/**'
+              # The edge's tests read these frontend files by path (csp-hash.test.ts, legal-pages.test.ts),
+              # so an edit to one of them alone must run the edge gate.
+              - 'frontend/index.html'
+              - 'frontend/public/sitemap.xml'
+              - 'frontend/src/cloud/public-pages.ts'
+              - 'frontend/src/cloud/features/legal/domain/legal-pages.ts'
+              - '.github/workflows/ci.yml'
+            selfhosted_edge:
+              - 'selfhosted-edge/**'
+              # selfhosted-edge/src/shared.ts runs four edge/src modules as they stand, so an
+              # edge-only change can break the Self-hosted edge.
+              - 'edge/src/**'
+              # guards.test.ts reads it, to keep the Self-hosted document free of inline script,
+              # which the Self-hosted policy blocks.
+              - 'frontend/selfhosted.html'
+              - '.github/workflows/ci.yml'
+            # Every path either Self-hosted image's build or the end-to-end stack reads
+            # (backend/selfhosted-app/Dockerfile, selfhosted-edge/Dockerfile and their .dockerignore
+            # allowlists): the open reactor, the frontend the edge serves, the edge modules the frontend's
+            # build and the edge itself load, the frontend setup the end-to-end job runs its browser with
+            # (.github/actions/frontend-setup), and deploy/ with the chart. Both jobs that run the images,
+            # the compose end to end and the kind install, run on it: a change that can reach an image can
+            # break an install, whatever the chart checks say.
+            selfhosted_images:
+              - 'backend/pom.xml'
+              - 'backend/mvnw'
+              - 'backend/mvnw.cmd'
+              - 'backend/lombok.config'
+              - 'backend/config/**'
+              - 'backend/.gitattributes'
+              - 'backend/.gitignore'
+              - 'backend/.mvn/**'
+              - 'backend/core/**'
+              - 'backend/selfhosted-app/**'
+              - 'frontend/**'
+              - 'edge/src/**'
+              - 'selfhosted-edge/**'
+              - 'deploy/**'
+              - '.github/actions/frontend-setup/**'
+              - '.github/workflows/ci.yml'
+            selfhosted_deploy:
+              - 'deploy/helm/**'
+              - 'deploy/check-configuration-docs.sh'
+              - 'deploy/compose.yaml'
+              - 'docs/selfhosted/configuration.md'
+              - 'backend/core/src/main/resources/axonia-core.properties'
+              - 'backend/selfhosted-app/src/main/resources/axonia-selfhosted.properties'
+              - 'selfhosted-edge/src/config.ts'
+              - '.github/workflows/ci.yml'
+            # The Self-hosted jobs, the script that takes the Cloud's files out of their checkout and the bundle's scan: a
+            # change to any of them changes what every Self-hosted job builds or checks, so each of those jobs runs.
+            selfhosted_tree:
+              - '.github/scripts/without-cloud.sh'
+              - '.github/scripts/check-selfhosted-bundle.sh'
+              - '.github/workflows/selfhosted-edition.yml'
+              - '.github/actions/frontend-setup/**'
+              - '.github/workflows/ci.yml'
+
+  # On every change: the release scripts and the files they read, and no secret in the tree or in any commit it adds.
+  repository:
+    needs: changes
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 -m unittest discover -s .github/scripts -p '*_test.py'
+      # The release notes read the compose file, the oldest Postgres the tests run and the chart's checks; a change to
+      # any of them that the release could not read fails here, not on the day of a release.
+      - run: python3 .github/scripts/release_notes.py notes v0.0.0 gdevxy > /dev/null
+      # Cached, so a download outage upstream never blocks a deploy.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/axonia-deploy-tools/gitleaks-*
+          key: gitleaks-${{ runner.os }}-${{ hashFiles('.github/scripts/gitleaks.sh') }}
+      - run: bash .github/scripts/gitleaks.sh dir .
+      - name: No commit added a secret, even one a later commit removed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || needs.changes.outputs.base }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/scripts/gitleaks.sh git . --log-opts="${BASE:+$BASE..}$HEAD"
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "26"
+          distribution: temurin
+          cache: maven
+      # Testcontainers needs a Docker daemon; ubuntu-latest has one.
+      - run: ./mvnw -B verify
+        working-directory: backend
+
+  # Railway builds backend/Dockerfile on deploy and nothing else does, so a change that breaks
+  # the image would otherwise surface as a failed production deploy.
+  backend-image:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build backend
+
+  # The frontend gate is `pnpm run verify`, which chains seven commands in series. As one job
+  # that ran ~27 minutes, four fifths of it the test step, on a runner that gives vitest only a few
+  # workers (it defaults maxWorkers to availableParallelism - 1). Splitting it into jobs is what buys the cores back: four shard
+  # jobs get four runners, and the static and compile work stops sitting in front of the tests.
+  #
+  # `pnpm run verify` stays exactly as it was: the pre-push hook runs it, and a contributor
+  # needs one command that means "what CI will say". These jobs are the same work, arranged to
+  # run side by side.
+
+  frontend-static:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/frontend-setup
+      - run: pnpm run lint
+        working-directory: frontend
+      - run: pnpm run format:check
+        working-directory: frontend
+      - run: pnpm run dup
+        working-directory: frontend
+      - run: pnpm run knip
+        working-directory: frontend
+
+  frontend-compile:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/frontend-setup
+      # `build` runs `tsc -b` itself, so this covers the typecheck too.
+      - run: pnpm run build
+        working-directory: frontend
+
+  frontend-test:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      # One shard failing must not cancel the others: the point of the split is to learn
+      # everything that is broken in one run, not the first thing.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The suite reads real git history: effective-date-guard.test.ts compares the date of the
+          # last commit that changes what a reader sees in each legal document against that
+          # document's own effective date. `git log` in the shallow clone this action produces by
+          # default reports HEAD alone for every path, so that test refuses to run at all rather
+          # than assert on a value that means nothing.
+          # The single frontend job this matrix replaced carried this line for exactly that reason
+          # and the split dropped it, which is what turned shard 1 red. Every shard needs it: which
+          # shard the file lands in is decided by the file count, so it moves on its own.
+          fetch-depth: 0
+      - uses: ./.github/actions/frontend-setup
+      # Coverage is collected here but deliberately NOT enforced: a shard sees a quarter of the
+      # suite and so a quarter of the lines, and would fail every threshold every time. The blob
+      # report carries its coverage to frontend-coverage, which is where the thresholds mean
+      # something because it is the only place that sees all of it.
+      #
+      # The default reporter runs beside the blob one because blob writes a file and prints
+      # nothing: on its own, a red shard's whole log is the path it wrote and `exit code 1`, with
+      # not one word about which test failed or why.
+      - name: Test (shard ${{ matrix.shard }} of 4)
+        working-directory: frontend
+        run: >
+          pnpm exec vitest run
+          --shard=${{ matrix.shard }}/4
+          --reporter=blob
+          --reporter=default
+          --coverage.enabled
+          --coverage.thresholds.lines=0
+          --coverage.thresholds.functions=0
+          --coverage.thresholds.statements=0
+          --coverage.thresholds.branches=0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-vitest-blob-${{ matrix.shard }}
+          path: frontend/.vitest/blob/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  frontend-coverage:
+    needs: [changes, frontend-test]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/frontend-setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: frontend-vitest-blob-*
+          merge-multiple: true
+          path: frontend/.vitest/blob/
+      # Replays all four shards as one run and applies the coverage thresholds from
+      # vite.config.ts to the union of them.
+      - run: pnpm exec vitest --merge-reports --coverage
+        working-directory: frontend
+
+  # The Playwright specs, which nothing used to run. They are hermetic: the specs stub the API,
+  # and e2e/session.ts answers the single /auth/refresh call the browser makes to find out
+  # whether it has a session, so no backend and no Keycloak are needed. What they add over the
+  # jsdom suite is the only thing jsdom cannot check - that the real built bundle boots, routes
+  # and renders.
+  frontend-e2e:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/frontend-setup
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      # playwright.config.ts builds the app and serves it with `vite preview` itself.
+      - run: pnpm exec playwright test
+        working-directory: frontend
+      # The trace of whatever failed, which is the only way to see a CI-only failure without
+      # guessing. There is no playwright-report/ to collect: the config reports to the console.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-playwright-trace
+          path: frontend/test-results/
+          retention-days: 7
+
+  # Part of CI on purpose: deploy.yml deploys only on a green CI, so a Cloud deploy stays blocked while the Self-hosted
+  # edition does not build without the Cloud's files. Each input runs the jobs a change can reach.
+  selfhosted-edition:
+    needs: changes
+    if: >-
+      needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' ||
+      needs.changes.outputs.selfhosted_edge == 'true' || needs.changes.outputs.selfhosted_images == 'true' ||
+      needs.changes.outputs.selfhosted_deploy == 'true' || needs.changes.outputs.selfhosted_tree == 'true'
+    uses: ./.github/workflows/selfhosted-edition.yml
+    with:
+      backend: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.selfhosted_tree == 'true' }}
+      frontend: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.selfhosted_tree == 'true' }}
+      edge: ${{ needs.changes.outputs.selfhosted_edge == 'true' || needs.changes.outputs.selfhosted_tree == 'true' }}
+      images: ${{ needs.changes.outputs.selfhosted_images == 'true' || needs.changes.outputs.selfhosted_tree == 'true' }}
+      chart: ${{ needs.changes.outputs.selfhosted_deploy == 'true' || needs.changes.outputs.selfhosted_tree == 'true' }}
+
+  edge:
+    needs: changes
+    if: needs.changes.outputs.edge == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: edge/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: edge/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: edge
+      # verify = typecheck + test: the Worker's TypeScript must be type-checked, not just tested.
+      - run: pnpm run verify
+        working-directory: edge

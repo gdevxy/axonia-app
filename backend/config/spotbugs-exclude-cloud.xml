@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
+	<!--
+		Suppress SpotBugs/FindSecBugs false positives here. Lombok-generated code is
+		annotated @lombok.Generated (see backend/lombok.config) and SpotBugs skips
+		@Generated members automatically, so it needs no entry. Add narrow <Match>
+		elements below only for genuine, justified false positives.
+	-->
+	<!--
+		SsoConnection record trips EI_EXPOSE_REP / EI_EXPOSE_REP2 on the emailDomains and
+		routedDomains (List<String>) and routes (List<ConnectionRoute>) components. The record is an
+		immutable value type used only in the broker SSO read path; the lists hold plain strings and
+		immutable records with no mutable state of concern. Same case as the Artifact / Role / AdminUser
+		read-model records in spotbugs-exclude-core.xml. Narrowly scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.domain.SsoConnection"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.domain.SsoConnection"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		IdentityBrokerAdmin$BrokerConnectionSpec record trips EI_EXPOSE_REP / EI_EXPOSE_REP2 on
+		the routes (List<BrokerRoute>), organizationDomains (List<String>) and providerConfig
+		(Map<String,String>) components. The record is a short-lived inbound DTO used only to carry
+		connection parameters from the HTTP edge to the domain service and discarded after the call;
+		every collection holds plain immutable values with no mutable state of concern. Same case as
+		the CreateArtifactRequest / Role / Artifact records in spotbugs-exclude-core.xml. Narrowly scoped.
+	-->
+	<!--
+		IdentityBrokerAdmin$ConnectionCheckSpec record trips EI_EXPOSE_REP / EI_EXPOSE_REP2 on the
+		emailDomains (List<String>) component. Same case as BrokerConnectionSpec below: a short-lived
+		parameter record carrying what verification needs from the domain service to the broker
+		adapter, discarded after the call, holding plain string values with no mutable state of
+		concern. Narrowly scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.port.out.IdentityBrokerAdmin$ConnectionCheckSpec"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.port.out.IdentityBrokerAdmin$ConnectionCheckSpec"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.port.out.IdentityBrokerAdmin$BrokerConnectionSpec"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.port.out.IdentityBrokerAdmin$BrokerConnectionSpec"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		ConnectionRoutes$ConnectionRoutesRequest record trips EI_EXPOSE_REP / EI_EXPOSE_REP2 on the
+		routableDomains (List<String>) and existing (List<SsoConnectionDomainRecord>) components. Same
+		case as BrokerConnectionSpec / ConnectionCheckSpec above: a short-lived parameter record built
+		once per assign() call to carry what alias assignment needs, discarded after the call. Narrowly
+		scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRoutes$ConnectionRoutesRequest"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRoutes$ConnectionRoutesRequest"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		ConnectionRouting$RoutePlanRequest and ConnectionRouting$ConnectionRoutePlan trip
+		EI_EXPOSE_REP / EI_EXPOSE_REP2 on their List components. Same case as
+		ConnectionRoutesRequest above: short-lived parameter / result records built once per
+		service call to carry what a broker write needs, discarded after the call. Narrowly
+		scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRouting$RoutePlanRequest"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRouting$RoutePlanRequest"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRouting$ConnectionRoutePlan"/>
+		<Bug pattern="EI_EXPOSE_REP"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.ConnectionRouting$ConnectionRoutePlan"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		SsoConnectionService trips EI_EXPOSE_REP2 (storing the injected IdentityBrokerAdmin into a
+		field) for the same Lombok @Generated-skip inconsistency as the services and
+		controllers in spotbugs-exclude-core.xml. Constructor injection of a Spring-managed singleton is the standard DI
+		pattern, not a real exposure. Narrowly scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.SsoConnectionService"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		IdentityBrokerAdmin$BrokerRerouteSpec carries four List components (routes, retiredAliases,
+		organizationDomains, ownedAliases): what re-pointing one connection needs, bundled so rerouteConnection stays
+		under PMD's ExcessiveParameterList limit. Built by SsoConnectionService per write and handed straight to the
+		adapter, never retained. Its compact constructor already normalises every one of them to List.of() when null,
+		so the components are the caller's own immutable literals rather than shared mutable state.
+		Convention is exclusion, not List.copyOf. Narrowly
+		scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.port.out.IdentityBrokerAdmin$BrokerRerouteSpec"/>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.ParsedSamlFields"/>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<Match>
+		<Class name="dev.axonia.broker.application.SamlMetadataParser$SamlIdpMetadata"/>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		OrganizationRouting is the routing read model a sign-in builds once and reads, never mutates:
+		convention is exclusion, not copyOf. Narrowly scoped.
+	-->
+	<Match>
+		<Class name="dev.axonia.broker.application.OrganizationRouting"/>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<!--
+		These store the collaborators injected into them (the Keycloak RestClient, the persistence
+		ports): the dependency-injection pattern, not a real exposure. Narrowly scoped to the pattern.
+	-->
+	<Match>
+		<Class name="~dev\.axonia\.broker\.(adapter\.out\.identity\.KeycloakOrganizationMembershipAdapter|application\.SuccessionRetentionUnit)"/>
+		<Bug pattern="EI_EXPOSE_REP2"/>
+	</Match>
+</FindBugsFilter>

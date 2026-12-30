@@ -1,0 +1,29 @@
+package dev.axonia.departure.application.port.out;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import dev.axonia.departure.domain.DepartureReason;
+
+/** Who is out of which Organization. At most one departure per person and Organization. */
+public interface DepartureStore {
+
+    Optional<DepartureReason> reasonOf(String organizationId, String subject);
+
+    /** Every Organization the person is out of. Must run under the person's own scope. */
+    List<String> organizationsDepartedBy(String subject);
+
+    Set<String> subjectsOutOf(String organizationId);
+
+    /** Whoever the identity provider may still list as a member of this Organization. */
+    List<String> pendingAtIdentityProvider(String organizationId);
+
+    void identityProviderTold(String organizationId, String subject);
+
+    /** Replaces whatever was recorded before, and leaves the identity provider to be told. */
+    void record(String organizationId, String subject, DepartureReason reason);
+
+    /** False when the person was not out. */
+    boolean clear(String organizationId, String subject);
+}

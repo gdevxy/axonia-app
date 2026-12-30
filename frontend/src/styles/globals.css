@@ -1,0 +1,929 @@
+@import "tailwindcss";
+
+/* A page on a machine that draws no nerve: the room kept for the picture closes. */
+@custom-variant undrawn (&:where([data-undrawn] *));
+
+/* ── Light is the default theme (warm-community reads best in light) ── */
+:root {
+  /* Tells the browser which palette to paint its own chrome in: scrollbars,
+     native form controls, spell-check underlines. Not a custom property, it
+     drives rendering the token overrides below cannot reach. Without the pair,
+     dark mode gets a light scrollbar track on every scroll container. */
+  color-scheme: light;
+
+  --background: #f6f2f7;
+  --surface: #ffffff;
+  --surface-sunken: #ece5ef;
+  --muted: #ece5ef; /* backward-compat alias for legacy bg-muted/border-muted */
+  --foreground: #1f1230;
+  --muted-foreground: #635673;
+  --border: #ddd3e3;
+  --border-strong: #c8bad1;
+  /* The edge of a control whose off state is otherwise only a fill: 3:1 on every ground. */
+  --control-edge: #857796;
+  --paper: #f4eee8;
+  --paper-edge: #e5d9cd;
+  --ink-sepia: #6e5a4b;
+  --ink-sepia-soft: #a08d7e;
+
+  --primary: #c91d60;
+  --primary-strong: #a8144e;
+  --primary-foreground: #ffffff;
+  --secondary: #5b34c9;
+  --secondary-foreground: #ffffff;
+  /* A mentoring pair's two voices, kept apart from the community accent that repaints primary. */
+  --mentor: #5b34c9;
+  --mentee: #c91d60;
+  /* Bare --mentee is a fill; as 11px text on a surface it needs this deeper shade to hold 4.5:1. */
+  --mentee-ink: #a8144e;
+
+  --success: #1f9d63;
+  --success-foreground: #ffffff;
+  --warning: #d9871f;
+  --warning-foreground: #211a26;
+  --danger: #d63b32;
+  --danger-foreground: #ffffff;
+
+  --focus-ring: #c91d60;
+  /* The accent as words: text drawn in the accent holds 4.5:1 on the surface, the page and a
+     sunken panel. Bare --primary is a fill and a mark colour; a community re-mixes both inks from
+     its own hue (community-accent.ts), and accent-ink-contrast.test.ts measures every palette hue. */
+  --primary-ink: var(--primary-strong);
+  --primary-ink-strong: var(--primary-strong);
+
+  /* The health page's two colour systems. Status judges, on pills and finding icons only: the
+     inks deepen the semantic colour toward the foreground so a 12px word holds 4.5:1 on its own
+     tint, and --great is a deeper green so white text holds on it. Data never judges: three tones
+     of the community's own hue, on chart and bar marks only, each holding 3:1 on the surface for
+     every palette hue in both themes (health-contrast.test.ts measures them). A light theme can
+     only keep 3:1 by mixing toward the foreground, so here the tones darken from --data-1, the
+     focus-ring mix. --data-area is the one soft tone, for area fills, which are not marks. */
+  --danger-ink: color-mix(in srgb, var(--danger) 60%, var(--foreground));
+  --warning-ink: color-mix(in srgb, var(--warning) 60%, var(--foreground));
+  --success-ink: color-mix(in srgb, var(--success) 60%, var(--foreground));
+  --quiet-ink: color-mix(
+    in srgb,
+    var(--muted-foreground) 85%,
+    var(--foreground)
+  );
+  --great: #17804f;
+  --data-1: var(--focus-ring);
+  --data-2: color-mix(in srgb, var(--primary) 60%, var(--foreground));
+  --data-3: color-mix(in srgb, var(--primary) 35%, var(--foreground));
+  --data-area: color-mix(in srgb, var(--primary) 14%, var(--surface));
+
+  /* The head of a progress bar's fill, one step past the token the fill ramps from, so a
+     4-pixel bar still reads as having a direction and a leading edge. Deliberately not a
+     lightened `primary`/`warning`: it has to stay distinguishable at that height. */
+  --bar-tip: #ea5c91;
+  --bar-tip-warning: #f0b355;
+
+  /* Six paired hues, each a two-stop gradient. Dark gets its own pair under
+     `.theme-dark` below rather than a lightened copy of these: a line drawn in 2px has to
+     read as a distinct colour against whichever surface it sits on. */
+  --ring-gold-a: #c08a2e;
+  --ring-gold-b: #f5d98a;
+  --ring-violet-a: #7b5fc0;
+  --ring-violet-b: #a98cf0;
+  --ring-teal-a: #0f8f8f;
+  --ring-teal-b: #5bd6c4;
+  --ring-ember-a: #c2492f;
+  --ring-ember-b: #f09a5b;
+  --ring-steel-a: #3c6fd0;
+  --ring-steel-b: #8fc0f5;
+  --ring-fern-a: #2f8f5b;
+  --ring-fern-b: #87d9a5;
+  /* The expertise map's ground. WebGL reads no cascade, so `ground-palette.ts` resolves these once per layer it
+     builds. The two themes run the ramp in opposite directions: here the sea is pale, an area's coast is the
+     palest cast of its own colour and its summit the deepest, because on a near-white page a dark ocean reads as
+     a hole cut in the paper rather than as water. */
+  --map-sea-deep: #9dc0da;
+  --map-sea-mid: #97bbd6;
+  --map-sea-shallow: #6f9cc6;
+  --map-land-low: #cfc6b4;
+  --map-land-mid: #a89c88;
+  --map-land-high: #776b5c;
+  --map-shore: #e3d6c0;
+  --map-summit: #2b2135;
+  --map-muted: #a79ead;
+  --map-ring: #5b3fa0;
+  /* A name over the drawing has no background to sit on: an area's colour, a summit and open water all pass under
+     it, so it is painted in ink with a halo of the page behind rather than given a plate to sit on. */
+  --map-ink: #1b1420;
+  --map-halo: rgb(251 248 246 / 0.95);
+  /* A mark stands on its own area's ground, which carries that area's colour, so a mark given the same colour is
+     invisible. It is ink with a rim in the opposite value, the same answer the names over the drawing already use,
+     and it is ONE pair for the whole map: picked per mark or per area, it inverts between two areas standing on
+     ground the reader cannot tell apart, which reads as a fault rather than as a choice. */
+  --map-glyph: #fbf8f6;
+  --map-glyph-rim: #17121c;
+
+  /* The mark a reader chose is drawn in `--primary`, which a community overwrites with its own accent while it is
+     the page. Its rim stays the one every other mark wears, which is what keeps a glyph legible on any ground, so
+     the inside is free to carry a colour that means something. See `mark-ink.ts`. */
+
+  /* The share of foreground mixed into a monogram's hue. The bare hue read 2.5:1 on its own 18%
+     disc; this lifts all six user hues past 4.5:1. */
+  --monogram-ink: 35%;
+
+  --scrollbar-thumb: #c8bad1;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+
+  --shadow-sm: none;
+  --shadow-md: 0 6px 20px rgba(31, 18, 48, 0.1);
+  --shadow-lg: 0 18px 50px rgba(31, 18, 48, 0.18);
+}
+
+/* ── Dark = a single variable-set override (zero component changes) ── */
+.theme-dark {
+  color-scheme: dark;
+
+  --background: #120a1e;
+  --surface: #1c112d;
+  --surface-sunken: #271a3b;
+  --muted: #271a3b;
+  --foreground: #f6f0ff;
+  --muted-foreground: #b9acd0;
+  --border: #33264a;
+  --border-strong: #4a3a66;
+  --control-edge: #8576a3;
+  --paper: #2a2034;
+  --paper-edge: #43344f;
+  --ink-sepia: #dccab8;
+  --ink-sepia-soft: #a8957f;
+
+  --primary: #ff5f9a;
+  --primary-strong: #ff85b2;
+  --primary-foreground: #22030f;
+  --secondary: #a78bff;
+  /* Dark's secondary is a light violet, same as primary's dark-theme lift, so dark ink is the
+     readable choice on it - exactly why --primary-foreground inverts above. */
+  --secondary-foreground: #22030f;
+  --mentor: #a78bff;
+  --mentee: #ff5f9a;
+  --mentee-ink: var(--mentee);
+
+  --success: #37b47b;
+  --success-foreground: #0e1a14;
+  --warning: #e0a33c;
+  --danger: #ef6258;
+  --danger-foreground: #22030f;
+
+  --focus-ring: #ff5f9a;
+  --primary-ink: var(--primary);
+  --primary-ink-strong: var(--primary-strong);
+
+  /* Dark surfaces already carry the semantic colours at 4.5:1, so the inks are the colours
+     themselves, danger aside, which needs a touch of foreground to clear 4.5:1, and --great
+     brightens so its dark text lifts off it. The data tones lighten from --data-1 instead, with
+     the joins bars at the far end of the ramp from the talks bars and the line between them. */
+  --danger-ink: color-mix(in srgb, var(--danger) 90%, var(--foreground));
+  --warning-ink: var(--warning);
+  --success-ink: var(--success);
+  --quiet-ink: var(--muted-foreground);
+  --great: #2fd08a;
+  --data-2: color-mix(in srgb, var(--primary) 55%, var(--foreground));
+  --data-3: color-mix(in srgb, var(--primary) 25%, var(--foreground));
+  --data-area: color-mix(in srgb, var(--primary) 22%, var(--surface));
+
+  /* Dark needs its own pair rather than the light one: the head has to lift off a dark
+     surface, so it brightens where the light theme's head deepens in saturation. */
+  --bar-tip: #ffa8ca;
+  --bar-tip-warning: #f6cd83;
+
+  /* Brighter and lighter than the light pairs above, not just lightened: each hue has to
+     lift off the dark surface (`#1e1724`) the same way a light hue lifts off white. */
+  --ring-gold-a: #e0a83f;
+  --ring-gold-b: #ffe9b0;
+  --ring-violet-a: #9b7ce8;
+  --ring-violet-b: #c9b3ff;
+  --ring-teal-a: #2bc4bf;
+  --ring-teal-b: #8ce9d9;
+  --ring-ember-a: #e8693f;
+  --ring-ember-b: #ffb27a;
+  --ring-steel-a: #5e94f0;
+  --ring-steel-b: #b3d6ff;
+  --ring-fern-a: #47bf80;
+  --ring-fern-b: #a8edc0;
+  /* See the light theme's note: there the ramp runs the other way up. */
+  --map-sea-deep: #121b3c;
+  --map-sea-mid: #1b2b60;
+  --map-sea-shallow: #263e84;
+  --map-land-low: #221a3a;
+  --map-land-mid: #484e68;
+  --map-land-high: #969cb0;
+  --map-shore: #221a3a;
+  --map-summit: #ffffff;
+  --map-muted: #605a74;
+  --map-ring: #9b7ce8;
+  --map-ink: #ffffff;
+  --map-halo: rgb(8 5 14 / 0.95);
+  --map-glyph: #f4f1fb;
+  --map-glyph-rim: #0b0812;
+
+  --monogram-ink: 40%;
+
+  --scrollbar-thumb: #4a3a66;
+
+  --shadow-sm: none;
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 34px rgba(0, 0, 0, 0.55);
+}
+
+/* Expose tokens to Tailwind utilities. `inline` keeps utilities referencing
+   var(--token) so re-assigning a variable per-theme re-themes everything. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-map-ink: var(--map-ink);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-control-edge: var(--control-edge);
+  --color-paper: var(--paper);
+  --color-paper-edge: var(--paper-edge);
+  --color-ink-sepia: var(--ink-sepia);
+  --color-ink-sepia-soft: var(--ink-sepia-soft);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-ink-strong: var(--primary-ink-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-mentor: var(--mentor);
+  --color-mentee: var(--mentee);
+  --color-mentee-ink: var(--mentee-ink);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-focus-ring: var(--focus-ring);
+  --color-danger-ink: var(--danger-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-success-ink: var(--success-ink);
+  --color-quiet-ink: var(--quiet-ink);
+  --color-great: var(--great);
+  --color-data-1: var(--data-1);
+  --color-data-2: var(--data-2);
+  --color-data-3: var(--data-3);
+  --color-data-area: var(--data-area);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  /* One step larger than Tailwind's own: secondary text never falls under 14 pixels. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.625rem;
+
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-display:
+    "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+}
+
+/* ── Signature motion (all consumers gate via motion-safe:) ── */
+@keyframes count-pop {
+  0% {
+    transform: translateY(0.18em);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes heart-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  35% {
+    transform: scale(1.28) rotate(-9deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes float-up {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-44px) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes burst-fly {
+  0% {
+    transform: translate(0, 0) scale(1.2);
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate(var(--bx, 0), var(--by, 0)) scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes signal-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* The drop target of a drag-to-merge "catches" the dropped tag: it springs up
+   with a small overshoot and an accent ring ripples out of it, so the merge
+   reads as the dragged tag being soaked up rather than simply vanishing. */
+@keyframes merge-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 50%, transparent);
+  }
+  30% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+  55% {
+    transform: scale(0.985);
+    box-shadow: 0 0 0 13px transparent;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+/* The freshly-merged alias then lands as a new chip inside the survivor: it pops
+   in tinted in the accent colour before cooling to the normal muted chip — the
+   moment you actually watch the dragged tag become an alias. */
+@keyframes chip-land {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+    background: color-mix(in srgb, var(--primary) 24%, var(--surface));
+    color: var(--primary-ink-strong);
+  }
+  45% {
+    transform: scale(1.12);
+    opacity: 1;
+    background: color-mix(in srgb, var(--primary) 24%, var(--surface));
+    color: var(--primary-ink-strong);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-merge-pulse {
+    animation: merge-pulse 0.56s ease-out;
+  }
+  .animate-chip-land {
+    animation: chip-land 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+@keyframes pane-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes slot-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes slot-collapse {
+  0% {
+    opacity: 1;
+    max-height: 12rem;
+  }
+  100% {
+    opacity: 0;
+    max-height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+  }
+}
+@keyframes avatar-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes slot-spark {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0), var(--ty, 0)) scale(1);
+  }
+}
+
+@keyframes hovercard-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes resource-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes resource-sweep {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .resource-enter {
+    background-image: linear-gradient(
+      100deg,
+      transparent 35%,
+      color-mix(in srgb, var(--primary) 18%, transparent) 50%,
+      transparent 65%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation:
+      resource-in 350ms var(--ease-standard, ease-out) both,
+      resource-sweep 1100ms var(--ease-standard, ease-out) 300ms both;
+  }
+}
+
+/* ── Schedule timeline: staggered entrance + today beacon ── */
+@keyframes timeline-row-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-row {
+    animation: timeline-row-in 0.45s ease-out both;
+  }
+  .timeline-row:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .timeline-row:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .timeline-row:nth-child(4) {
+    animation-delay: 240ms;
+  }
+  .timeline-row:nth-child(5) {
+    animation-delay: 320ms;
+  }
+  .timeline-row:nth-child(6) {
+    animation-delay: 400ms;
+  }
+  .timeline-row:nth-child(7) {
+    animation-delay: 480ms;
+  }
+  .timeline-row:nth-child(8) {
+    animation-delay: 560ms;
+  }
+  /* Later rows (including ones appended by Extend horizon) appear instantly:
+     no stagger replay, existing nodes keep their keys and never re-animate. */
+  .timeline-row:nth-child(n + 9) {
+    animation: none;
+  }
+  .timeline-beacon {
+    animation: signal-pulse 2.2s ease-out infinite;
+  }
+}
+
+@keyframes programme-light {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  5% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+.programme-light {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .programme-light {
+    display: block;
+    animation: programme-light 9s linear infinite;
+  }
+}
+
+@keyframes memory-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* The mentoring board: a sticker dropped on Done is stamped, a topic opened from the trail glows. */
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.92) rotate(12deg);
+  }
+  100% {
+    transform: scale(1) rotate(10deg);
+  }
+}
+/* The mentoring trail: the stop in progress breathes, the pair standing on it bob. */
+@keyframes stop-pulse {
+  50% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--warning) 10%, transparent);
+  }
+}
+@keyframes walker-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+/* My mentoring: the walked road draws in, the stop in progress breathes, an accepted seal breaks. */
+@keyframes trail-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes trail-halo {
+  50% {
+    transform: scale(1.22);
+    opacity: 0.55;
+  }
+}
+@keyframes seal-split {
+  to {
+    transform: translate(var(--split-x), 34px) rotate(var(--split-turn));
+    opacity: 0;
+  }
+}
+/* The finale's last flag. */
+@keyframes flag-wave {
+  50% {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes topic-found {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--secondary) 22%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .memory-arrive {
+    animation: memory-arrive 0.6s ease-out both;
+  }
+}
+
+/* The window, less the line of notices when it stands above the page. */
+@utility h-window {
+  height: calc(100dvh - var(--notice-room, 0px));
+}
+
+body {
+  margin: 0;
+  padding-top: var(--notice-room, 0px);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Scrollbars ──
+   Inherited from the root, so every scroll container matches: the rail, <main>,
+   docs, dialogs. The track is transparent rather than a colour, so it takes on
+   whatever surface it sits over: the rail's sunken tint and main's background
+   are different colours, and one fixed track colour would be wrong on one of
+   them. Standard properties only, since `::-webkit-scrollbar` would override
+   `scrollbar-width` and drop Firefox. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* ── Who knows rows, rising in once the echo has crossed the map ── */
+@keyframes who-knows-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Topic vote animations ── */
+@keyframes vote-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-5px) scale(1.25);
+  }
+  65% {
+    transform: translateY(1px) scale(0.92);
+  }
+}
+
+/* Named vote-count-pop to avoid shadowing the existing count-pop used by AnimatedCount */
+@keyframes vote-count-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+.animate-vote-bounce {
+  animation: vote-bounce 0.35s ease forwards;
+}
+.animate-count-pop {
+  animation: vote-count-pop 0.28s ease forwards;
+}
+
+/* ── Community policy: glow ring that radiates from a switch as it opens ── */
+@keyframes policy-pulse {
+  0% {
+    box-shadow: 0 0 0 0
+      color-mix(
+        in srgb,
+        var(--policy-pulse-color, var(--primary)) 55%,
+        transparent
+      );
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+/* ── Rendered documentation prose ── */
+.doc-prose {
+  color: var(--foreground);
+  max-width: 48rem;
+}
+.doc-prose h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  margin: 0 0 1.25rem;
+  text-wrap: balance;
+}
+.doc-prose h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 3rem 0 0.75rem;
+  scroll-margin-top: 5rem;
+}
+.doc-prose p {
+  margin: 0 0 0.75rem;
+}
+/* A paragraph that ends its container keeps no trailing margin. At page level that margin
+   only ever separated it from a sibling; inside a callout it fell within the callout's own
+   border, hanging 12px of dead space under the last line and pushing the text off centre. */
+.doc-prose p:last-child {
+  margin-bottom: 0;
+}
+.doc-prose ul,
+.doc-prose ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+.doc-prose ul {
+  list-style: disc;
+}
+.doc-prose ol {
+  list-style: decimal;
+}
+.doc-prose li {
+  margin-bottom: 0.35rem;
+  padding-left: 0.25rem;
+}
+.doc-prose li::marker {
+  color: var(--muted-foreground);
+}
+.doc-prose a {
+  color: var(--primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.doc-prose a:hover {
+  text-decoration: underline;
+}
+.doc-prose code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  background: var(--surface-sunken);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.85em;
+}
+
+/* Shared-element morphs: only transitions typed `morph` (useMorphNavigate, a replayed back) reach these. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(morph)::view-transition-group(*) {
+    animation-duration: 460ms;
+    animation-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(*),
+  :root:active-view-transition-type(morph)::view-transition-new(*) {
+    animation-duration: 322ms;
+  }
+  :root:active-view-transition-type(morph)::view-transition-group(.morph-page) {
+    animation: none;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(root),
+  :root:active-view-transition-type(morph)::view-transition-old(.morph-page) {
+    animation: 160ms ease-out both morph-fade-out;
+  }
+  :root:active-view-transition-type(morph)::view-transition-new(root),
+  :root:active-view-transition-type(morph)::view-transition-new(.morph-page) {
+    animation: 276ms cubic-bezier(0.22, 0.8, 0.24, 1) 138ms both morph-rise-in;
+  }
+  :root:active-view-transition-type(morph-back)::view-transition-new(root),
+  :root:active-view-transition-type(morph-back)::view-transition-new(
+      .morph-page
+    ) {
+    animation-name: morph-fade-in;
+    animation-delay: 92ms;
+  }
+  /* The chrome of one shell holds still on a morph inside it, and leaves or arrives with the page across shells. */
+  :root:active-view-transition-type(morph) [data-shell-chrome] {
+    view-transition-name: var(--shell-chrome);
+    view-transition-class: shell-chrome;
+  }
+  :root:active-view-transition-type(morph)::view-transition-group(
+      .shell-chrome
+    ) {
+    animation: none;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(.shell-chrome),
+  :root:active-view-transition-type(morph)::view-transition-new(.shell-chrome) {
+    animation-duration: 160ms;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(
+      .shell-chrome
+    ):only-child {
+    animation: 160ms ease-out both morph-fade-out;
+  }
+  :root:active-view-transition-type(morph)::view-transition-new(
+      .shell-chrome
+    ):only-child {
+    animation: 276ms cubic-bezier(0.22, 0.8, 0.24, 1) 138ms both morph-rise-in;
+  }
+  :root:active-view-transition-type(morph-back)::view-transition-new(
+      .shell-chrome
+    ):only-child {
+    animation-name: morph-fade-in;
+    animation-delay: 92ms;
+  }
+  :root:active-view-transition-type(morph)::view-transition-group(
+      .morph-cover
+    ) {
+    overflow: clip;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(.morph-cover),
+  :root:active-view-transition-type(morph)::view-transition-new(.morph-cover) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(.morph-text),
+  :root:active-view-transition-type(morph)::view-transition-new(.morph-text) {
+    width: auto;
+    height: 100%;
+    object-fit: fill;
+  }
+  :root:active-view-transition-type(morph)::view-transition-group(
+      .morph-surface
+    ) {
+    overflow: clip;
+    border-radius: var(--radius-lg);
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(.morph-surface),
+  :root:active-view-transition-type(morph)::view-transition-new(
+      .morph-surface
+    ) {
+    width: 100%;
+    height: auto;
+    object-fit: none;
+    object-position: top left;
+  }
+  :root:active-view-transition-type(morph)::view-transition-old(
+      .morph-surface
+    ) {
+    animation-duration: 138ms;
+  }
+}
+
+@keyframes morph-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes morph-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes morph-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ── The open ring, turning slowly around a face open to questions ── */
+@keyframes open-ring-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-open-ring {
+    animation: open-ring-turn 24s linear infinite;
+  }
+}

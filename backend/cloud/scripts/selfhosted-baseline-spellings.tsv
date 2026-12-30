@@ -1,0 +1,4 @@
+# kind	object	the expression as its migration wrote it (V113:42, V41:10, V34:76)
+constraint	ck_agent_connection_token_kind	kind IN ('CODE', 'ACCESS', 'REFRESH')
+constraint	identity_user_arrival_values	arrival IN ('FIRST_SIGN_IN', 'SYNCED')
+index	communication_delivery_claimable	status IN ('PENDING', 'FAILED', 'SENDING')

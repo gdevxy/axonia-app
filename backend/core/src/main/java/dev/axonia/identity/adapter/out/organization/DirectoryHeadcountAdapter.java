@@ -1,0 +1,29 @@
+package dev.axonia.identity.adapter.out.organization;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.axonia.identity.adapter.out.persistence.UserRepository;
+import dev.axonia.identity.api.EndedMemberships;
+import dev.axonia.organization.api.spi.DirectoryHeadcount;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Answers the organization module's headcount question from {@code identity_user}, the table this module owns. The
+ * count runs under the caller's own RLS scope, so it can only ever total the tenant the caller is already in.
+ */
+@Component
+@RequiredArgsConstructor
+class DirectoryHeadcountAdapter implements DirectoryHeadcount {
+
+    private final UserRepository userRepository;
+    private final EndedMemberships endedMemberships;
+
+    @Override
+    @Transactional(readOnly = true)
+    public long presentMembers(String organizationId) {
+        var ended = endedMemberships.endedIn(organizationId);
+        return userRepository.countPresentByOrganizationId(organizationId)
+                - (ended.isEmpty() ? 0 : userRepository.countPresentAmong(organizationId, ended));
+    }
+}

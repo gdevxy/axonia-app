@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  // The dev servers' Node-side adapters are source, not tests, but this is the only project here that
+  // compiles with Node types rather than workerd's.
+  "include": [
+    "src/csp-hash.test.ts",
+    "src/legal-pages.test.ts",
+    "dev-sso-test-route.ts",
+    "dev-sso-test-route.test.ts",
+    "dev-telemetry-plugin.ts",
+    "dev-telemetry-plugin.test.ts"
+  ],
+  "exclude": []
+}
