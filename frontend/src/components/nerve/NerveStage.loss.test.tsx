@@ -41,8 +41,12 @@ const tree = (wants: boolean) => (
   </NerveStage>
 );
 const canvas = () => screen.getByTestId("nerve");
+/** Visible is on the page before the effect that lets the renderer draw has run. */
 const shown = () =>
-  waitFor(() => expect(canvas()).toHaveAttribute("data-visible", "true"));
+  waitFor(() => {
+    expect(canvas()).toHaveAttribute("data-visible", "true");
+    expect(drawn.renderers.at(-1)!.allow).toHaveBeenLastCalledWith(true);
+  });
 const pass = (ms: number) =>
   act(() => {
     vi.advanceTimersByTime(ms);

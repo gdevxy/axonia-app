@@ -117,6 +117,7 @@ jobs:
           --shard=${{ matrix.shard }}/4
           --reporter=blob
           --reporter=default
+          --reporter=github-actions
           --coverage.enabled
           --coverage.thresholds.lines=0
           --coverage.thresholds.functions=0
