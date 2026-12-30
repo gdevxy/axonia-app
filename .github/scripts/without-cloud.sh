@@ -69,4 +69,4 @@ for path in "${selfhosted[@]}" "${cloud[@]}"; do
 done
 git ls-files -z -- . "${selfhosted[@]/#/:!}" | xargs -0 rm -f --
 git ls-files -z -- "${cloud[@]}" | xargs -0 rm -f --
-find . -path ./.git -prune -o -type d -empty -delete
+find . -type d -empty -not -path './.git/*' -delete
