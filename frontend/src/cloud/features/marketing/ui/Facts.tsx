@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { GitHubMark } from "@/cloud/components/ui/GitHubMark";
 
-import { SHOWS_SOURCE, SOURCE_URL, WHAT_IT_DOES_ID } from "../marketing-links";
+import { SOURCE_URL, WHAT_IT_DOES_ID } from "../marketing-links";
 
 interface Fact {
   readonly title: string;
@@ -58,7 +58,7 @@ const WAYS: readonly Fact[] = [
     text: (
       <>
         The same axonia inside a company network, with no guild data sent back.
-        {SHOWS_SOURCE && <SourceLink />}
+        <SourceLink />
       </>
     ),
   },

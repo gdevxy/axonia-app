@@ -68,7 +68,7 @@ It also owns the one place axonia mentions money: a quiet link for whoever would
 - **Words come first.** The headings and sentences are in the first response and are painted before the picture's code has loaded.
 - **The guild in the picture is invented.** Its subjects, talks and dates belong to nobody.
 - **No link on the page ends at a sign-in form.** Discover and the documentation need an account, so the page does not lead to them; signing in is asked for only by *Start a guild* and *Sign in*.
-- **The page asks for nothing.** Neither support nor the coffee link is on it; the link to the source code, with the GitHub mark where the page speaks of own servers, is switched off until the code has moved to its new address.
+- **The page asks for nothing.** Neither support nor the coffee link is on it; the link to the source code, with the GitHub mark, stands where the page speaks of own servers.
 - **The page says only what is true today.** Where it links to the code it calls it public; the licence is Apache-2.0 since [[docs/adr/0068-axonia-is-one-public-repository-under-apache-2-0]], so it may call it open source.
 - **Indexable surfaces are admitted one exact path at a time.** They are the landing page and each legal document [[docs/product/legal]] publishes, each named individually rather than admitted as a prefix - a legal document held back from publication is therefore excluded without anybody having to exclude it.
   Every other route on `axonia.dev` stays excluded from search indexes at the edge, by default rather than by remembering; see [[docs/adr/0023-indexability-is-an-allowlist-at-the-edge]].
