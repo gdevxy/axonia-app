@@ -1,11 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { useOpenDoors } from "@/features/expertise/api/use-open-doors";
 import { SubjectsView } from "@/features/expertise/ui/subjects/SubjectsView";
 import { useStrands } from "@/features/strands/api/use-strands";
 import type { ThreadedSession } from "@/features/strands/domain/strands";
 import { hasFastWebGl2 } from "@/lib/webgl-support";
+import { renderInQueryClient } from "@/test/query-client";
+import { memberFace } from "@/test/wanted-area";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 vi.mock("@/lib/webgl-support", () => ({ hasFastWebGl2: vi.fn() }));
@@ -13,6 +16,9 @@ vi.mock("@/features/strands/api/use-guild-nerve", () => ({
   useGuildNerve: vi.fn(),
 }));
 vi.mock("@/features/strands/api/use-strands", () => ({ useStrands: vi.fn() }));
+vi.mock("@/features/expertise/api/use-open-doors", () => ({
+  useOpenDoors: vi.fn(),
+}));
 vi.mock("@/features/expertise/ui/OpenDoorsShelf", () => ({
   OpenDoorsShelf: () => null,
 }));
@@ -36,7 +42,7 @@ function showSubjects(states: readonly State[]) {
       })),
     },
   } as never);
-  render(
+  renderInQueryClient(
     <ThemeProvider>
       <MemoryRouter>
         <SubjectsView />
@@ -45,7 +51,38 @@ function showSubjects(states: readonly State[]) {
   );
 }
 
-beforeEach(() => vi.mocked(hasFastWebGl2).mockReturnValue(false));
+function openAreas(...peoplePerArea: readonly (readonly string[])[]) {
+  vi.mocked(useOpenDoors).mockReturnValue({
+    data: peoplePerArea.map((people, area) => ({
+      canonicalTag: `area-${area}`,
+      latestDeclaredAt: AT,
+      people: people.map((userId) => ({
+        ...memberFace(userId),
+        declaredAt: AT,
+      })),
+    })),
+  } as never);
+}
+
+beforeEach(() => {
+  vi.mocked(hasFastWebGl2).mockReturnValue(false);
+  openAreas();
+});
+
+it.each([
+  ["nobody takes questions", [], "More"],
+  ["one person does", [["ana"], ["ana"]], "1 person takes questions"],
+  ["several do", [["ana", "theo"], ["ana"]], "2 people take questions"],
+])("says what waits below the strands when %s", (_, areas, name) => {
+  // given
+  openAreas(...areas);
+
+  // when
+  showSubjects(["HELD"]);
+
+  // then
+  expect(screen.getByRole("button", { name })).toHaveTextContent(name);
+});
 
 it.each<[string, State[], string]>([
   [
@@ -73,7 +110,7 @@ it.each<[string, State[], string]>([
 });
 
 it.each([
-  ["strands", true, /^A strand swells/],
+  ["strands", true, /^Thick while talked about/],
   ["list", false, /^Each subject with its number of talks/],
 ])("explains what is on show: the %s", (_, drawable, sentence) => {
   // given
@@ -83,6 +120,6 @@ it.each([
   showSubjects(["HELD"]);
 
   // then
-  expect(screen.getAllByText(/^(A strand|Each subject)/)).toHaveLength(1);
+  expect(screen.getAllByText(/^(Thick while|Each subject)/)).toHaveLength(1);
   expect(screen.getByText(sentence)).toBeInTheDocument();
 });

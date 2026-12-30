@@ -72,7 +72,7 @@ class LearningToolsTest {
         authenticateWithScopes("read");
         when(learning.page("platform"))
                 .thenReturn(new LearningPage(true, false, 10, List.of(new HeldArea("kafka", EARLY, 0, List.of())),
-                        List.of(new WantedArea("kafka", 4, 1), new WantedArea("rust", 2, 0))));
+                        List.of(wanted("kafka", 4, 1), wanted("rust", 2, 0))));
 
         // when
         var actual = sut.demand("platform");
@@ -219,5 +219,11 @@ class LearningToolsTest {
             case "learning.remove" -> tools -> tools.remove("platform", "kafka");
             default -> throw new IllegalArgumentException("Unknown learning tool: " + tool);
         };
+    }
+
+    private static WantedArea wanted(String tag, int learners, int canBeAsked) {
+
+        return WantedArea.builder().tag(tag).learners(learners).learnerFaces(List.of()).canBeAsked(canBeAsked)
+                .openCount(0).open(List.of()).build();
     }
 }

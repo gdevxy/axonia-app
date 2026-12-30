@@ -9,6 +9,7 @@ import type { WantedArea } from "@/features/learning/domain/learning";
 import { AddIntentField } from "@/features/learning/ui/AddIntentField";
 import { ApiError } from "@/lib/api-client";
 import { renderInQueryClient as render } from "@/test/query-client";
+import { wantedArea } from "@/test/wanted-area";
 
 vi.mock(
   "@/features/expertise/adapters/http-expertise-gateway",
@@ -27,8 +28,8 @@ const mockUseExpertiseAreas = vi.mocked(useExpertiseAreas);
 const LIMIT_REFUSAL = new ApiError(409, "refused", "LEARNING_INTENT_LIMIT");
 
 const WANTED: WantedArea[] = [
-  { tag: "kafka", learners: 2, canBeAsked: 4 },
-  { tag: "observability", learners: 3, canBeAsked: 0 },
+  wantedArea("kafka", { learners: 2, canBeAsked: 4 }),
+  wantedArea("observability", { learners: 3, canBeAsked: 0 }),
 ];
 
 let user: ReturnType<typeof userEvent.setup>;

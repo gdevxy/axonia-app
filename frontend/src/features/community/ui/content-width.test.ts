@@ -54,18 +54,20 @@ describe("contentMeasureClass", () => {
 
     // then
     expect(contentMeasureClass(`${page}/subjects/kotlin`)).toBe(
-      "max-w-[75rem]",
+      "mx-auto max-w-[75rem]",
     );
-    expect(contentMeasureClass(page, "?view=search")).toBe("max-w-[75rem]");
+    expect(contentMeasureClass(page, "?view=search")).toBe(
+      "mx-auto max-w-[75rem]",
+    );
     expect(contentMeasureClass(page, "?view=map")).toBeUndefined();
     expect(contentMeasureClass(page)).toBeUndefined();
   });
 
   it.each(["learning", "expertise/curation"])(
-    "holds the lists of the %s page to a readable width",
+    "holds the lists of the %s page to the same width",
     (page) => {
       expect(contentMeasureClass(`/communities/backend/${page}`)).toBe(
-        "max-w-4xl",
+        "mx-auto max-w-[75rem]",
       );
     },
   );

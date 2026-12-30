@@ -142,6 +142,12 @@ test("the backlog fits a phone, tab counts and the add control included", async 
 
 const LONG_AREA = "infrastructureascodewithterraformandkubernetes";
 
+const faceOf = (userId: string) => ({
+  userId,
+  displayName: userId,
+  avatarUrl: null,
+});
+
 test("the learning page fits a phone, however long an area's name", async ({
   page: browser,
 }) => {
@@ -156,17 +162,20 @@ test("the learning page fits a phone, however long an area's name", async ({
         {
           tag: LONG_AREA,
           declaredAt: "2026-03-02T09:00:00Z",
-          open: ["lea", "tom", "ana", "bo"].map((userId) => ({
-            userId,
-            displayName: userId,
-            avatarUrl: null,
-          })),
+          open: ["lea", "tom", "ana", "bo"].map(faceOf),
           openCount: 128,
         },
         { tag: "observability", declaredAt: "2026-09-12T09:00:00Z" },
       ],
       wanted: [
-        { tag: LONG_AREA, learners: 12, canBeAsked: 1 },
+        {
+          tag: LONG_AREA,
+          learners: 12,
+          canBeAsked: 128,
+          learnerFaces: ["lea", "tom", "ana", "bo"].map(faceOf),
+          open: ["lea", "tom", "ana", "bo"].map(faceOf),
+          openCount: 128,
+        },
         { tag: "observability", learners: 7, canBeAsked: 0 },
       ],
     },

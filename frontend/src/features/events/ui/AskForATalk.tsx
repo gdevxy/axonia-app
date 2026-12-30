@@ -1,4 +1,5 @@
 import { type SyntheticEvent, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { FormError } from "@/components/patterns/FormError";
 import { Button } from "@/components/ui/Button";
@@ -7,7 +8,8 @@ import { ProposeTopicDialog } from "@/features/events/ui/ProposeTopicDialog";
 
 /** Asks for a talk in one line; everything else an idea can carry waits behind the second button. */
 export function AskForATalk({ slug }: Readonly<{ slug: string }>) {
-  const [title, setTitle] = useState("");
+  const [params] = useSearchParams();
+  const [title, setTitle] = useState(params.get("ask") ?? "");
   const [asked, setAsked] = useState<string | null>(null);
   const propose = useProposeTopic(slug);
   const wanted = title.trim();

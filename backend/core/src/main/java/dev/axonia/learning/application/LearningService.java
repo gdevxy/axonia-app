@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,7 @@ import dev.axonia.learning.api.HeldArea;
 import dev.axonia.learning.api.Learner;
 import dev.axonia.learning.api.LearningIntents;
 import dev.axonia.learning.api.LearningPage;
+import dev.axonia.learning.api.MemberFace;
 import dev.axonia.learning.application.port.out.CommunityAccess;
 import dev.axonia.learning.application.port.out.CurrentUser;
 import dev.axonia.learning.application.port.out.LearnerNotices;
@@ -22,6 +25,7 @@ import dev.axonia.learning.application.port.out.OpenPeople;
 import dev.axonia.learning.application.port.out.OrganizationContext;
 import dev.axonia.learning.application.port.out.PersonDirectory;
 import dev.axonia.learning.application.port.out.Vocabulary;
+import dev.axonia.learning.domain.AreaSupply;
 import dev.axonia.learning.domain.LearningFold;
 import dev.axonia.learning.domain.LearningIntent;
 import dev.axonia.learning.domain.OpenDoorNotice;
@@ -66,7 +70,8 @@ public class LearningService implements LearningIntents {
         var tag = vocabulary.writableName(rawTag);
         var areas = vocabulary.areasOf(community.id());
         var area = areas.canonicalOf(tag);
-        var held = LearningFold.held(repository.inCommunity(org, community.id(), userId), areas, Map.of(), userId);
+        var held = LearningFold.held(repository.inCommunity(org, community.id(), userId), areas,
+                new AreaSupply(userId, Map.of(), Map.of()));
         var existing = held.stream().filter(h -> h.tag().equals(area)).findFirst();
         if (existing.isPresent()) {
             return existing.get();
@@ -101,7 +106,7 @@ public class LearningService implements LearningIntents {
 
     /**
      * The caller's areas when they are a member, each with who else is open to questions on it, and what the
-     * community's current members want, for anyone.
+     * community's current members want, with the faces to show for it, for anyone.
      */
     @Override
     @Transactional(readOnly = true)
@@ -112,12 +117,22 @@ public class LearningService implements LearningIntents {
         var community = communityAccess.communityForSlug(slug);
         var areas = vocabulary.areasOf(community.id());
         var member = communityAccess.isMember(community.id(), userId);
+        var supply = new AreaSupply(userId, openPeople.byArea(slug), vocabulary.canBeAsked(slug));
         var mine = member
-                ? LearningFold.held(repository.inCommunity(org, community.id(), userId), areas, openPeople.byArea(slug),
-                        userId)
+                ? LearningFold.held(repository.inCommunity(org, community.id(), userId), areas, supply)
                 : List.<HeldArea>of();
-        var wanted = LearningFold.wanted(repository.currentIn(org, community.id()), areas, vocabulary.canBeAsked(slug));
+        var learners = LearningFold.learnersByArea(repository.currentIn(org, community.id()), areas, userId);
+        var wanted = LearningFold.wanted(learners, shownFaces(learners), supply);
         return new LearningPage(member, community.archived(), INTENT_LIMIT, mine, wanted);
+    }
+
+    private Map<String, MemberFace> shownFaces(Map<String, List<String>> learnersByArea) {
+
+        var shown = learnersByArea.values().stream().map(LearningFold::firstOf).flatMap(List::stream).distinct()
+                .toList();
+        return personDirectory.resolve(shown).values().stream()
+                .map(person -> new MemberFace(person.userId(), person.displayName(), person.avatarUrl()))
+                .collect(Collectors.toMap(MemberFace::userId, Function.identity()));
     }
 
     /** The current members who want the area the tag names in this community, earliest first. */

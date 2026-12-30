@@ -14,7 +14,10 @@ export function SubPlaces({ pages }: Readonly<{ pages: readonly SubPlace[] }>) {
   return (
     <nav
       aria-label="In this place"
-      className={cn(segmentedGroupClass, "mb-6 -ml-1")}
+      className={cn(
+        segmentedGroupClass,
+        "mb-6 max-md:-ml-1 md:mx-auto md:flex md:w-fit",
+      )}
     >
       {pages.map(({ to, label, current }) => (
         <Link

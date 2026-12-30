@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import dev.axonia.expertise.api.OpenArea;
 import dev.axonia.expertise.api.OpenDoors;
-import dev.axonia.learning.api.OpenFace;
+import dev.axonia.learning.api.MemberFace;
 import dev.axonia.learning.application.port.out.OpenPeople;
 import lombok.RequiredArgsConstructor;
 
@@ -19,12 +19,12 @@ public class OpenPeopleAdapter implements OpenPeople {
     private final OpenDoors openDoors;
 
     @Override
-    public Map<String, List<OpenFace>> byArea(String slug) {
+    public Map<String, List<MemberFace>> byArea(String slug) {
 
-        var byArea = new LinkedHashMap<String, List<OpenFace>>();
+        var byArea = new LinkedHashMap<String, List<MemberFace>>();
         for (OpenArea area : openDoors.openIn(slug)) {
             byArea.put(area.canonicalTag(), area.people().stream()
-                    .map(person -> new OpenFace(person.userId(), person.displayName(), person.avatarUrl())).toList());
+                    .map(person -> new MemberFace(person.userId(), person.displayName(), person.avatarUrl())).toList());
         }
         return byArea;
     }

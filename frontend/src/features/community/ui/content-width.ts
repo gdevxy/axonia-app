@@ -4,8 +4,8 @@ const WHOLE_WIDTH = "max-w-[2048px]";
 
 /**
  * The pages that leave the frame. The home and the subjects draw a picture that fills the screen,
- * and their words align with the bar, as does every other place of the subjects, so the row that
- * leads between them never moves. The schedule centres its own columns at the frame's width and
+ * and so does every other place of the subjects, so the row that leads between them, in the middle,
+ * never moves. The schedule centres its own columns at the frame's width and
  * keeps the room beside them for the panel a chip opens.
  */
 const WIDE_PAGES = /^(schedule|learning|expertise(\/.+)?)?$/;
@@ -32,15 +32,16 @@ export function contentMaxWidthClass(pathname: string): string {
   return WIDE_PAGES.test(page) ? WHOLE_WIDTH : PAGE_FRAME;
 }
 
-/** How wide the content of a page to read runs, from its left edge; none fills the width it stands in. */
+const LISTS_OF_SUBJECTS = /^(learning|expertise\/(curation|subjects\/.+))$/;
+
+/** How wide the content of a page to read runs; none fills the width it stands in. */
 export function contentMeasureClass(
   pathname: string,
   search = "",
 ): string | undefined {
   const page = pageOf(pathname);
-  if (page.startsWith("expertise/subjects/") || isSubjectSearch(page, search))
-    return "max-w-[75rem]";
-  if (page === "expertise/curation" || page === "learning") return "max-w-4xl";
+  if (LISTS_OF_SUBJECTS.test(page) || isSubjectSearch(page, search))
+    return "mx-auto max-w-[75rem]";
   return /^(edit|look-and-feel|settings\/.+)$/.test(page)
     ? "max-w-3xl"
     : undefined;

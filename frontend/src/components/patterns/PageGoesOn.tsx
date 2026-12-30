@@ -20,12 +20,15 @@ const GROUND =
  */
 export function PageGoesOn({
   label,
+  cue = "More",
   first,
   offered = true,
   children,
 }: Readonly<{
   /** What waits below, as the button's name. */
   label: string;
+  /** The words on the button, which its name holds too. */
+  cue?: string;
   first: ReactNode;
   /** Whether to offer the way at all. */
   offered?: boolean;
@@ -68,11 +71,11 @@ export function PageGoesOn({
               aria-label={label}
               onClick={goThere}
               className={cn(
-                "border-border-strong bg-surface text-foreground hover:bg-surface-sunken focus-visible:ring-focus-ring pointer-events-auto absolute -bottom-5.5 left-1/2 flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border pr-4 pl-5 text-sm font-semibold shadow-md transition-[opacity,visibility] duration-300 outline-none focus-visible:ring-2",
+                "border-border-strong bg-surface text-foreground hover:bg-surface-sunken focus-visible:ring-focus-ring pointer-events-auto absolute -bottom-5.5 left-1/2 flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border pr-4 pl-5 text-sm font-semibold whitespace-nowrap shadow-md transition-[opacity,visibility] duration-300 outline-none focus-visible:ring-2",
                 way === "gone" && "invisible opacity-0",
               )}
             >
-              More
+              {cue}
               <ChevronDown size={18} aria-hidden />
             </button>
           )}

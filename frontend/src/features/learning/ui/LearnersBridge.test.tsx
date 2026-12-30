@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLearningPage } from "@/features/learning/api/use-learning";
 import type { LearningPage } from "@/features/learning/domain/learning";
 import { LearnersBridge } from "@/features/learning/ui/LearnersBridge";
+import { wantedArea } from "@/test/wanted-area";
 
 vi.mock("@/features/learning/api/use-learning", () => ({
   useLearningPage: vi.fn(),
@@ -41,7 +42,9 @@ beforeEach(() => {
 describe("LearnersBridge", () => {
   it("names how many want to learn the searched area and links to them", () => {
     // given
-    page({ wanted: [{ tag: "kubernetes", learners: 12, canBeAsked: 1 }] });
+    page({
+      wanted: [wantedArea("kubernetes", { learners: 12, canBeAsked: 1 })],
+    });
 
     // when
     renderBridge("platform", "Kubernetes");
@@ -55,7 +58,7 @@ describe("LearnersBridge", () => {
 
   it("says wants of a single learner", () => {
     // given
-    page({ wanted: [{ tag: "rust", learners: 1, canBeAsked: 0 }] });
+    page({ wanted: [wantedArea("rust", { learners: 1, canBeAsked: 0 })] });
 
     // when
     renderBridge("platform", "rust");

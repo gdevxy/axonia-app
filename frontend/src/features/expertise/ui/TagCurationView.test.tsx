@@ -1,298 +1,233 @@
-import { render, screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useCurationVocabulary } from "@/features/expertise/api/use-curation";
 import {
-  useCurationSuggestions,
-  useCurationVocabulary,
-} from "@/features/expertise/api/use-curation";
-import type { TagUsage } from "@/features/expertise/domain/expertise";
-import type { MergeableTagCard } from "@/features/expertise/ui/MergeableTagCard";
-import { TagCurationView } from "@/features/expertise/ui/TagCurationView";
+  actions,
+  chip,
+  DELIVERY,
+  reads,
+  showCuration,
+  STREAMING,
+} from "@/test/curation-view";
 
 vi.mock("@/features/expertise/api/use-curation", () => ({
   useCurationSuggestions: vi.fn(),
   useCurationVocabulary: vi.fn(),
 }));
-
-vi.mock("@/features/expertise/ui/NamedAreaPanel", () => ({
-  NamedAreaPanel: () => null,
+vi.mock("@/features/expertise/api/use-expertise-map", () => ({
+  useExpertiseMap: vi.fn(),
 }));
-vi.mock("@/features/expertise/ui/MergeSuggestionCard", () => ({
-  MergeSuggestionCard: ({
-    onMerge,
-    onDismiss,
-  }: {
-    onMerge: (t: { variant: string; canonical: string }) => void;
-    onDismiss: (p: { tagA: string; tagB: string }) => void;
-  }) => (
-    <div>
-      <button
-        type="button"
-        data-testid="merge-card"
-        onClick={() => onMerge({ variant: "hooks", canonical: "react-hooks" })}
-      >
-        merge
-      </button>
-      <button
-        type="button"
-        data-testid="dismiss-card"
-        onClick={() => onDismiss({ tagA: "react-hooks", tagB: "hooks" })}
-      >
-        not a match
-      </button>
-    </div>
-  ),
+vi.mock("@/features/expertise/api/use-named-areas", () => ({
+  useNamedAreas: vi.fn(),
+  useNamedAreaActions: vi.fn(),
 }));
-
-// The real TagCard minus dnd-kit: a stub would prove nothing about the rename and delete flows.
-vi.mock("@/features/expertise/ui/MergeableTagCard", async () => {
-  const { TagCard } = await import("@/features/expertise/ui/TagCard");
-  return {
-    MergeableTagCard: ({
-      area,
-      selected,
-      onSplit,
-      onToggleSelect,
-      onRename,
-      onDelete,
-    }: Parameters<typeof MergeableTagCard>[0]) => (
-      <TagCard
-        canonicalTag={area.canonicalTag}
-        variants={area.variants}
-        onSplit={onSplit}
-        selected={selected}
-        onToggleSelect={onToggleSelect}
-        onRename={onRename}
-        onDelete={onDelete}
-      />
-    ),
-  };
-});
-
-const mergeIntoSpy = vi.fn();
-const splitOffSpy = vi.fn();
-
 vi.mock("@/features/expertise/api/use-tag-merge", () => ({
-  useTagMerge: () => ({ mergeInto: mergeIntoSpy, splitOff: splitOffSpy }),
+  useTagMerge: vi.fn(),
 }));
-
-const dismissPairSpy = vi.fn();
-
 vi.mock("@/features/expertise/api/use-tag-dismissal", () => ({
-  useTagDismissal: () => ({ dismissPair: dismissPairSpy }),
+  useTagDismissal: vi.fn(),
 }));
-
-const renameTagSpy = vi.fn();
-const deleteTagSpy = vi.fn();
-const USAGE: TagUsage = {
-  artifacts: 3,
-  topics: 2,
-  talks: 0,
-  declarations: 1,
-  learningIntents: 0,
-};
-
 vi.mock("@/features/expertise/api/use-tag-lifecycle", () => ({
-  useTagLifecycle: () => ({
-    renameTag: renameTagSpy,
-    deleteTag: deleteTagSpy,
-    isPending: false,
-  }),
-  useTagUsage: () => ({
-    data: USAGE,
-    isSuccess: true,
-    isError: false,
-  }),
+  useTagLifecycle: vi.fn(),
+  useTagUsage: vi.fn(),
+}));
+vi.mock("@/features/strands/api/use-strands", () => ({
+  useStrands: () => ({ data: { strands: [{ key: "area:3" }] } }),
 }));
 
-const mockSuggestions = vi.mocked(useCurationSuggestions);
-const mockVocabulary = vi.mocked(useCurationVocabulary);
-
-function renderView() {
-  render(<TagCurationView slug="eng" />);
-}
+const tagsIn = (label: string) =>
+  within(screen.getByRole("list", { name: label }))
+    .getAllByRole("button")
+    .map((tag) => tag.textContent);
 
 let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
   user = userEvent.setup({ delay: null });
   vi.clearAllMocks();
-  mockSuggestions.mockReturnValue({
-    data: [{ tagA: "react-hooks", tagB: "hooks", score: 0.92 }],
-    isLoading: false,
-  } as never);
-  mockVocabulary.mockReturnValue({
-    data: [
-      { canonicalTag: "ok", variants: [], peopleCount: 1 },
-      { canonicalTag: "yes", variants: [], peopleCount: 3 },
-      {
-        canonicalTag: "domain-driven-design",
-        variants: ["ddd"],
-        peopleCount: 5,
-      },
-      { canonicalTag: "kafka", variants: [], peopleCount: 4 },
-    ],
-    isLoading: false,
-  } as never);
+  reads();
 });
 
 describe("TagCurationView", () => {
-  it("opens on its page title, like the other community pages", () => {
-    renderView();
+  it("shows every tag once, in its subject or in none", () => {
+    // when
+    showCuration();
+
+    // then
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Curation",
+    );
+    expect(tagsIn("Tags in Streaming")).toEqual([
+      "kafka",
+      "cobolnot on the map",
+    ]);
+    expect(tagsIn("Tags in no subject")).toEqual(["flink", "git", "ddd+1"]);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Curation" }),
+      within(screen.getByRole("region", { name: "Delivery" })).getByText(
+        "Holds no tags yet.",
+      ),
     ).toBeInTheDocument();
   });
 
-  it("shows a single loading state while either query loads", () => {
-    mockVocabulary.mockReturnValue({
+  it("names in words what a tag stands for", () => {
+    // when
+    showCuration();
+
+    // then
+    expect(chip("ddd, also domain-driven")).toBeInTheDocument();
+    expect(chip("cobol, not on the map")).toBeInTheDocument();
+  });
+
+  it("takes no tag for missing from the map before the map is there", () => {
+    // given
+    reads({ map: null });
+
+    // when
+    showCuration();
+
+    // then
+    expect(screen.queryByText("not on the map")).not.toBeInTheDocument();
+  });
+
+  it("finds a tag among those in no subject", async () => {
+    // given
+    showCuration();
+
+    // when
+    await user.type(screen.getByRole("searchbox"), "driven");
+
+    // then
+    expect(tagsIn("Tags in no subject")).toEqual(["ddd+1"]);
+
+    // when
+    await user.type(screen.getByRole("searchbox"), "-nothing");
+
+    // then
+    expect(screen.getByText("None of them match.")).toBeInTheDocument();
+  });
+
+  it("says so when every tag is in a subject", () => {
+    // given
+    reads({
+      namedAreas: [
+        { ...STREAMING, tags: ["kafka", "flink", "git", "ddd"] },
+        DELIVERY,
+      ],
+    });
+
+    // when
+    showCuration();
+
+    // then
+    expect(screen.getByText("Every tag is in a subject.")).toBeInTheDocument();
+  });
+
+  it("waits for the tags", () => {
+    // given
+    vi.mocked(useCurationVocabulary).mockReturnValue({
       data: undefined,
+      isError: false,
       isLoading: true,
     } as never);
-    renderView();
-    expect(screen.getByText(/loading…/i)).toBeInTheDocument();
+
+    // when
+    showCuration();
+
+    // then
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
   });
 
-  it("celebrates a tidy state when there are no merge suggestions", () => {
-    mockSuggestions.mockReturnValue({ data: [], isLoading: false } as never);
-    renderView();
-    expect(
-      screen.getByText(/no duplicate tags to review/i),
-    ).toBeInTheDocument();
-  });
-
-  it("lists all tags with a count of canonical tags", () => {
-    renderView();
-    expect(screen.getByText("All tags")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", { name: /more actions for/i }),
-    ).toHaveLength(4);
-  });
-
-  it("lists a name no search would return, so a curator can still act on it", () => {
-    mockVocabulary.mockReturnValue({
-      data: [{ canonicalTag: "cobol", variants: [], peopleCount: 0 }],
-      isLoading: false,
+  it("says so when the tags cannot load", () => {
+    // given
+    vi.mocked(useCurationVocabulary).mockReturnValue({
+      data: undefined,
+      isError: true,
+      errorUpdateCount: 1,
+      isFetching: false,
     } as never);
-    renderView();
+
+    // when
+    showCuration();
+
+    // then
+    expect(screen.getByText("Could not load the tags.")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "More actions for cobol" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("status", { name: "Loading" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows an empty state when there are no tags", () => {
-    mockVocabulary.mockReturnValue({ data: [], isLoading: false } as never);
-    renderView();
-    expect(screen.getByText(/no tags yet/i)).toBeInTheDocument();
-  });
+  it("says so when the community has no tags", () => {
+    // given
+    reads({ vocabulary: [], namedAreas: [] });
 
-  it("merges from the attention queue immediately, no confirm modal", async () => {
-    renderView();
-    await user.click(screen.getByTestId("merge-card"));
-    expect(mergeIntoSpy).toHaveBeenCalledWith(["hooks"], "react-hooks");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
+    // when
+    showCuration();
 
-  it("dismisses a suggestion immediately when 'Not a match' is pressed", async () => {
-    renderView();
-    await user.click(screen.getByTestId("dismiss-card"));
-    expect(dismissPairSpy).toHaveBeenCalledWith("react-hooks", "hooks");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("splits a tag immediately with its canonical, no confirm modal", async () => {
-    renderView();
-    await user.click(
-      screen.getByRole("button", {
-        name: /split ddd out of domain-driven-design/i,
-      }),
-    );
-    expect(splitOffSpy).toHaveBeenCalledWith("ddd", "domain-driven-design");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("merges the selected tags into the survivor via the batch bar", async () => {
-    renderView();
-    await user.click(screen.getByRole("checkbox", { name: /select ok/i }));
-    await user.click(screen.getByRole("checkbox", { name: /select yes/i }));
-    await user.click(screen.getByRole("button", { name: /^Merge$/ }));
-    expect(mergeIntoSpy).toHaveBeenCalledWith(["ok"], "yes");
+    // then
+    expect(screen.getByText("No tags yet")).toBeInTheDocument();
   });
 });
 
-describe("TagCurationView tag lifecycle", () => {
-  async function openMenuFor(tag: string) {
-    await user.click(
-      screen.getByRole("button", { name: `More actions for ${tag}` }),
-    );
-  }
+describe("TagCurationView look-alikes", () => {
+  const PAIRS = [
+    { tagA: "react-hooks", tagB: "hooks", score: 0.92 },
+    { tagA: "k8s", tagB: "kubernetes", score: 0.8 },
+  ];
 
-  it("offers rename and delete on a standalone tag", async () => {
-    renderView();
+  it("stays silent without one", () => {
+    // when
+    showCuration();
 
-    await openMenuFor("kafka");
-
-    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeEnabled();
-    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeEnabled();
-  });
-
-  it("will not rename or delete a tag that has variants merged into it", async () => {
-    renderView();
-
-    await openMenuFor("domain-driven-design");
-
-    for (const name of ["Rename", "Delete"]) {
-      expect(screen.getByRole("menuitem", { name })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-    }
-    expect(screen.getByText(/split its variants first/i)).toBeInTheDocument();
-  });
-
-  it("renames a tag from the card's menu", async () => {
-    renderView();
-
-    await openMenuFor("kafka");
-    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
-    const field = screen.getByRole("textbox", { name: /new name/i });
-    await user.clear(field);
-    await user.type(field, "Apache Kafka");
-    await user.click(screen.getByRole("button", { name: "Rename" }));
-
-    expect(renameTagSpy).toHaveBeenCalledWith("kafka", "apache-kafka");
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-  });
-
-  it("deletes a tag from the card's menu, once its usage is known", async () => {
-    renderView();
-
-    await openMenuFor("kafka");
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    // then
     expect(
-      screen.getByText(
-        /strips kafka from 3 artifacts, 2 ideas and 1 member’s declarations\./i,
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+      screen.queryByRole("region", { name: "Look alike" }),
+    ).not.toBeInTheDocument();
+  });
 
-    expect(deleteTagSpy).toHaveBeenCalledWith("kafka");
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  it("shows one pair at a time and how many follow", () => {
+    // given
+    reads({ suggestions: PAIRS });
+
+    // when
+    showCuration();
+
+    // then
+    expect(
+      screen.getByRole("region", { name: "Look alike" }),
+    ).toHaveTextContent(
+      "react-hooks and hooks look like the same tag, 1 more to look at",
+    );
   });
 
   it.each([
-    ["Rename", renameTagSpy],
-    ["Delete", deleteTagSpy],
-  ])("closes the %s dialog untouched when cancelled", async (verb, spy) => {
-    renderView();
+    ["Keep react-hooks", ["hooks"], "react-hooks"],
+    ["Keep hooks", ["react-hooks"], "hooks"],
+  ])("merges the other one away: %s", async (name, merged, kept) => {
+    // given
+    reads({ suggestions: PAIRS });
+    showCuration();
 
-    await openMenuFor("kafka");
-    await user.click(screen.getByRole("menuitem", { name: verb }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // when
+    await user.click(screen.getByRole("button", { name }));
 
-    expect(spy).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    // then
+    expect(actions.mergeInto).toHaveBeenCalledExactlyOnceWith(merged, kept);
+  });
+
+  it("keeps both", async () => {
+    // given
+    reads({ suggestions: PAIRS });
+    showCuration();
+
+    // when
+    await user.click(screen.getByRole("button", { name: "Keep both" }));
+
+    // then
+    expect(actions.dismissPair).toHaveBeenCalledExactlyOnceWith(
+      "react-hooks",
+      "hooks",
+    );
   });
 });

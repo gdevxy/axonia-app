@@ -7,7 +7,9 @@ import {
   useNerveMovesWithPage,
 } from "@/components/nerve/use-nerve";
 import { LoadFailed } from "@/components/patterns/LoadFailed";
+import { PageGoesOn } from "@/components/patterns/PageGoesOn";
 import { PageHeader } from "@/components/patterns/PageHeader";
+import { useOpenDoors } from "@/features/expertise/api/use-open-doors";
 import { OpenDoorsShelf } from "@/features/expertise/ui/OpenDoorsShelf";
 import { NameSubjects } from "@/features/expertise/ui/subjects/NameSubjects";
 import { sessionsSoFar } from "@/features/expertise/ui/subjects/subject-words";
@@ -16,8 +18,12 @@ import { useGuildNerve } from "@/features/strands/api/use-guild-nerve";
 import { useStrands } from "@/features/strands/api/use-strands";
 import type { GuildStrands } from "@/features/strands/domain/strands";
 import { namedSubjectCount } from "@/features/strands/domain/subjects";
+import { cn } from "@/lib/cn";
 import { failedToLoad } from "@/lib/failed-to-load";
 import { plural } from "@/lib/plural";
+
+/** The column every other page about the subjects stands in. */
+const FRAME = "mx-auto w-full max-w-[75rem]";
 
 const WHOLE = { kind: "whole" } as const;
 
@@ -26,7 +32,7 @@ const headline = (guild: GuildStrands) =>
 
 function NoSubjects() {
   return (
-    <div className="undrawn:min-h-0 flex min-h-[60dvh] flex-col gap-3">
+    <div className="undrawn:min-h-0 mx-auto flex min-h-[60dvh] w-full max-w-[75rem] flex-col gap-3">
       <PageHeader title="No subjects yet" />
       <p className="text-muted-foreground max-w-[48ch] text-lg">
         A subject appears with the first session that has a tagged talk.
@@ -48,13 +54,15 @@ function SubjectStage({
 }>) {
   const drawable = useDrawable();
   return (
-    <div className="undrawn:min-h-0 flex min-h-[calc(100dvh-14rem)] flex-col lg:min-h-[calc(100dvh-13rem)]">
-      <PageHeader title={headline(guild)} />
-      <p className="text-muted-foreground mt-3 mb-4 hidden max-w-[52ch] text-lg md:block">
-        {drawable
-          ? "A strand swells while its subject is talked about and thins when it goes quiet."
-          : "Each subject with its number of talks, or the month it went quiet."}
-      </p>
+    <div className="undrawn:min-h-0 flex min-h-[calc(100dvh-17rem)] flex-col">
+      <div className={FRAME}>
+        <PageHeader title={headline(guild)} />
+        <p className="text-muted-foreground mt-3 mb-4 hidden text-lg md:block">
+          {drawable
+            ? "Thick while talked about, thin when quiet."
+            : "Each subject with its number of talks, or the month it went quiet."}
+        </p>
+      </div>
       <SubjectNames
         slug={slug}
         strands={guild.strands}
@@ -63,6 +71,18 @@ function SubjectStage({
       />
     </div>
   );
+}
+
+/** What waits below the strands, in the words of the button that leads there. */
+function useWayDown(slug: string): string {
+  const { data = [] } = useOpenDoors(slug);
+  const people = new Set(
+    data.flatMap((area) => area.people.map(({ userId }) => userId)),
+  );
+  if (people.size === 0) return "More";
+  return people.size === 1
+    ? "1 person takes questions"
+    : `${people.size} people take questions`;
 }
 
 /** The whole nerve with a name on every strand, and below it who takes questions. */
@@ -76,12 +96,13 @@ export function SubjectsView() {
     () => (room === null ? WHOLE : { ...WHOLE, room }),
     [room],
   );
+  const wayDown = useWayDown(slug);
   useGuildNerve(slug, view, pointed);
   useNerveMovesWithPage();
 
   if (failedToLoad(query)) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className={cn(FRAME, "flex flex-col gap-6")}>
         <PageHeader title="Subjects" />
         <LoadFailed
           inline
@@ -91,7 +112,8 @@ export function SubjectsView() {
       </div>
     );
   }
-  if (query.data === undefined) return <PageHeader title="Subjects" />;
+  if (query.data === undefined)
+    return <PageHeader title="Subjects" className={FRAME} />;
   const guild = query.data;
   const empty = guild.sessions.length === 0 || guild.strands.length === 0;
 
@@ -105,21 +127,26 @@ export function SubjectsView() {
   }
 
   return (
-    <div className="flex flex-col gap-10">
-      {empty ? (
-        <NoSubjects />
-      ) : (
-        <SubjectStage
-          slug={slug}
-          guild={guild}
-          onPoint={setPointed}
-          onRoom={setRoom}
-        />
-      )}
-      <div className="flex w-full max-w-5xl flex-col gap-10">
+    <PageGoesOn
+      label={wayDown}
+      cue={wayDown}
+      first={
+        empty ? (
+          <NoSubjects />
+        ) : (
+          <SubjectStage
+            slug={slug}
+            guild={guild}
+            onPoint={setPointed}
+            onRoom={setRoom}
+          />
+        )
+      }
+    >
+      <div className={cn(FRAME, "flex flex-col gap-10 pt-6")}>
         <OpenDoorsShelf slug={slug} onOpen={askWhoKnows} />
         {!guild.named && !empty && <NameSubjects slug={slug} />}
       </div>
-    </div>
+    </PageGoesOn>
   );
 }

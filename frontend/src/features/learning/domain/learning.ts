@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const openFaceSchema = z.object({
+const memberFaceSchema = z.object({
   userId: z.string(),
   displayName: z.string().nullable(),
   avatarUrl: z.string().nullable(),
@@ -10,7 +10,7 @@ export const heldAreaSchema = z.object({
   tag: z.string(),
   declaredAt: z.string(),
   /** Up to four of the people open to questions on the area in this community, the member excluded. */
-  open: z.array(openFaceSchema).default([]),
+  open: z.array(memberFaceSchema).default([]),
   /** How many are open, however many faces `open` carries. */
   openCount: z.number().default(0),
 });
@@ -20,6 +20,11 @@ const wantedAreaSchema = z.object({
   learners: z.number(),
   /** Who can be asked about the area in this community: the Expertise page's count. */
   canBeAsked: z.number(),
+  /** Up to four of the learners, the member first. */
+  learnerFaces: z.array(memberFaceSchema).default([]),
+  /** Up to four of the people open to questions on the area in this community, the member excluded. */
+  open: z.array(memberFaceSchema).default([]),
+  openCount: z.number().default(0),
 });
 
 export const learningPageSchema = z.object({
@@ -37,6 +42,7 @@ export const learnerSchema = z.object({
   declaredAt: z.string(),
 });
 
+export type MemberFace = z.infer<typeof memberFaceSchema>;
 export type HeldArea = z.infer<typeof heldAreaSchema>;
 export type WantedArea = z.infer<typeof wantedAreaSchema>;
 export type LearningPage = z.infer<typeof learningPageSchema>;

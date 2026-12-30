@@ -3,10 +3,13 @@ package dev.axonia.learning.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -24,7 +27,7 @@ import dev.axonia.expertise.api.DeclarationMade;
 import dev.axonia.learning.api.HeldArea;
 import dev.axonia.learning.api.Learner;
 import dev.axonia.learning.api.LearningPage;
-import dev.axonia.learning.api.OpenFace;
+import dev.axonia.learning.api.MemberFace;
 import dev.axonia.learning.api.WantedArea;
 import dev.axonia.learning.application.port.out.CommunityAccess;
 import dev.axonia.learning.application.port.out.CurrentUser;
@@ -45,6 +48,7 @@ import dev.axonia.shared.api.error.ValidationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
@@ -99,6 +103,8 @@ class LearningServiceTest {
         when(vocabulary.canBeAsked(SLUG)).thenReturn(Map.of());
         when(repository.inCommunity(anyString(), anyLong(), anyString())).thenReturn(List.of());
         when(repository.currentIn(anyString(), anyLong())).thenReturn(List.of());
+        when(personDirectory.resolve(anyCollection()))
+                .thenAnswer(invocation -> namedByTheirIds(invocation.getArgument(0)));
     }
 
     @Test
@@ -254,8 +260,7 @@ class LearningServiceTest {
         when(repository.currentIn(ORG, COMMUNITY)).thenReturn(List.of(intentOf("bob", "kafka", EARLY)));
         when(vocabulary.canBeAsked(SLUG)).thenReturn(Map.of("kafka", 2));
 
-        assertThat(sut.page(SLUG))
-                .isEqualTo(new LearningPage(false, false, 10, List.of(), List.of(new WantedArea("kafka", 1, 2))));
+        assertThat(sut.page(SLUG)).isEqualTo(new LearningPage(false, false, 10, List.of(), List.of(wanted("bob", 2))));
         verify(repository, never()).inCommunity(any(), anyLong(), any());
     }
 
@@ -269,27 +274,33 @@ class LearningServiceTest {
 
         assertThat(page.member()).isTrue();
         assertThat(page.mine()).containsExactly(new HeldArea("kafka", EARLY, 0, List.of()));
-        assertThat(page.wanted()).containsExactly(new WantedArea("kafka", 1, 0));
+        assertThat(page.wanted()).containsExactly(wanted(ALICE, 0));
     }
 
     @Test
-    void pageMineCarriesOpenFaces() {
+    void pageMineCarriesMemberFaces() {
 
-        var lea = new OpenFace("lea", "Lea Moser", null);
+        var lea = new MemberFace("lea", "Lea Moser", null);
         when(repository.inCommunity(ORG, COMMUNITY, ALICE)).thenReturn(List.of(intent("kafka", EARLY)));
-        when(openPeople.byArea(SLUG)).thenReturn(Map.of("kafka", List.of(new OpenFace(ALICE, "Alice", null), lea)));
+        when(openPeople.byArea(SLUG)).thenReturn(Map.of("kafka", List.of(new MemberFace(ALICE, "Alice", null), lea)));
 
         assertThat(sut.page(SLUG).mine()).containsExactly(new HeldArea("kafka", EARLY, 1, List.of(lea)));
     }
 
     @Test
-    void aNonMembersPageNeverReadsWhoIsOpen() {
+    void aNonMembersPageShowsWhoIsOpenOnAWantedArea() {
 
+        var lea = new MemberFace("lea", "Lea Moser", null);
         when(communityAccess.isMember(COMMUNITY, ALICE)).thenReturn(false);
+        when(repository.currentIn(ORG, COMMUNITY)).thenReturn(List.of(intentOf("bob", "kafka", EARLY)));
+        when(openPeople.byArea(SLUG)).thenReturn(Map.of("kafka", List.of(lea)));
 
-        sut.page(SLUG);
+        var actual = sut.page(SLUG);
 
-        verify(openPeople, never()).byArea(any());
+        assertThat(actual.wanted()).singleElement().satisfies(area -> {
+            assertThat(area.openCount()).isEqualTo(1);
+            assertThat(area.open()).containsExactly(lea);
+        });
     }
 
     @Test
@@ -399,6 +410,18 @@ class LearningServiceTest {
         order.verify(vocabulary).shareLock("acme", COMMUNITY);
         order.verify(repository).lockLearner("acme", COMMUNITY, ALICE);
         order.verify(repository).deleteAllIn("acme", COMMUNITY, ALICE);
+    }
+
+    private static WantedArea wanted(String learnerId, int canBeAsked) {
+
+        return WantedArea.builder().tag("kafka").learners(1)
+                .learnerFaces(List.of(new MemberFace(learnerId, learnerId, null))).canBeAsked(canBeAsked).openCount(0)
+                .open(List.of()).build();
+    }
+
+    private static Map<String, LearningPerson> namedByTheirIds(Collection<String> userIds) {
+
+        return userIds.stream().collect(Collectors.toMap(Function.identity(), id -> new LearningPerson(id, id, null)));
     }
 
     private static LearningIntent intent(String tag, Instant at) {

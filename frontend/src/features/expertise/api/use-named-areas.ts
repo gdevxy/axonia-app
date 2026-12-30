@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { notify, notifyError } from "@/components/ui/notice-queue";
 import { httpExpertiseGateway } from "@/features/expertise/adapters/http-expertise-gateway";
@@ -42,6 +43,14 @@ function reportCreated({
   else notifyError(`Created ${created.name}, but some tags were not placed.`);
 }
 
+/** A tag sits in one named area at most, so the one that takes it is the only one that keeps it. */
+function moved(areas: NamedArea[], tag: string, into: number | null) {
+  return areas.map((area) => {
+    const others = area.tags.filter((held) => held !== tag);
+    return { ...area, tags: area.id === into ? [...others, tag] : others };
+  });
+}
+
 /** Exact on the map: its contributions sit under the same prefix, and a named area moves none of them. */
 export function useNamedAreaActions(slug: string) {
   const queryClient = useQueryClient();
@@ -57,12 +66,31 @@ export function useNamedAreaActions(slug: string) {
       queryClient.invalidateQueries({ queryKey: strandsKeys.community(slug) }),
     ]);
 
+  const onTheWay = useRef(0);
+
+  /** Shown where it was let go at once; what the server says replaces it. */
+  async function showMoved(tag: string, into: number | null) {
+    onTheWay.current += 1;
+    const queryKey = expertiseKeys.namedAreas(slug);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<NamedArea[]>(
+      queryKey,
+      (areas) => areas && moved(areas, tag, into),
+    );
+  }
+
+  /** Of several tags on the way, the last to arrive reads the list again, or the earlier ones would jump back. */
+  const settleMoves = () => {
+    onTheWay.current -= 1;
+    return onTheWay.current === 0 ? invalidate() : undefined;
+  };
+
   const create = useMutation({
     mutationFn: ({ name, tags }: { name: string; tags: string[] }) =>
       createHolding(slug, name, tags),
     onSuccess: reportCreated,
     onSettled: invalidate,
-    onError: failed("Couldn’t create that named area."),
+    onError: failed("Couldn’t create that subject."),
   });
 
   const rename = useMutation({
@@ -70,7 +98,7 @@ export function useNamedAreaActions(slug: string) {
       gateway.renameNamedArea(slug, id, name),
     onSuccess: (_data, { name }) => notify(`Renamed to ${name}`),
     onSettled: invalidate,
-    onError: failed("Couldn’t rename that named area."),
+    onError: failed("Couldn’t rename that subject."),
   });
 
   const remove = useMutation({
@@ -78,19 +106,21 @@ export function useNamedAreaActions(slug: string) {
       gateway.deleteNamedArea(slug, namedArea.id),
     onSuccess: (_data, namedArea) => notify(`Deleted ${namedArea.name}`),
     onSettled: invalidate,
-    onError: failed("Couldn’t delete that named area."),
+    onError: failed("Couldn’t delete that subject."),
   });
 
   const place = useMutation({
+    onMutate: ({ id, tag }) => showMoved(tag, id),
     mutationFn: ({ id, tag }: { id: number; tag: string }) =>
       gateway.placeInNamedArea(slug, id, tag),
-    onSettled: invalidate,
+    onSettled: settleMoves,
     onError: failed("Couldn’t place that tag."),
   });
 
   const takeOut = useMutation({
+    onMutate: (tag) => showMoved(tag, null),
     mutationFn: (tag: string) => gateway.removeFromNamedArea(slug, tag),
-    onSettled: invalidate,
+    onSettled: settleMoves,
     onError: failed("Couldn’t take that tag out."),
   });
 

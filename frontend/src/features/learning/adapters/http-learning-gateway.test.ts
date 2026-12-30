@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { httpLearningGateway } from "@/features/learning/adapters/http-learning-gateway";
 import { bodyOf, jsonResponse, stubFetchJson, urlOf } from "@/test/fetch";
+import { memberFace, wantedArea } from "@/test/wanted-area";
 
 function methodOf(init: RequestInit | undefined): string {
   return init?.method ?? "GET";
@@ -29,7 +30,15 @@ describe("httpLearningGateway", () => {
             openCount: 6,
           },
         ],
-        wanted: [{ tag: "kafka", learners: 3, canBeAsked: 2 }],
+        wanted: [
+          wantedArea("kafka", {
+            learners: 3,
+            canBeAsked: 2,
+            learnerFaces: [memberFace("Ana Reis")],
+            open: [memberFace("Theo Lind")],
+            openCount: 1,
+          }),
+        ],
       };
       const fetchSpy = stubFetchJson(page);
 

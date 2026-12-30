@@ -6,7 +6,7 @@ import { DialogFooter } from "@/components/ui/DialogFooter";
 import { TextInput } from "@/components/ui/TextInput";
 import { MAX_NAMED_AREA_NAME_LENGTH } from "@/features/expertise/domain/named-area";
 
-export interface NameDraft {
+interface NameDraft {
   title: string;
   confirmLabel: string;
   name: string;

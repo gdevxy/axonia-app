@@ -125,29 +125,37 @@ async function stubbedCuration(page: Page) {
   return backend;
 }
 
-async function placeTag(page: Page, tag: string) {
-  const card = page.getByRole("region", { name: NAME });
-  await card.getByRole("combobox").fill(tag);
-  await page.getByRole("option", { name: tag, exact: true }).click();
+async function dragTag(page: Page, tag: string) {
+  const subject = page.getByRole("region", { name: NAME });
+  await page.getByRole("button", { name: tag, exact: true }).hover();
+  await page.mouse.down();
+  const box = (await subject.getByRole("heading").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+    steps: 8,
+  });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  await page.mouse.up();
   await expect(
-    card.getByRole("listitem").filter({ hasText: tag }),
+    subject.getByRole("button", { name: tag, exact: true }),
   ).toBeVisible();
 }
 
-test("a named area a leader creates and fills is drawn under its own name", async ({
+test("a subject a leader creates and fills is drawn under its own name", async ({
   page,
 }) => {
   unanswered.length = 0;
   const backend = await stubbedCuration(page);
 
   await page.goto(`/communities/${SLUG}/expertise/curation`);
-  await page.getByRole("button", { name: /new named area/i }).click();
+  await page.getByRole("button", { name: /new subject/i }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox").fill(NAME);
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("region", { name: NAME })).toBeVisible();
 
-  for (const tag of PLACED) await placeTag(page, tag);
+  for (const tag of PLACED) await dragTag(page, tag);
   expect(backend.namedAreas).toEqual([{ id: 1, name: NAME, tags: PLACED }]);
 
   await page.goto(`/communities/${SLUG}/expertise?view=map`);

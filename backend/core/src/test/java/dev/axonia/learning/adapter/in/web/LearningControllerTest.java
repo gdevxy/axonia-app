@@ -12,7 +12,7 @@ import dev.axonia.CoreWebMvcTest;
 import dev.axonia.learning.api.HeldArea;
 import dev.axonia.learning.api.Learner;
 import dev.axonia.learning.api.LearningPage;
-import dev.axonia.learning.api.OpenFace;
+import dev.axonia.learning.api.MemberFace;
 import dev.axonia.learning.api.WantedArea;
 import dev.axonia.learning.application.LearningService;
 import dev.axonia.shared.api.error.ConflictException;
@@ -33,8 +33,11 @@ class LearningControllerTest extends ControllerTestSupport {
     void thePageCarriesTheMembersAreasAndTheWantedList() {
 
         // given
-        when(learningService.page("platform")).thenReturn(new LearningPage(true, false, 10,
-                List.of(new HeldArea("kafka", DECLARED_AT, 0, List.of())), List.of(new WantedArea("kafka", 4, 0))));
+        when(learningService.page("platform"))
+                .thenReturn(new LearningPage(true, false, 10, List.of(new HeldArea("kafka", DECLARED_AT, 0, List.of())),
+                        List.of(WantedArea.builder().tag("kafka").learners(4)
+                                .learnerFaces(List.of(new MemberFace("ben", "Ben Adler", null))).canBeAsked(0)
+                                .openCount(1).open(List.of(new MemberFace("lea", "Lea Moser", null))).build())));
 
         // when
         var actual = mvc.get().uri("/axonia/communities/{slug}/learning", "platform").exchange();
@@ -43,7 +46,9 @@ class LearningControllerTest extends ControllerTestSupport {
         actual.assertThat().hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"member": true, "archived": false, "limit": 10,
                  "mine": [{"tag": "kafka", "declaredAt": "2026-09-12T12:00:00Z"}],
-                 "wanted": [{"tag": "kafka", "learners": 4, "canBeAsked": 0}]}
+                 "wanted": [{"tag": "kafka", "learners": 4, "canBeAsked": 0,
+                             "learnerFaces": [{"userId": "ben", "displayName": "Ben Adler"}],
+                             "openCount": 1, "open": [{"userId": "lea", "displayName": "Lea Moser"}]}]}
                 """);
     }
 
@@ -52,7 +57,7 @@ class LearningControllerTest extends ControllerTestSupport {
 
         // given
         when(learningService.page("platform")).thenReturn(new LearningPage(true, false, 10,
-                List.of(new HeldArea("kafka", DECLARED_AT, 1, List.of(new OpenFace("lea", "Lea Moser", null)))),
+                List.of(new HeldArea("kafka", DECLARED_AT, 1, List.of(new MemberFace("lea", "Lea Moser", null)))),
                 List.of()));
 
         // when

@@ -4,7 +4,7 @@
 - **Context:** `dev.axonia.expertise` (backend) · `src/features/expertise` (frontend)
 - **Roadmap:** [[docs/roadmap/0007-expertise-graph]] · [[docs/roadmap/0030-attribution-and-subject]] · [[docs/roadmap/0066-the-shape-of-what-a-community-knows]] · [[docs/roadmap/0082-skill-and-expertise-inventory]] · [[docs/roadmap/0089-a-map-of-contributions]] · [[docs/roadmap/0090-the-areas-a-leader-can-name]] · [[docs/roadmap/0091-the-shape-of-a-practitioner]] · [[docs/roadmap/0092-what-i-want-to-learn]]
 - **Decision:** [[docs/adr/0043-a-declaration-is-not-evidence]] · [[docs/adr/0044-a-declaration-is-part-of-the-vocabulary]] · [[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]] · [[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution]] · [[docs/adr/0048-learning-is-its-own-bounded-context]] · [[docs/adr/0049-a-practitioners-shape-is-shown-only-to-that-practitioner]] · [[docs/adr/0059-willingness-is-shown-and-never-ranked-as-evidence]]
-- **Updated:** 2026-12-28
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -207,16 +207,18 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   The answer reads the same visible vocabulary as the agent's tag list, so a tag carried only by hidden declarations is never suggested.
   It is open to anyone who can read the community, member or not.
   Declaring an area the community has no tag for yet asks first, the same confirmation every tag field shows.
-- Whoever the community allows to curate (an organizer, or a member where the management policy opens curation) can **curate the tag vocabulary**: review suggested look-alike pairs, **merge any tags that mean the same thing** by dragging one tag card onto another or by multi-selecting several into a chosen surviving name, or split a previous merge.
-  Each suggested pair also carries a third verdict, **"Not a match"**, which parks the pair as "won't do" so a genuinely-distinct pair (Spring versus Spring Boot) stops reappearing on the attention list; the park is permanent and reversible only through the undo toast or by later merging the two tags.
-  The attention list therefore trends toward empty as a community is tended, instead of accumulating settled non-issues.
-  The selection bar spells out the direction ("merge X → survivor") and, for a pair, offers a one-click swap of which name survives.
-  These actions are reversible and apply immediately with an undo toast rather than a confirmation dialog, so grouping tags stays low-stakes: selection is the keyboard and touch path, drag is a mouse shortcut, and the two never run at once.
-- The same curator can **name an area and place tags in it**, which changes how the map groups and names what it draws and nothing else.
-  A tag sits in at most one named area; placing one that another named area holds says which it would leave, and moves it only on confirmation.
-  An empty Curation panel offers to start from a group the map already detected, pre-filled with its members.
-  Deleting a named area is asked first, and its tags go back to being grouped automatically: that is the whole of the revert, and there is no switch that suspends every named area at once.
-  Nothing asks a curator to place every tag, and nothing counts the ones left out: the unclaimed remainder is the default, not an unfinished job.
+- Whoever the community allows to curate (an organizer, or a member where the management policy opens curation) finds **every tag once on one board**: in the subject that holds it, or beside the subjects under *In no subject*.
+  A subject here is a named area, in the colour of its strand everywhere else.
+  A search picks tags out by any of their names, those merged away included.
+- The same curator can **merge tags that mean the same thing** by dragging one onto another, or by picking several and choosing the name that stays, the one most people can be asked about first.
+  A merged tag says how many names stand behind it, and any of them can be split off again.
+  Look-alike pairs are put forward one at a time above the board, the likeliest first: keep both, or keep either name.
+  Merge, split and keeping both each offer an undo.
+- The same curator can **name a subject and put tags in it**, by dragging or by picking several and sending them together, which changes how the map and the strands group and name what they draw and nothing else.
+  A tag sits in at most one subject, so putting it in another moves it, and dragging it back undoes that.
+  With no subject yet, the board offers to start from the largest groups the map already detected, pre-filled with their members.
+  Deleting a subject is asked first, and its tags go back to being grouped automatically: that is the whole of the revert, and there is no switch that suspends every named area at once.
+  Nothing asks a curator to place every tag: the unclaimed remainder is the default, not an unfinished job.
 - The same curator can **rename a tag or delete it**, and unlike grouping, these reach the content.
   Renaming `kafak` to `kafka` changes the chip on every library artifact, proposed topic and talk in the community, and the library's search follows; if `kafka` already exists the two fold into one, permanently.
   Deleting strips the tag off that content and drops it from the graph.
@@ -224,7 +226,7 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   Because the community's own work is being rewritten, each is confirmed first (the delete confirmation names exactly how much content carries the tag, and how many members' declarations and areas to learn go with it), and neither offers an undo, because there is none to honestly offer.
   A tag that is merged with others cannot be renamed or deleted until it is split apart, so a curator is never asked what should happen to variants they did not think about.
 - An agent acting for a curator can do all of this through the agent surface ([[docs/product/agent]]), under the same curation right: read the vocabulary, the suggested pairs and the named areas, merge, split, rename, park a pair, and build named areas several tags at a time.
-  Where the web asks before moving a tag out of another named area, the agent is told afterwards which tags moved and from where.
+  Where the board shows a tag leave one subject for another, the agent is told afterwards which tags moved and from where.
 - The graph **stays current automatically** as people offer topics, present, and contribute artifacts, and as a contributor is corrected, and was **populated from existing community history** when the feature went live, so it is useful from day one rather than starting empty.
 - Anyone who can read a community's schedule can follow its **subject strands**: every held session, every past one still awaiting an answer and every planned one already stored, each with how many of its talks ran through each subject.
   It names no person, and only held talks count towards a subject.

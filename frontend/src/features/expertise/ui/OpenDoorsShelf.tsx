@@ -1,7 +1,9 @@
 import { useId, useState } from "react";
 
+import { useStrandPaint } from "@/components/woven/strand-paint";
 import { useOpenDoors } from "@/features/expertise/api/use-open-doors";
 import { OpenDoorCard } from "@/features/expertise/ui/OpenDoorCard";
+import { useStrandOfTags } from "@/features/strands/api/use-strand-of-tags";
 import { useNow } from "@/lib/use-wake-at";
 
 const SHOWN = 4;
@@ -14,6 +16,8 @@ export function OpenDoorsShelf({
 }: Readonly<{ slug: string; onOpen: (tag: string) => void }>) {
   const headingId = useId();
   const now = useNow().getTime();
+  const strandOf = useStrandOfTags(slug);
+  const paint = useStrandPaint();
   const [showAll, setShowAll] = useState(false);
   const { data } = useOpenDoors(slug);
   if (data === undefined || data.length === 0) return null;
@@ -39,11 +43,12 @@ export function OpenDoorsShelf({
         )}
       </div>
       {/* As many columns as fit cards wide enough for four ringed faces, never more than four. */}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(max(9rem,calc((100%_-_6rem)/4)),1fr))] gap-x-8">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(max(9rem,calc((100%_-_3rem)/4)),1fr))] gap-4">
         {shown.map((area) => (
           <li key={area.canonicalTag} className="flex min-w-0">
             <OpenDoorCard
               area={area}
+              style={paint(strandOf([area.canonicalTag])).style}
               isNew={now - Date.parse(area.latestDeclaredAt) < NEW_FOR_MS}
               onOpen={() => onOpen(area.canonicalTag)}
             />

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Button } from "react-aria-components";
 
 import { MemberFacepile } from "@/components/patterns/MemberFacepile";
@@ -14,14 +15,22 @@ function peopleCount(count: number): string {
 export function OpenDoorCard({
   area,
   isNew,
+  style,
   onOpen,
-}: Readonly<{ area: OpenArea; isNew: boolean; onOpen: () => void }>) {
+}: Readonly<{
+  area: OpenArea;
+  isNew: boolean;
+  /** The colour of the subject the area belongs to. */
+  style: CSSProperties;
+  onOpen: () => void;
+}>) {
   const count = peopleCount(area.people.length);
   return (
     <Button
       onPress={onOpen}
+      style={style}
       aria-label={`${area.canonicalTag}, ${count} open to questions${isNew ? ", new" : ""}`}
-      className="border-border data-[focus-visible]:ring-focus-ring data-[hovered]:border-foreground flex w-full min-w-0 cursor-pointer flex-col items-start gap-3 border-t py-4 text-left transition-colors outline-none data-[focus-visible]:rounded-md data-[focus-visible]:ring-2"
+      className="woven-card woven-card-live data-[focus-visible]:ring-focus-ring flex w-full min-w-0 cursor-pointer flex-col items-start gap-3 px-5 py-4 text-left outline-none data-[focus-visible]:ring-2"
     >
       <span className="font-display text-foreground max-w-full text-xl font-semibold tracking-[-0.02em] break-words">
         {area.canonicalTag}

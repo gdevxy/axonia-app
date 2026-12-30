@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { AskForATalk } from "@/features/events/ui/AskForATalk";
@@ -24,6 +25,14 @@ vi.mock("@/features/events/ui/ProposeTopicForm", () => ({
   ),
 }));
 
+function showField(search = "") {
+  render(
+    <MemoryRouter initialEntries={[`/communities/guild/backlog${search}`]}>
+      <AskForATalk slug="guild" />
+    </MemoryRouter>,
+  );
+}
+
 beforeEach(() => {
   propose.mockClear();
 });
@@ -31,7 +40,7 @@ beforeEach(() => {
 it("asks for a talk with nothing but its title, and says it is there", async () => {
   // given
   const user = userEvent.setup({ delay: null });
-  render(<AskForATalk slug="guild" />);
+  showField();
   const field = screen.getByRole("textbox", { name: "Talk to ask for" });
 
   // when
@@ -56,7 +65,7 @@ it("asks for a talk with nothing but its title, and says it is there", async () 
 it("asks for nothing without a title", async () => {
   // given
   const user = userEvent.setup({ delay: null });
-  render(<AskForATalk slug="guild" />);
+  showField();
 
   // when
   await user.type(
@@ -71,11 +80,21 @@ it("asks for nothing without a title", async () => {
 it("opens the full form for an offer", async () => {
   // given
   const user = userEvent.setup({ delay: null });
-  render(<AskForATalk slug="guild" />);
+  showField();
 
   // when
   await user.click(screen.getByRole("button", { name: "Offer one" }));
 
   // then
   expect(screen.getByText("form for OFFER")).toBeInTheDocument();
+});
+
+it("starts from the subject a link names", () => {
+  // when
+  showField("?ask=event-storming");
+
+  // then
+  expect(screen.getByRole("textbox", { name: "Talk to ask for" })).toHaveValue(
+    "event-storming",
+  );
 });

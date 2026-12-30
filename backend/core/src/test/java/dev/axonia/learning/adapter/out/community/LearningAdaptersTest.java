@@ -27,7 +27,7 @@ import dev.axonia.learning.adapter.out.expertise.OpenPeopleAdapter;
 import dev.axonia.learning.adapter.out.identity.PersonDirectoryAdapter;
 import dev.axonia.learning.adapter.out.security.JwtCurrentUser;
 import dev.axonia.learning.adapter.out.security.JwtOrganizationContext;
-import dev.axonia.learning.api.OpenFace;
+import dev.axonia.learning.api.MemberFace;
 import dev.axonia.learning.domain.LearningCommunity;
 import dev.axonia.learning.domain.LearningPerson;
 
@@ -64,7 +64,7 @@ class LearningAdaptersTest {
                 List.of(new OpenPerson("lea", "Lea", "lea.png", at), new OpenPerson("ben", "Ben", null, at)))));
 
         assertThat(new OpenPeopleAdapter(openDoors).byArea("platform")).containsExactly(
-                entry("kafka", List.of(new OpenFace("lea", "Lea", "lea.png"), new OpenFace("ben", "Ben", null))));
+                entry("kafka", List.of(new MemberFace("lea", "Lea", "lea.png"), new MemberFace("ben", "Ben", null))));
     }
 
     @Test

@@ -4,7 +4,7 @@
 - **Context:** `dev.axonia.learning` (backend) · `src/features/learning` (frontend)
 - **Roadmap:** [[docs/roadmap/0092-what-i-want-to-learn]]
 - **Decision:** [[docs/adr/0048-learning-is-its-own-bounded-context]] · [[docs/adr/0059-willingness-is-shown-and-never-ranked-as-evidence]]
-- **Updated:** 2026-11-11
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -40,16 +40,17 @@ The one thing it feeds today is the meeting of the two halves: a learner sees wh
   At the cap the field gives way to the count.
   Adding a word the community does not have yet asks first, so a mistyped area does not become a new tag by accident.
 - A member can **remove an area** from their own list at any time, under every spelling they held it by, including in an archived community.
-- A member sees **their own areas**, each with the month they named it, and how many of the 10 they hold.
-  Each area also shows how many other people are open to questions on it, with up to four of their faces wearing the open ring, or *Nobody open yet* when there is no one, so the gap is stated rather than hidden.
-  Opening the faces runs the Expertise search for that area narrowed to the people open on it.
+- A member sees **their own areas** inside the community's list rather than beside it: each area carries one button that reads *Learn it* or *On my list*, and the page says how many of the 10 they hold.
 - A learner is **told once when someone opens up** on an area they hold.
   When a member declares an area in a community, every other current member holding that area on their list there, under any spelling, finds the notice in their notification panel.
   It opens the Expertise search for that area narrowed to the people open on it.
-- Anyone who can read the community's expertise sees **Wanted here**: each area with learners, how many want to learn it, and how many can be asked, most wanted first.
-  An area nobody can be asked about reads *none*, which is the gap a leader is looking for.
-- Picking an area lists **its learners**, earliest first, each with the date they named it, and offers the bridge *See who knows kubernetes* to the Expertise search with the term filled.
-  The picked area is part of the page's address, so a link to it opens it.
+- Anyone who can read the community's expertise sees **Wanted here**: each area with learners, most wanted first, standing between the people who want to learn it and the people who can be asked.
+  Up to four learners show their faces, the reader first, and the rest are counted.
+  On the other side stand up to four people open to questions on the area, the reader left out, wearing the open ring; opening them runs the Expertise search for that area narrowed to the people open on it.
+  Where nobody is open but somebody can be asked, their number stands there and leads to the same search.
+  Where nobody can be asked the thread ends loose and the way to *Ask for a talk* on it stands there instead, which is the gap a leader is looking for.
+- Opening an area lists **its learners**, earliest first, each with the date they named it, and offers the bridge *See who knows kubernetes* to the Expertise search with the term filled.
+  The opened area is part of the page's address, so a link to it opens it.
 - On the Expertise search, a **"Who knows X"** result carries one line, *12 want to learn kubernetes*, leading to that area on the Learning page, shown only when somebody does.
 - A curator's **delete** of a tag names how many members' areas to learn it removes, beside the content and declarations.
 - A member's **agent** can read what a community wants to learn, read who wants an area when its owner granted the roster, and add or remove the member's own areas under their own scope ([[docs/product/agent]]).
@@ -89,7 +90,7 @@ The one thing it feeds today is the meeting of the two halves: a learner sees wh
   It is an entry in the panel only, never a mail, so there is no mail preference to set for it.
 - **It is named to the community.**
   Whoever can read the community's expertise sees who wants to learn an area and since when, because finding a learner is the reason the statement exists.
-  A reader who is not a member sees the demand and no panel of their own.
+  A reader who is not a member sees the demand and no list of their own.
 - **It is personal data**: exported with its owner, erased with them, and purged with the organization, under its own category, *What you want to learn*.
   A notice names its declarer, so erasing the declarer takes every notice about them with them, for every learner, including the record that one was once sent.
 

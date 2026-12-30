@@ -20,12 +20,9 @@ function People({ learners }: Readonly<{ learners: Learner[] }>) {
     );
   }
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {learners.map((learner) => (
-        <li
-          key={learner.userId}
-          className="border-border bg-surface flex items-center gap-3 rounded-xl border px-3 py-2"
-        >
+        <li key={learner.userId} className="flex min-w-0 items-center gap-3">
           <MemberAvatar
             name={learner.displayName}
             hue={userHue(learner.userId)}
@@ -51,18 +48,8 @@ export function LearnersList({ slug, tag }: Readonly<Props>) {
   const learners = useLearners(slug, tag);
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="font-display text-foreground min-w-0 text-sm font-semibold wrap-anywhere">
-          Want to learn <em>{tag}</em>
-        </h3>
-        <Link
-          to={`/communities/${slug}/expertise?term=${encodeURIComponent(tag)}`}
-          className="text-secondary ml-auto min-w-0 text-sm font-medium wrap-anywhere hover:underline"
-        >
-          See who knows {tag}
-        </Link>
-      </div>
+    <section className="border-border mt-3 flex flex-col gap-4 border-t pt-4 pb-1">
+      <h3 className="sr-only">Want to learn {tag}</h3>
       {learners.isLoading && (
         <p className="text-muted-foreground text-sm">Loading…</p>
       )}
@@ -72,6 +59,12 @@ export function LearnersList({ slug, tag }: Readonly<Props>) {
         </p>
       )}
       {learners.data !== undefined && <People learners={learners.data} />}
+      <Link
+        to={`/communities/${slug}/expertise?term=${encodeURIComponent(tag)}`}
+        className="text-primary-ink w-fit max-w-full text-sm font-medium wrap-anywhere underline underline-offset-4"
+      >
+        See who knows {tag}
+      </Link>
     </section>
   );
 }

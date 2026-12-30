@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import {
   quietHooks,
   renderPage,
 } from "@/test/learning-page-view";
+import { wantedArea } from "@/test/wanted-area";
 
 // Split out of LearningPage.test.tsx (300-line ceiling): what the community wants to learn.
 
@@ -27,29 +28,26 @@ beforeEach(() => {
 });
 
 describe("LearningPage wanted areas", () => {
-  it("reads zero supply as none and sorts as the server sent it", () => {
+  it("keeps the order the server sent", () => {
     // given
-    page({
-      wanted: [
-        { tag: "observability", learners: 7, canBeAsked: 0 },
-        { tag: "kafka", learners: 4, canBeAsked: 3 },
-      ],
-    });
+    page({ wanted: [wantedArea("observability"), wantedArea("kafka")] });
 
     // when
     renderPage();
 
     // then
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(within(rows[0]!).getByText("observability")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("none")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("kafka")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("3")).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["observability", "kafka"]);
   });
 
   it("picks the area from the URL and lists its learners with a bridge to who knows it", () => {
     // given
-    page({ wanted: [{ tag: "kubernetes", learners: 1, canBeAsked: 1 }] });
+    page({
+      wanted: [wantedArea("kubernetes", { learners: 1, canBeAsked: 1 })],
+    });
     learners([
       {
         userId: "mk",
@@ -79,7 +77,9 @@ describe("LearningPage wanted areas", () => {
 
   it("reads a hand-typed area from the URL in its normal form", () => {
     // given
-    page({ wanted: [{ tag: "kubernetes", learners: 1, canBeAsked: 1 }] });
+    page({
+      wanted: [wantedArea("kubernetes", { learners: 1, canBeAsked: 1 })],
+    });
 
     // when
     renderPage("?area=Kubernetes");
@@ -92,11 +92,10 @@ describe("LearningPage wanted areas", () => {
     expect(
       screen.getByRole("heading", { name: "Want to learn kubernetes" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", {
-        name: "kubernetes, 1 wants to learn, 1 can be asked",
-      }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "kubernetes" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     expect(
       screen.getByRole("link", { name: "See who knows kubernetes" }),
     ).toHaveAttribute(
@@ -109,7 +108,7 @@ describe("LearningPage wanted areas", () => {
     "takes a blank area in the URL (%s) as no pick",
     (search) => {
       // given
-      page({ wanted: [{ tag: "kafka", learners: 1, canBeAsked: 0 }] });
+      page({ wanted: [wantedArea("kafka", { learners: 1, canBeAsked: 0 })] });
 
       // when
       renderPage(search);
@@ -119,24 +118,21 @@ describe("LearningPage wanted areas", () => {
       expect(
         screen.queryByRole("link", { name: /see who knows/i }),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^kafka,/ })).toHaveAttribute(
-        "aria-pressed",
+      expect(screen.getByRole("button", { name: "kafka" })).toHaveAttribute(
+        "aria-expanded",
         "false",
       );
     },
   );
 
-  it("picking a row replaces the area in the URL", async () => {
+  it("opening an area puts it in the URL, closing it takes it out again", async () => {
     // given
-    page({ wanted: [{ tag: "kafka", learners: 1, canBeAsked: 0 }] });
+    page({ wanted: [wantedArea("kafka")] });
     renderPage();
+    const name = screen.getByRole("button", { name: "kafka" });
 
     // when
-    await userEvent.click(
-      screen.getByRole("button", {
-        name: "kafka, 1 wants to learn, none can be asked",
-      }),
-    );
+    await userEvent.click(name);
 
     // then
     expect(screen.getByTestId("location")).toHaveTextContent("?area=kafka");
@@ -144,6 +140,13 @@ describe("LearningPage wanted areas", () => {
       "data-navigation",
       "REPLACE",
     );
+
+    // when
+    await userEvent.click(name);
+
+    // then
+    expect(screen.getByTestId("location")).toBeEmptyDOMElement();
+    expect(name).toHaveAttribute("aria-expanded", "false");
   });
 
   it("says so when nothing is wanted yet", () => {

@@ -216,7 +216,7 @@ describe("useNamedAreaActions", () => {
     actions.current.removeFromNamedArea("kafka");
 
     // then
-    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledTimes(3));
     expect(gateway.placeInNamedArea.mock.calls[0]).toEqual([
       "guild",
       7,
@@ -230,9 +230,9 @@ describe("useNamedAreaActions", () => {
   });
 
   it.each([
-    ["create", "Couldn’t create that named area."],
-    ["rename", "Couldn’t rename that named area."],
-    ["delete", "Couldn’t delete that named area."],
+    ["create", "Couldn’t create that subject."],
+    ["rename", "Couldn’t rename that subject."],
+    ["delete", "Couldn’t delete that subject."],
     ["place", "Couldn’t place that tag."],
     ["remove", "Couldn’t take that tag out."],
   ])("reports a failed %s", async (verb, message) => {
