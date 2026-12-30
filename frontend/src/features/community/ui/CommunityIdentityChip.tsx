@@ -13,6 +13,7 @@ export function CommunityIdentityChip({
   return (
     <div aria-label={`Community: ${current.name}`}>
       <SwitcherTile
+        slug={current.slug}
         name={current.name}
         hue={communityHue(current)}
         src={current.badgeUrl ?? null}

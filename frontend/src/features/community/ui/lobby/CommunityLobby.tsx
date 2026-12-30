@@ -174,7 +174,7 @@ export function CommunityLobby({
     <LobbyDeparture>
       <LobbyMorphClaims claims={claims}>
         <PageGoesOn
-          label="All communities"
+          label="More communities"
           offered={!searching}
           first={
             <LobbyFront

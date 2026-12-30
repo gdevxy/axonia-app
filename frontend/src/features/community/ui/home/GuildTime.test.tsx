@@ -54,18 +54,6 @@ describe("a guild's home, at its next session", () => {
     );
   });
 
-  it("names the guild and how many it counts", async () => {
-    // given
-    stubFetchRoutes(homeRoutes());
-
-    // when
-    renderGuildTime();
-
-    // then
-    expect(await screen.findByText("Frontend guild")).toBeInTheDocument();
-    expect(screen.getByText("3 members")).toBeInTheDocument();
-  });
-
   it("takes a free place in one press and asks for the title of the talk", async () => {
     // given
     let taken = false;

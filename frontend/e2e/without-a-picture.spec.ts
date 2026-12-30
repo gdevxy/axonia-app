@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { community, shellOfCommunity, SLUG, stubReads } from "./community-home";
+import { shellOfCommunity, SLUG, stubReads } from "./community-home";
 import { overflowing } from "./overflow";
 import { quietNerve } from "./quiet-nerve";
 
@@ -53,13 +53,13 @@ for (const [device, viewport] of [
   test.describe(`on ${device}, where no graphics card draws`, () => {
     test.use({ viewport });
 
-    test("a guild's home starts with its name", async ({ page }) => {
+    test("a guild's home starts with its next session", async ({ page }) => {
       // when
       await visit(page, HOME);
 
       // then
-      const name = stage(page).getByText(community.name, { exact: true });
-      expect(await topOf(name)).toBeLessThan(viewport.width < 768 ? 150 : 260);
+      const title = stage(page).getByRole("heading", { level: 1 });
+      expect(await topOf(title)).toBeLessThan(viewport.width < 768 ? 200 : 340);
       await expect(page.getByTestId("still-nerve")).toBeAttached();
       expect(await overflowing(page)).toEqual([]);
     });

@@ -92,20 +92,24 @@ describe("SwitcherTile", () => {
   it("says that it opens a list only where it does", () => {
     // when
     const { container, rerender } = render(
-      <SwitcherTile name="Backend Guild" hue="200" />,
+      <SwitcherTile slug="ring" name="Backend Guild" hue="200" />,
     );
     const glyphs = () => container.querySelectorAll("svg").length;
 
     // then
     expect(glyphs()).toBe(0);
-    rerender(<SwitcherTile name="Backend Guild" hue="200" opens />);
+    rerender(<SwitcherTile slug="ring" name="Backend Guild" hue="200" opens />);
     expect(glyphs()).toBe(1);
   });
 
   it("keeps a long name readable on hover", () => {
     // when
     render(
-      <SwitcherTile name="Guild of Everything Between Two Seas" hue="200" />,
+      <SwitcherTile
+        slug="ring"
+        name="Guild of Everything Between Two Seas"
+        hue="200"
+      />,
     );
 
     // then
@@ -121,7 +125,7 @@ describe("SwitcherTile", () => {
 
     it("does not play when the tile appears", () => {
       // when
-      render(<SwitcherTile name="Backend Guild" hue="200" />);
+      render(<SwitcherTile slug="ring" name="Backend Guild" hue="200" />);
 
       // then
       expect(tileText()).not.toHaveClass(POP);
@@ -130,11 +134,11 @@ describe("SwitcherTile", () => {
     it("plays when the community changes in place", () => {
       // given
       const { rerender } = render(
-        <SwitcherTile name="Backend Guild" hue="200" />,
+        <SwitcherTile slug="ring" name="Backend Guild" hue="200" />,
       );
 
       // when
-      rerender(<SwitcherTile name="Frontend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Frontend Guild" hue="200" />);
 
       // then
       expect(tileText()).toHaveClass(POP);
@@ -143,12 +147,12 @@ describe("SwitcherTile", () => {
     it("plays when the community changes back", () => {
       // given
       const { rerender } = render(
-        <SwitcherTile name="Backend Guild" hue="200" />,
+        <SwitcherTile slug="ring" name="Backend Guild" hue="200" />,
       );
-      rerender(<SwitcherTile name="Frontend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Frontend Guild" hue="200" />);
 
       // when
-      rerender(<SwitcherTile name="Backend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Backend Guild" hue="200" />);
 
       // then
       expect(tileText()).toHaveClass(POP);
@@ -157,9 +161,9 @@ describe("SwitcherTile", () => {
     it("ends with its animation", () => {
       // given
       const { rerender } = render(
-        <SwitcherTile name="Backend Guild" hue="200" />,
+        <SwitcherTile slug="ring" name="Backend Guild" hue="200" />,
       );
-      rerender(<SwitcherTile name="Frontend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Frontend Guild" hue="200" />);
 
       // when
       endPop();
@@ -171,13 +175,13 @@ describe("SwitcherTile", () => {
     it("plays on the next switch after the last pop ended", () => {
       // given
       const { rerender } = render(
-        <SwitcherTile name="Backend Guild" hue="200" />,
+        <SwitcherTile slug="ring" name="Backend Guild" hue="200" />,
       );
-      rerender(<SwitcherTile name="Frontend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Frontend Guild" hue="200" />);
       endPop();
 
       // when
-      rerender(<SwitcherTile name="Backend Guild" hue="200" />);
+      rerender(<SwitcherTile slug="ring" name="Backend Guild" hue="200" />);
 
       // then
       expect(tileText()).toHaveClass(POP);

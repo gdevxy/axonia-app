@@ -38,15 +38,15 @@ export function CommunityOverview() {
       label={`More about ${community.name}`}
       first={<GuildTime key={slug} community={community} />}
     >
-      <div className="mx-auto flex max-w-[75rem] flex-col gap-14">
+      <div className="mx-auto flex max-w-[75rem] flex-col gap-6">
         <IdentityHero community={community} slug={slug} />
         <ChatChannelWarning slug={slug} />
-        <div className="grid grid-cols-1 gap-x-14 gap-y-14 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-14">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6">
             <LastSession slug={slug} />
             <LibraryFeed slug={slug} />
           </div>
-          <div className="flex min-w-0 flex-col gap-14">
+          <div className="flex min-w-0 flex-col gap-6">
             <MostLovedFeed slug={slug} />
             <TrendingTags slug={slug} />
             <NewMembers slug={slug} />

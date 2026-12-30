@@ -68,11 +68,12 @@ export function PageGoesOn({
               aria-label={label}
               onClick={goThere}
               className={cn(
-                "border-border-strong bg-surface text-foreground hover:bg-surface-sunken focus-visible:ring-focus-ring pointer-events-auto absolute -bottom-5.5 left-1/2 grid size-11 -translate-x-1/2 cursor-pointer place-items-center rounded-full border shadow-md transition-[opacity,visibility] duration-300 outline-none focus-visible:ring-2",
+                "border-border-strong bg-surface text-foreground hover:bg-surface-sunken focus-visible:ring-focus-ring pointer-events-auto absolute -bottom-5.5 left-1/2 flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border pr-4 pl-5 text-sm font-semibold shadow-md transition-[opacity,visibility] duration-300 outline-none focus-visible:ring-2",
                 way === "gone" && "invisible opacity-0",
               )}
             >
-              <ChevronDown size={20} aria-hidden />
+              More
+              <ChevronDown size={18} aria-hidden />
             </button>
           )}
         </div>

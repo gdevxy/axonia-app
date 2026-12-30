@@ -49,10 +49,6 @@ export function MemoriesSection({
   if (items.length === 0 && !isError && loadOlder === null) return null;
   return (
     <div className="relative flex flex-col">
-      <div
-        aria-hidden="true"
-        className="to-border-strong absolute top-0 bottom-0 left-[4rem] w-0.5 rounded-full bg-gradient-to-b from-transparent sm:left-[7.75rem]"
-      />
       <div ref={sentinelRef} aria-hidden="true" />
       {isError && (
         <p className={cn(rowTextClass, "text-muted-foreground pb-3 text-base")}>

@@ -106,11 +106,11 @@ describe("TopicRow", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
   });
 
-  it("votes when the upvote button is pressed", async () => {
+  it("votes when the wish is given", async () => {
     const mutate = vi.fn();
     mockUseVote.mockReturnValue({ mutate, isPending: false } as never);
     render(<TopicRow slug="backend-guild" topic={topic} users={{}} />);
-    await user.click(screen.getByRole("button", { name: /upvote/i }));
+    await user.click(screen.getByRole("button", { name: /^want it/i }));
     expect(mutate).toHaveBeenCalledWith(5);
   });
 
@@ -122,8 +122,25 @@ describe("TopicRow", () => {
     } as never);
     const votedTopic: Topic = { ...topic, hasVoted: true };
     render(<TopicRow slug="backend-guild" topic={votedTopic} users={{}} />);
-    await user.click(screen.getByRole("button", { name: /remove vote/i }));
+    await user.click(screen.getByRole("button", { name: /^wanted/i }));
     expect(unvoteMutate).toHaveBeenCalledWith(5);
+  });
+
+  it("says in words that it counts who wants the talk", () => {
+    // when
+    render(
+      <TopicRow
+        slug="backend-guild"
+        topic={{ ...topic, voteCount: 1 }}
+        users={{}}
+      />,
+    );
+
+    // then
+    expect(screen.getByText("wants it")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^want it/i })).toHaveTextContent(
+      "Want it",
+    );
   });
 
   it("leaves out a description nobody wrote", () => {

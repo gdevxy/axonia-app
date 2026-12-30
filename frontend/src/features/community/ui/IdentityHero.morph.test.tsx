@@ -18,7 +18,7 @@ import {
   useMyMembership,
 } from "@/features/community/api/use-membership";
 import type { Community } from "@/features/community/domain/community";
-import { GuildLine } from "@/features/community/ui/home/GuildLine";
+import { CommunityIdentityChip } from "@/features/community/ui/CommunityIdentityChip";
 import { IdentityHero } from "@/features/community/ui/IdentityHero";
 import { LookAndFeelEditor } from "@/features/community/ui/LookAndFeelEditor";
 import { WithVisitingJoin } from "@/features/community/ui/visiting-join.test-helpers";
@@ -99,8 +99,8 @@ function renderHero() {
   );
 }
 
-function renderLine() {
-  return render(<GuildLine community={community} />);
+function renderIdentity() {
+  return render(<CommunityIdentityChip current={community} />);
 }
 
 function renderEditor() {
@@ -151,9 +151,9 @@ beforeEach(() => {
 });
 
 describe("a guild's morph parts", () => {
-  it("names the line above its sessions after its community", () => {
+  it("names the bar's identity after its community", () => {
     // when
-    renderLine();
+    renderIdentity();
 
     // then
     expect(morphNames()).toEqual([
@@ -167,7 +167,7 @@ describe("a guild's morph parts", () => {
     handOffCeremony("welcome", "backend-guild");
 
     // when
-    renderLine();
+    renderIdentity();
 
     // then
     expect(morphNames()).toEqual([]);

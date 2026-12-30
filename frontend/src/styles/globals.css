@@ -276,6 +276,13 @@
   --color-data-2: var(--data-2);
   --color-data-3: var(--data-3);
   --color-data-area: var(--data-area);
+  /* The strand something belongs to, set on an element for all it holds. */
+  --color-strand: var(--strand, var(--control-edge));
+  --color-strand-ink: color-mix(
+    in srgb,
+    var(--strand, var(--control-edge)) 55%,
+    var(--foreground)
+  );
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
@@ -654,6 +661,30 @@
 /* The window, less the line of notices when it stands above the page. */
 @utility h-window {
   height: calc(100dvh - var(--notice-room, 0px));
+}
+
+@custom-variant tall (@media (min-height: 901px));
+
+/* A card lit from the side its thread comes in, in the colour of its strand. */
+@utility woven-card {
+  border: 1px solid
+    color-mix(in srgb, var(--strand, var(--control-edge)) 34%, var(--border));
+  border-radius: 1.25rem;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--strand, var(--control-edge)) 15%, var(--surface)),
+    var(--surface) 70%
+  );
+  transition: border-color 0.2s;
+}
+@utility woven-card-live {
+  &:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--strand, var(--control-edge)) 70%,
+      var(--border)
+    );
+  }
 }
 
 body {

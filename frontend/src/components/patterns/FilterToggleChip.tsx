@@ -33,7 +33,7 @@ export function FilterToggleChip({
         "min-h-10 shrink-0 gap-1.5 border px-4 text-sm font-medium",
         active
           ? "border-foreground bg-foreground text-background hover:bg-foreground"
-          : "border-border-strong text-foreground hover:border-foreground bg-transparent hover:bg-transparent",
+          : "border-border-strong text-foreground hover:border-foreground bg-surface/70 hover:bg-surface",
       )}
     >
       {icon}

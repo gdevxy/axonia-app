@@ -129,7 +129,7 @@ describe("a threshold opened from a search result", () => {
       </MemoryRouter>,
       inQueryClient(),
     );
-    const way = { name: "All communities", hidden: true } as const;
+    const way = { name: "More communities", hidden: true } as const;
     expect(screen.getByRole("button", way)).toBeInTheDocument();
 
     // when

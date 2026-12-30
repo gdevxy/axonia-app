@@ -2,8 +2,13 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import {
+  communityMorphId,
+  MorphPart,
+} from "@/components/patterns/morph/MorphPart";
 import { Avatar } from "@/components/ui/Avatar";
 import { MenuButton, MenuItem } from "@/components/ui/Menu";
+import { pendingCeremonySlug } from "@/features/community/api/ceremony-handoff";
 import { useCommunities } from "@/features/community/api/use-communities";
 import type { Community } from "@/features/community/domain/community";
 import { communityHue } from "@/features/community/ui/community-accent";
@@ -22,12 +27,15 @@ export function SwitcherTile({
   hue,
   src = null,
   opens = false,
+  slug,
 }: Readonly<{
   name: string;
   hue: string;
   src?: string | null;
   /** Whether it opens a list, which a pointer and a glyph then say. */
   opens?: boolean;
+  /** The community the tile stands for, which a card of the lobby turns into on the way in. */
+  slug: string;
 }>) {
   // The pop marks a switch, not the tile appearing: played on every mount, it left an empty slot
   // beside the avatar on each load and each entry into the community shell. Each change of name
@@ -38,6 +46,8 @@ export function SwitcherTile({
     setShown(name);
     setSwitched(true);
   }
+  const morphId =
+    pendingCeremonySlug() === slug ? undefined : communityMorphId(slug);
   return (
     <span
       className={cn(
@@ -45,21 +55,27 @@ export function SwitcherTile({
         opens && "hover:bg-surface-sunken/70",
       )}
     >
-      <span className="contents max-[25rem]:hidden">
-        <Avatar name={name} hue={hue} src={src} />
-      </span>
-      {/* Keyed on the name so each later switch replays the pop. */}
-      <span
-        key={name}
-        title={name}
-        onAnimationEnd={() => setSwitched(false)}
-        className={cn(
-          "font-display text-foreground truncate text-base font-semibold tracking-tight sm:max-w-56 lg:max-w-32 xl:max-w-52 2xl:max-w-80",
-          switched && "motion-safe:animate-[count-pop_0.3s_ease]",
-        )}
-      >
-        {name}
-      </span>
+      <MorphPart part="badge" id={morphId}>
+        <span className="inline-flex shrink-0 max-[25rem]:hidden">
+          <Avatar name={name} hue={hue} src={src} />
+        </span>
+      </MorphPart>
+      <MorphPart part="name" id={morphId}>
+        <span className="min-w-0 truncate">
+          {/* Keyed on the name so each later switch replays the pop. */}
+          <span
+            key={name}
+            title={name}
+            onAnimationEnd={() => setSwitched(false)}
+            className={cn(
+              "font-display text-foreground block truncate text-base font-semibold tracking-tight sm:max-w-56 lg:max-w-32 xl:max-w-52 2xl:max-w-80",
+              switched && "motion-safe:animate-[count-pop_0.3s_ease]",
+            )}
+          >
+            {name}
+          </span>
+        </span>
+      </MorphPart>
       {opens && (
         <ChevronDown
           size={16}
@@ -88,6 +104,7 @@ export function CommunitySwitcher({
       }}
       trigger={
         <SwitcherTile
+          slug={current.slug}
           name={current.name}
           hue={communityHue(current)}
           src={current.badgeUrl ?? null}

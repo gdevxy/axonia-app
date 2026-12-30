@@ -180,7 +180,7 @@ export function TimelineCard({
           countdownPhrase(entry, nextUp, now),
         )}
         className={cn(
-          "group-hover:bg-surface-sunken block rounded-lg px-4 py-3 transition-colors duration-200",
+          "woven-card woven-card-live block px-4 py-3 sm:px-5 sm:py-4",
           nextUp && "pb-5",
         )}
       >

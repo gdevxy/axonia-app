@@ -5,19 +5,25 @@ import { entryDayIso } from "@/features/events/domain/occurrence-day";
 import type { ScheduleEntry } from "@/features/events/domain/schedule";
 import { JoinControl } from "@/features/events/ui/JoinControl";
 import { stillToHappen } from "@/features/events/ui/SessionPlace";
+import {
+  RailKnot,
+  type RailStop,
+} from "@/features/events/ui/timeline/RailKnot";
 import type { EntryDateParts } from "@/features/events/ui/timeline/timeline";
 import { dateParts, entryAtMs } from "@/features/events/ui/timeline/timeline";
+import { entryKnot } from "@/features/events/ui/timeline/timeline-threads";
 import { TimelineCard } from "@/features/events/ui/timeline/TimelineCard";
+import { useSessionPaint } from "@/features/events/ui/timeline/use-session-paint";
 import type { User } from "@/features/identity/domain/user";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/use-wake-at";
 
 /** Shared by every timeline row shape so rail offsets stay aligned (and jscpd quiet). */
 export const rowGridClass =
-  "grid grid-cols-[3.5rem_1.375rem_minmax(0,1fr)] items-start sm:grid-cols-[7.25rem_2.25rem_minmax(0,1fr)]";
+  "grid grid-cols-[3.5rem_2.5rem_minmax(0,1fr)] items-start sm:grid-cols-[7.25rem_4.5rem_minmax(0,1fr)]";
 
 /** Where the words of a row begin, for a line that stands outside the grid. */
-export const rowTextClass = "pl-[5.875rem] sm:pl-[10.5rem]";
+export const rowTextClass = "pl-[6.75rem] sm:pl-[12.75rem]";
 
 interface Props {
   entry: ScheduleEntry;
@@ -84,38 +90,10 @@ export function DateCell({
   );
 }
 
-function dotClass(
-  ghost: boolean,
-  nextUp: boolean,
-  variant: "upcoming" | "memory",
-): string {
-  if (variant === "memory") return "bg-muted-foreground";
-  if (ghost) {
-    return "border-muted-foreground group-hover:border-primary border-2 bg-background";
-  }
-  return nextUp
-    ? "bg-primary group-hover:ring-primary/20 group-hover:ring-4"
-    : "bg-background border-primary group-hover:ring-primary/20 border-2 group-hover:ring-4";
-}
-
-export function RailDot({
-  ghost,
-  nextUp,
-  variant = "upcoming",
-}: Readonly<{
-  ghost: boolean;
-  nextUp: boolean;
-  variant?: "upcoming" | "memory";
-}>) {
-  return (
-    <span
-      className={cn(
-        "absolute top-[1.3rem] left-1 size-2.5 rounded-full transition-all duration-200",
-        "motion-safe:group-hover:scale-110",
-        dotClass(ghost, nextUp, variant),
-      )}
-    />
-  );
+function stopOf(entry: ScheduleEntry, nextUp: boolean): RailStop {
+  if (entry.virtual) return "projected";
+  if (nextUp) return "next";
+  return entry.status === "HELD" ? "held" : "planned";
 }
 
 function NextJoin({ entry }: Readonly<{ entry: ScheduleEntry }>) {
@@ -148,13 +126,15 @@ export function TimelineRow({
   onContextMenu,
 }: Readonly<Props>) {
   const iso = entryDayIso(entry);
+  const paint = useSessionPaint(entry.sessionId, nextUp);
   return (
     <li
+      style={paint}
       className={cn(
         // Lift the hovered/focused row above later sibling rows so the presenter
         // hover card is not overpainted by the next entry (ghost cards use
         // opacity < 1, which makes them a stacking context at the same z-level).
-        "timeline-row group relative pb-2 focus-within:z-10 hover:z-10",
+        "timeline-row group relative pb-3 focus-within:z-10 hover:z-10",
         rowGridClass,
       )}
       data-at={entryAtMs(entry)}
@@ -165,9 +145,7 @@ export function TimelineRow({
           <DateCell parts={dateParts(iso, todayIso)} ghost={entry.virtual} />
         )}
       </div>
-      <div className="relative h-full" aria-hidden="true">
-        <RailDot ghost={entry.virtual} nextUp={nextUp} />
-      </div>
+      <RailKnot name={entryKnot(entry)} stop={stopOf(entry, nextUp)} />
       <div className="min-w-0">
         <TimelineCard
           entry={entry}

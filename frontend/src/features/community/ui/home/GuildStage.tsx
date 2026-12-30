@@ -1,7 +1,5 @@
 import type { ReactNode, RefObject } from "react";
 
-import type { Community } from "@/features/community/domain/community";
-import { GuildLine } from "@/features/community/ui/home/GuildLine";
 import { cn } from "@/lib/cn";
 
 /** Holds a wide page's words off the moving light: a ground that starts at the window's own edge,
@@ -10,7 +8,7 @@ function Veil() {
   return (
     <div
       aria-hidden
-      className="from-background via-background/85 pointer-events-none absolute -top-8 -bottom-28 left-[calc(50%-50vw)] -z-10 w-[calc(112vw-50%-2rem)] bg-linear-to-r from-30% to-transparent mask-t-from-95% max-md:hidden"
+      className="from-background via-background/88 pointer-events-none absolute -top-8 -bottom-56 left-[calc(50%-50vw)] -z-10 w-[calc(118vw-50%-2rem)] bg-linear-to-r from-34% to-transparent mask-t-from-95% max-md:hidden"
     />
   );
 }
@@ -30,12 +28,10 @@ const UNDER_THE_VISITING_BAR =
  * ends short of the window, so the edge of what follows says that the page goes on.
  */
 export function GuildStage({
-  community,
   stageRef,
   line,
   children,
 }: Readonly<{
-  community: Community;
   stageRef?: RefObject<HTMLElement | null>;
   line?: ReactNode;
   children: ReactNode;
@@ -52,7 +48,6 @@ export function GuildStage({
       <Veil />
       <div className="undrawn:max-md:justify-start undrawn:max-md:pt-4 flex flex-1 flex-col justify-end pt-[20dvh] pb-6 md:w-[min(35rem,45vw)] md:justify-center md:pt-0 md:pb-8">
         <div className={cn("relative flex flex-col", PHONE_VEIL)}>
-          <GuildLine community={community} />
           {children}
         </div>
       </div>

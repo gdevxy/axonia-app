@@ -11,6 +11,7 @@ import {
   type MemberStatus,
   type User,
 } from "@/features/identity/domain/user";
+import type { Strand } from "@/features/strands/domain/strands";
 import { normalizeTag } from "@/lib/normalize-tag";
 
 export interface GuildPerson {
@@ -126,6 +127,24 @@ export function searchPeople(
       .join(" ")
       .toLowerCase();
     return words.every((word) => text.includes(word));
+  });
+}
+
+export interface SpokenSubject {
+  /** Its place among all the community's subjects. */
+  readonly index: number;
+  readonly strand: Strand;
+  readonly people: number;
+}
+
+/** The subjects somebody here gave a talk on, with how many did, in the community's own order. */
+export function spokenSubjects(
+  people: readonly GuildPerson[],
+  strands: readonly Strand[],
+): SpokenSubject[] {
+  return strands.flatMap((strand, index) => {
+    const spoke = people.filter(({ subjects }) => subjects.includes(index));
+    return spoke.length === 0 ? [] : [{ index, strand, people: spoke.length }];
   });
 }
 

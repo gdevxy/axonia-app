@@ -169,6 +169,7 @@ The job it does is to *distribute the organizing labor* across the membership an
 - **Carry** - the outcome a checkpoint gives an item it is not ready to answer for: the item stays `OPEN`, its checkpoint unpins so it floats to whichever session comes next, and its **carry count** - how many times this has happened - goes up.
   A carry count reads as "Carried once" or "Carried N times", a visible warning rather than a silent drift, so a promise still being carried at its fourth checkpoint reads as a problem rather than as quiet neglect.
 - **Vote** - a member's one-click endorsement of a topic; one per member per topic, toggled on and off.
+  A member casts it by saying they **want** the talk, and the count reads as how many want it.
   The backlog is ordered by vote weight.
 - **Attendance** - a member's "I'm going" signal on a session; one per member per session, toggled on and off.
   It drives the live "going" count while a session is upcoming.
@@ -223,7 +224,7 @@ The job it does is to *distribute the organizing labor* across the membership an
   The timeline is **anchored on today**: the next real session is visually emphasized and previews its content (the first talk and its presenter), every entry shows who is presenting and surfaces **open spots as sign-up invitations** while the session is still scheduled, and quiet stretches and month transitions are marked so the rhythm of the community is visible at a glance.
   The next session also keeps a **live countdown** (see below), and any upcoming session within 21 days of its date **glows**, more strongly the nearer it comes.
   Future dates from active series appear as ghosts until they become real - deliberately rendered as tentative, distinct from confirmed sessions - and the list loads further ahead on its own, ninety days at a time, as the reader nears its end or scrubs past it, up to three years ahead.
-  A calendar chip states the hour its session starts, read on the reader's own clock, ahead of its title.
+  A calendar chip states the hour its session starts, read on the reader's own clock, ahead of its title, and wears the colour of the subject the session is most about.
   It stays silent about time for an occurrence nobody set an hour for, rather than reading one off a stored midnight that would print a different hour for every reader.
   In the month that holds today, the next occurrence still to come is marked; another month states nothing of the kind, since "the next one" is not a fact any other month can answer.
   A session running right now shows a live pulse in place of its time, turning the instant its own phase does.

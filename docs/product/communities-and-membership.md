@@ -138,7 +138,9 @@ Any context that needs to name a person, to credit a talk to its speaker, a libr
   The shelves stand in line with the strands and the bar, with one card beside the other for as many as fit, up to eight.
   A community without a picture shows its own bundle of still threads in its accent, shaped by its slug, so it looks the same on every visit and unlike the others; its threshold shows the same one.
   Switching organization changes which communities appear.
-- **See the people of a community.** Anyone who can open a community reads its people page: every member by name under their letter, with the subjects they gave talks on, what they take questions on, and whoever joined in the last 30 days.
+- **See the people of a community.** Anyone who can open a community reads its people page: every member by name, with the subjects they gave talks on, what they take questions on, and whether they joined in the last 30 days.
+  Each subject that was spoken on stands beside the members with how many spoke on it, joined to them by threads; choosing one keeps only its speakers.
+  Past forty members the list is grouped under letters.
   A search matches names, teams, subjects and open areas, and the list narrows to the people who take questions or the newest ones.
   Whoever manages members reaches roles from here, and whoever may invite opens the invitation.
 - **View one community.** Anyone can open a community by its slug, with its member count.

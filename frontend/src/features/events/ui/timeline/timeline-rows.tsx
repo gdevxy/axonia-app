@@ -2,6 +2,7 @@ import type { Ref } from "react";
 
 import { LoadFailed } from "@/components/patterns/LoadFailed";
 import { shortDayLabel } from "@/features/events/ui/schedule-dates";
+import { TODAY_KNOT } from "@/features/events/ui/timeline/timeline-threads";
 import {
   rowGridClass,
   rowTextClass,
@@ -32,7 +33,8 @@ export function TodayOrigin({
       </span>
       <span
         aria-hidden="true"
-        className="timeline-beacon bg-primary relative left-[3px] size-3 rounded-full"
+        data-knot={TODAY_KNOT}
+        className="timeline-beacon bg-primary size-3.5 justify-self-center rounded-full"
       />
       <span className="text-muted-foreground text-sm">{label}</span>
     </div>
@@ -60,7 +62,7 @@ export function GapRow({ weeks }: Readonly<{ weeks: number }>) {
       aria-hidden="true"
       className={cn("timeline-row pb-3", rowGridClass)}
     >
-      <span className="text-muted-foreground col-start-3 flex items-center gap-3 px-4 text-sm">
+      <span className="text-muted-foreground col-start-3 flex items-center gap-3 px-5 text-sm">
         {/* A gap needs 14+ days, so weeks is always >= 2 and plural. */}
         <span>{weeks} quiet weeks</span>
         <span className="border-border-strong flex-1 border-t border-dashed" />

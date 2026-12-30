@@ -85,7 +85,7 @@ describe("vote button pending state (derived from the mutation cache)", () => {
     );
 
     const voteBtn = await screen.findByRole<HTMLButtonElement>("button", {
-      name: /Upvote Topic 5/i,
+      name: /Want it: Topic 5/i,
     });
     expect(voteBtn.disabled).toBe(false);
 
@@ -131,11 +131,13 @@ describe("vote button pending state (derived from the mutation cache)", () => {
       screen
         .getAllByRole<HTMLButtonElement>("button")
         .find((b) =>
-          (b.getAttribute("aria-label") ?? "").includes(`Topic ${id}`),
+          new RegExp(String.raw`^Want.*Topic ${id}\b`).test(
+            b.getAttribute("aria-label") ?? "",
+          ),
         )!;
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /Upvote Topic 5/i }),
+      await screen.findByRole("button", { name: /Want it: Topic 5/i }),
     );
 
     // Topic 5 is in flight -> disabled; Topic 6 is untouched -> still clickable.

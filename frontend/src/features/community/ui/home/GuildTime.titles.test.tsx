@@ -83,5 +83,5 @@ it("dates the line on the clock of the series", async () => {
   // then
   expect(
     await screen.findByRole("slider", { name: "Session" }),
-  ).toHaveAttribute("aria-valuetext", expect.stringMatching(/^Nov 4, 2026, /));
+  ).toHaveAttribute("aria-valuetext", expect.stringMatching(/^4 Nov 2026, /));
 });

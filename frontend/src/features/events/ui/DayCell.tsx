@@ -1,20 +1,24 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 
+import {
+  type StrandPlace,
+  useStrandPaint,
+} from "@/components/woven/strand-paint";
 import type { GridCell } from "@/features/events/domain/month-grid";
 import type { ScheduleEntry } from "@/features/events/domain/schedule";
 import { dragId, isDraggableEntry } from "@/features/events/ui/CalendarDnd";
 import { Chip, type ChipProps } from "@/features/events/ui/ScheduleChip";
 import type { ContextTarget } from "@/features/events/ui/ScheduleContextMenu";
+import { entryKnot } from "@/features/events/ui/timeline/timeline-threads";
 import { cn } from "@/lib/cn";
 
 type OnContextMenu = (target: ContextTarget, x: number, y: number) => void;
 
 function dotClass(entry: ScheduleEntry): string {
-  if (entry.virtual) return "border border-dashed border-primary";
-  if (entry.status === "HELD") return "bg-muted-foreground";
+  if (entry.virtual) return "border border-dashed border-strand";
   if (entry.status === "CANCELLED" || entry.status === "SKIPPED")
     return "bg-muted-foreground opacity-50";
-  return entry.seriesId === null ? "bg-secondary" : "bg-primary";
+  return "bg-strand";
 }
 
 function dayNumTone(isToday: boolean, inMonth: boolean): string {
@@ -41,6 +45,7 @@ export function entryKey(
 /** A chip an organizer can drag onto another day to reschedule the occurrence. */
 function DraggableChip({
   entry,
+  strand,
   selected,
   nextUp,
   panelId,
@@ -63,6 +68,7 @@ function DraggableChip({
     >
       <Chip
         entry={entry}
+        {...(strand !== undefined && { strand })}
         {...(selected !== undefined && { selected })}
         {...(nextUp !== undefined && { nextUp })}
         {...(panelId !== undefined && { panelId })}
@@ -89,6 +95,7 @@ interface DayCellProps {
   onSelect?: (entry: ScheduleEntry) => void;
   onOpen?: (entry: ScheduleEntry) => void;
   nextUpEntry?: ScheduleEntry | null;
+  strandOf?: (entry: ScheduleEntry) => StrandPlace | null;
 }
 
 export function DayCell({
@@ -106,6 +113,7 @@ export function DayCell({
   onSelect,
   onOpen,
   nextUpEntry = null,
+  strandOf = () => null,
 }: Readonly<DayCellProps>) {
   const dayNum = Number(cell.isoDate.slice(8));
   const dayBase = cn(
@@ -117,9 +125,14 @@ export function DayCell({
     data: { iso: cell.isoDate },
   });
 
+  const paint = useStrandPaint();
+  const paintOfDot = (strand: StrandPlace | null) =>
+    strand === null ? undefined : paint(strand).style;
+
   function chipPropsFor(entry: ScheduleEntry, idx: number): ChipProps {
     return {
       entry,
+      strand: strandOf(entry),
       selected: selectedKey === entryKey(entry, cell.isoDate, idx),
       nextUp: entry === nextUpEntry,
       ...(panelId !== undefined && { panelId }),
@@ -133,17 +146,7 @@ export function DayCell({
       ref={setNodeRef}
       data-date={cell.isoDate}
       className={cn(
-        // A cell takes an even share of whatever the window has left once the page around the
-        // calendar is taken out, so a month fills the window and stops there rather than running
-        // past the fold. Window height, not window width: a wide screen in a short window was
-        // still overflowing when the two were read as the same thing.
-        //
-        // It is a minimum, not a height, so a day with more sessions than fit still grows and
-        // takes its week's row with it rather than hiding them. Clamped at both ends: a short
-        // window keeps a cell worth reading, a tall one fills instead of leaving a band of
-        // nothing under the grid. 17rem is the page above and below the grid, and
-        // --calendar-rows is this month's week count, published on the grid itself.
-        "min-h-16 p-1 md:min-h-[clamp(6rem,calc((100dvh_-_17rem)/var(--calendar-rows,6)),12rem)]",
+        "min-h-16 min-w-0 p-1 md:min-h-0",
         cellTone(isToday, cell.inMonth),
         (isOver || highlighted) && "ring-primary ring-2 ring-inset",
         highlighted && "bg-primary/10",
@@ -162,11 +165,13 @@ export function DayCell({
       }
     >
       <div className="hidden md:block">
-        <span className={cn("mb-0.5", dayBase)}>{dayNum}</span>
+        <span className={cn("relative z-10 mb-0.5", dayBase)}>{dayNum}</span>
         <div className="flex flex-col gap-0.5">
           {entries.map((entry, idx) => (
             <div
               key={entryKey(entry, cell.isoDate, idx)}
+              data-knot={entryKnot(entry)}
+              className="relative z-10"
               onContextMenu={
                 onContextMenu
                   ? (e) => {
@@ -201,7 +206,7 @@ export function DayCell({
         aria-pressed={selected}
         onClick={onSelectDay}
         className={cn(
-          "flex w-full flex-col items-center gap-1 rounded py-0.5 md:hidden",
+          "flex w-full flex-col items-center gap-1 rounded py-0.5 [--strand:var(--primary)] md:hidden",
           selected && "bg-primary/10",
         )}
       >
@@ -210,6 +215,7 @@ export function DayCell({
           {entries.slice(0, 4).map((entry, idx) => (
             <span
               key={entryKey(entry, cell.isoDate, idx)}
+              style={paintOfDot(strandOf(entry))}
               className={cn("h-2 w-2 rounded-full", dotClass(entry))}
             />
           ))}

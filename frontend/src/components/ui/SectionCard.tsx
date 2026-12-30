@@ -8,14 +8,14 @@ interface SectionCardProps {
   children: ReactNode;
 }
 
-/** One calm part of the community home: a hairline, a name, what it holds. */
+/** One calm part of the community home: a name and what it holds, on a card lit in the community's colour. */
 export function SectionCard({
   title,
   action,
   children,
 }: Readonly<SectionCardProps>) {
   return (
-    <section className="border-border border-t">
+    <section className="woven-card px-5 [--strand:var(--primary)] md:px-6">
       <header className="flex items-center justify-between gap-3 pt-5 pb-2">
         <h2 className="font-display text-foreground min-w-0 text-2xl font-semibold tracking-[-0.025em] text-balance">
           {title}
@@ -30,7 +30,7 @@ export function SectionCard({
           </Link>
         )}
       </header>
-      <div className="pb-3">{children}</div>
+      <div className="pb-4">{children}</div>
     </section>
   );
 }

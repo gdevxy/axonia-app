@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 
+import { ThreadField } from "@/components/woven/ThreadField";
 import type { Memory } from "@/features/events/domain/memory";
 import type { ScheduleEntry } from "@/features/events/domain/schedule";
 import { presenterIdsOf } from "@/features/events/domain/schedule";
@@ -30,6 +31,7 @@ import {
   StateMessages,
   TodayOrigin,
 } from "@/features/events/ui/timeline/timeline-rows";
+import { useTimelineThreads } from "@/features/events/ui/timeline/timeline-threads";
 import { TimelineRow } from "@/features/events/ui/timeline/TimelineRow";
 import {
   useGrowWhenNear,
@@ -105,6 +107,14 @@ export function ScheduleTimeline({
   const usersQuery = useUsers(presenterIdsIn(items));
   const users = usersQuery.data ?? {};
 
+  const threads = useTimelineThreads(
+    slug,
+    memories
+      .map(({ entry }) => entry)
+      .sort((a, b) => entryAtMs(a) - entryAtMs(b)),
+    items.flatMap((item) => (item.kind === "entry" ? [item.entry] : [])),
+  );
+
   function renderItem(item: TimelineItem, idx: number) {
     if (item.kind === "month")
       return <MonthRow key={`month-${item.label}-${idx}`} label={item.label} />;
@@ -162,41 +172,39 @@ export function ScheduleTimeline({
           scrollToAt={scrollToAt}
         />
       </StickyBand>
-      <MemoriesSection
-        memories={memories}
-        arriving={arriving}
-        slug={slug}
-        todayIso={fromIso}
-        canManage={canManage}
-        labelOf={labelOf}
-        loadOlder={loadOlderOf(memoriesQuery)}
-        isError={memoriesQuery.isError}
-        scroller={scroller}
-      />
-      <div className="relative flex flex-col pt-3">
-        <div
-          aria-hidden="true"
-          className="from-primary via-border-strong absolute top-4 bottom-12 left-[4rem] w-0.5 rounded-full bg-gradient-to-b to-transparent sm:left-[7.75rem]"
+      <ThreadField threads={threads}>
+        <MemoriesSection
+          memories={memories}
+          arriving={arriving}
+          slug={slug}
+          todayIso={fromIso}
+          canManage={canManage}
+          labelOf={labelOf}
+          loadOlder={loadOlderOf(memoriesQuery)}
+          isError={memoriesQuery.isError}
+          scroller={scroller}
         />
-        <TodayOrigin ref={todayRef} todayIso={fromIso} atMs={nowMs} />
-        <StateMessages
-          query={scheduleQuery}
-          count={items.length}
-          complete={complete}
-        />
-        <ul className="flex flex-col">{items.map(renderItem)}</ul>
-        {menu && (
-          <ScheduleContextMenu
-            slug={slug}
-            target={menu.target}
-            x={menu.x}
-            y={menu.y}
-            canManage={canManage}
-            canStartSeries={false}
-            onClose={() => setMenu(null)}
+        <div className="relative flex flex-col pt-1.5">
+          <TodayOrigin ref={todayRef} todayIso={fromIso} atMs={nowMs} />
+          <StateMessages
+            query={scheduleQuery}
+            count={items.length}
+            complete={complete}
           />
-        )}
-      </div>
+          <ul className="flex flex-col">{items.map(renderItem)}</ul>
+          {menu && (
+            <ScheduleContextMenu
+              slug={slug}
+              target={menu.target}
+              x={menu.x}
+              y={menu.y}
+              canManage={canManage}
+              canStartSeries={false}
+              onClose={() => setMenu(null)}
+            />
+          )}
+        </div>
+      </ThreadField>
       <div ref={setEnd} data-tail-room="" aria-hidden="true" />
     </div>
   );

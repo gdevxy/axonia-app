@@ -37,7 +37,7 @@ function Trace({ children }: Readonly<{ children: ReactNode }>) {
 function Traces({ traces }: Readonly<{ traces: Memory["traces"] }>) {
   const { loves, recorded, artifacts } = traces;
   return (
-    <ul className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+    <ul className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       {loves > 0 && (
         <Trace>
           <Heart size={14} aria-hidden="true" />
@@ -103,7 +103,7 @@ export function MemoryCard({
         sessionId={sessionId}
         to={href}
         aria-label={memoryName(memory, label, canManage)}
-        className="group-hover:bg-surface-sunken block rounded-lg px-4 py-3 transition-colors duration-200"
+        className="woven-card woven-card-live block px-4 py-3 sm:px-5"
       >
         <MorphPart part="title" id={titleMorphId}>
           <span className="font-display text-foreground inline-block max-w-full text-xl leading-snug font-semibold tracking-[-0.02em] break-words">
@@ -113,13 +113,15 @@ export function MemoryCard({
         {meta !== "" && (
           <p className="text-muted-foreground mt-0.5 text-sm">{meta}</p>
         )}
-        <SessionSubjects sessionId={sessionId} />
+        <div className="flex flex-wrap gap-x-8">
+          <SessionSubjects sessionId={sessionId} />
+          {!awaiting && <Traces traces={traces} />}
+        </div>
         {awaiting && canManage && (
           <span className="bg-surface-sunken text-muted-foreground mt-2 block w-fit rounded-full px-2.5 py-0.5 text-sm">
             Awaiting an answer
           </span>
         )}
-        {!awaiting && <Traces traces={traces} />}
       </SessionMorphLink>
     </MorphPart>
   );

@@ -54,7 +54,7 @@ function SessionsUnread({
 }: Readonly<{ community: Community; query: RetryableRead }>) {
   useGuildNerve(community.slug, THE_RING);
   return (
-    <GuildStage community={community}>
+    <GuildStage>
       <PaneHeading when={null}>Sessions</PaneHeading>
       <div className="mt-5">
         <LoadFailed
@@ -71,7 +71,7 @@ function FirstStep({ community }: Readonly<{ community: Community }>) {
   const { canStartSeries } = useEventActions(community.slug);
   useGuildNerve(community.slug, THE_RING);
   return (
-    <GuildStage community={community}>
+    <GuildStage>
       <PaneHeading when="The first session is still ahead">
         Every strand starts with one talk
       </PaneHeading>
@@ -132,7 +132,6 @@ function Travelled({
   if (stop === undefined) return null;
   return (
     <GuildStage
-      community={community}
       stageRef={stage}
       line={
         <TimeScrubber
@@ -186,7 +185,7 @@ export function GuildTime({ community }: Readonly<{ community: Community }>) {
   }
   if (guild === undefined || stillLoading(schedule)) {
     return (
-      <GuildStage community={community}>
+      <GuildStage>
         <div role="status" aria-label="Loading the sessions">
           <Skeleton className="h-5 w-52" />
           <Skeleton className="mt-3 h-12 w-4/5" />

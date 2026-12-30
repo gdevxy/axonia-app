@@ -4,12 +4,14 @@ import type { Memory } from "@/features/events/domain/memory";
 import { agoLabel, shortAgoLabel } from "@/features/events/domain/memory";
 import { entryDayIso } from "@/features/events/domain/occurrence-day";
 import { MemoryCard } from "@/features/events/ui/timeline/MemoryCard";
+import { RailKnot } from "@/features/events/ui/timeline/RailKnot";
 import { dateParts, entryAtMs } from "@/features/events/ui/timeline/timeline";
+import { entryKnot } from "@/features/events/ui/timeline/timeline-threads";
 import {
   DateCell,
-  RailDot,
   rowGridClass,
 } from "@/features/events/ui/timeline/TimelineRow";
+import { useSessionPaint } from "@/features/events/ui/timeline/use-session-paint";
 import { cn } from "@/lib/cn";
 
 interface Props {
@@ -32,10 +34,12 @@ function MemoryRowView({
   const { entry } = memory;
   const iso = entryDayIso(entry);
   const ago = agoLabel(iso, todayIso);
+  const paint = useSessionPaint(entry.sessionId);
   return (
     <li
+      style={paint}
       className={cn(
-        "timeline-row group relative pb-2 focus-within:z-10 hover:z-10",
+        "timeline-row group relative pb-3 focus-within:z-10 hover:z-10",
         rowGridClass,
         arriving && "memory-arrive",
       )}
@@ -50,9 +54,7 @@ function MemoryRowView({
           />
         )}
       </div>
-      <div className="relative h-full" aria-hidden="true">
-        <RailDot ghost={false} nextUp={false} variant="memory" />
-      </div>
+      <RailKnot name={entryKnot(entry)} stop="held" />
       <MemoryCard
         memory={memory}
         label={label}

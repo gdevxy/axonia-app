@@ -1,6 +1,5 @@
 import { useIsMutating } from "@tanstack/react-query";
-import { ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { Check, Plus } from "lucide-react";
 
 import { topicMutationKeys } from "@/features/events/api/query-keys";
 import { useUnvoteTopic, useVoteTopic } from "@/features/events/api/use-topics";
@@ -28,19 +27,22 @@ function useIsVoting(topicId: number): boolean {
   );
 }
 
-/** One vote per person, given and taken back with the same press. */
+/** One wish per person, given and taken back with the same press. */
 export function VoteButton({
   slug,
   topic,
-}: Readonly<{ slug: string; topic: Topic }>) {
+  onToggle,
+}: Readonly<{
+  slug: string;
+  topic: Topic;
+  onToggle?: (wanted: boolean) => void;
+}>) {
   const vote = useVoteTopic(slug);
   const unvote = useUnvoteTopic(slug);
   const isVoting = useIsVoting(topic.id);
-  const [presses, setPresses] = useState(0);
-  const moved = presses > 0;
 
   function toggle() {
-    setPresses((count) => count + 1);
+    onToggle?.(!topic.hasVoted);
     (topic.hasVoted ? unvote : vote).mutate(topic.id);
   }
 
@@ -51,30 +53,22 @@ export function VoteButton({
       disabled={isVoting}
       aria-label={
         topic.hasVoted
-          ? `Remove vote from ${topic.title}`
-          : `Upvote ${topic.title}`
+          ? `Wanted: ${topic.title}, take it back`
+          : `Want it: ${topic.title}`
       }
       className={cn(
-        "focus-visible:ring-focus-ring focus-visible:ring-offset-background flex h-20 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-3xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-95 md:h-24 md:w-20",
+        "focus-visible:ring-focus-ring focus-visible:ring-offset-background inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-5 text-sm font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[.98]",
         topic.hasVoted
-          ? "border-primary bg-primary text-primary-foreground hover:bg-primary-strong"
-          : "border-border-strong text-foreground hover:border-foreground",
+          ? "bg-strand-ink text-background border-transparent"
+          : "border-strand/60 text-strand-ink hover:bg-strand/15",
       )}
     >
-      <ChevronUp
-        key={`arrow-${presses}`}
-        aria-hidden
-        className={cn("size-6", moved && "motion-safe:animate-vote-bounce")}
-      />
-      <span
-        key={`count-${presses}`}
-        className={cn(
-          "font-display text-2xl leading-none font-semibold tracking-[-0.03em] tabular-nums md:text-3xl",
-          moved && "motion-safe:animate-count-pop",
-        )}
-      >
-        {topic.voteCount}
-      </span>
+      {topic.hasVoted ? (
+        <Check size={16} aria-hidden />
+      ) : (
+        <Plus size={16} aria-hidden />
+      )}
+      {topic.hasVoted ? "Wanted" : "Want it"}
     </button>
   );
 }

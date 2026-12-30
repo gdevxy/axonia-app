@@ -168,7 +168,7 @@ for (const viewport of [
     await visitLobby(page);
     const card = page.locator("#communities article").first();
     const heading = page.getByRole("heading", { name: "Joined" });
-    const button = page.getByRole("button", { name: "All communities" });
+    const button = page.getByRole("button", { name: "More communities" });
     const top = async (of: typeof card) =>
       (await of.boundingBox())?.y ?? Infinity;
     const tabs = await page.getByTestId("global-tabs").boundingBox();

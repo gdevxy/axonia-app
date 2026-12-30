@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 /**
  * The page frame's own width, centred in whatever room the page gives it. The controls, the
  * timeline, the month nav, the weekday row and the grid all take it, so the page reads as one block
@@ -8,15 +6,12 @@ import type { CSSProperties } from "react";
 export const CALENDAR_BLOCK = "mx-auto w-full max-w-[1200px]";
 
 /**
- * How many week rows the shown month has, published to the grid's own cells so each can work out
- * how tall it may be. February can have four, most months five, and a month that starts on a Sunday
- * six: dividing the window by a fixed six would leave a third of a short month as empty air.
- *
- * The reading half of this lives in `DayCell`, which is where a cell's minimum height is set.
+ * The grid takes what the window has left under it, shared evenly by its weeks, so a month is seen
+ * whole. It is a minimum: weeks with more sessions than fit still grow. The room is the page above
+ * the grid and the gap below it, and on a tablet the bar of tabs as well.
  */
-export function weekRowsVar(cellCount: number): CSSProperties {
-  return { "--calendar-rows": String(cellCount / 7) } as CSSProperties;
-}
+export const MONTH_FILLS_WINDOW =
+  "md:auto-rows-fr md:min-h-[max(26rem,calc(100dvh_-_var(--notice-room,0px)_-_var(--around-month)))] md:[--around-month:25rem] lg:[--around-month:18.25rem] lg:-mb-12";
 
 /** Half the grid, plus the gutter between it and the panel. */
 const HALF_PLUS_GUTTER = 616;

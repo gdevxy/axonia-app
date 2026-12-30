@@ -1,3 +1,9 @@
+import type { CSSProperties } from "react";
+
+import {
+  type StrandPlace,
+  useStrandPaint,
+} from "@/components/woven/strand-paint";
 import {
   joinPhase,
   nextPhaseChange,
@@ -23,17 +29,19 @@ export function chipHref(entry: ScheduleEntry, slug: string): string | null {
   return null;
 }
 
+const ACCENT = { "--strand": "var(--primary)" } as CSSProperties;
+
+const LIT =
+  "border-strand/50 bg-[linear-gradient(100deg,color-mix(in_srgb,var(--strand)_30%,var(--surface)),color-mix(in_srgb,var(--strand)_10%,var(--surface)))] text-foreground";
+
 function chipClass(entry: ScheduleEntry): string {
   if (entry.virtual)
-    return "border-l-2 border-dashed border-primary bg-primary/5 text-muted-foreground";
-  if (entry.status === "HELD")
-    return "border-l-2 border-border-strong bg-surface-sunken text-muted-foreground";
-  if (entry.status === "CANCELLED") return "text-muted-foreground opacity-50";
+    return "border-dashed border-strand/60 bg-surface text-muted-foreground";
+  if (entry.status === "CANCELLED")
+    return "border-transparent text-muted-foreground opacity-50";
   if (entry.status === "SKIPPED")
-    return "text-muted-foreground line-through opacity-60";
-  return entry.seriesId === null
-    ? "border-l-2 border-secondary bg-secondary/15 text-foreground"
-    : "border-l-2 border-primary bg-primary/15 text-foreground";
+    return "border-transparent text-muted-foreground line-through opacity-60";
+  return LIT;
 }
 
 function ChipBody({
@@ -57,15 +65,17 @@ function ChipBody({
           className="size-1.5 shrink-0 rounded-full bg-current motion-safe:animate-[signal-pulse_2.2s_ease-out_infinite]"
         />
       )}
-      {!live && time !== null && (
-        <span
-          data-testid="chip-time"
-          className="text-muted-foreground shrink-0 tabular-nums"
-        >
-          {time}
-        </span>
-      )}
-      <span className="line-clamp-2 min-w-0 break-words">{label}</span>
+      <span className="tall:line-clamp-3 line-clamp-2 min-w-0 font-medium break-words">
+        {!live && time !== null && (
+          <span
+            data-testid="chip-time"
+            className="text-muted-foreground tall:block mr-1.5 font-normal tabular-nums"
+          >
+            {time}
+          </span>
+        )}
+        <span>{label}</span>
+      </span>
       {nextUp && (
         <span data-testid="chip-next-up" className="sr-only">
           Up next
@@ -87,6 +97,8 @@ function disclosureProps(
 
 export interface ChipProps {
   entry: ScheduleEntry;
+  /** The subject the session is most about, which colours the chip. */
+  strand?: StrandPlace | null;
   selected?: boolean;
   nextUp?: boolean;
   /** The id of the panel this chip opens, so the button states what it controls and whether it is
@@ -113,8 +125,27 @@ function useLivePhase(entry: ScheduleEntry): boolean {
   return live;
 }
 
+function chipLook(
+  {
+    entry,
+    selected = false,
+    nextUp = false,
+  }: Pick<ChipProps, "entry" | "selected" | "nextUp">,
+  pressable: boolean,
+): string {
+  return cn(
+    "tall:py-1.5 flex w-full items-center gap-x-1.5 overflow-hidden rounded-xl border px-2 py-0.5 text-left text-sm leading-[1.3]",
+    chipClass(entry),
+    nextUp &&
+      "border-strand shadow-[0_0_1.25rem_color-mix(in_srgb,var(--strand)_45%,transparent)]",
+    selected && "ring-primary ring-2",
+    pressable && "hover:border-strand cursor-pointer",
+  );
+}
+
 export function Chip({
   entry,
+  strand = null,
   selected = false,
   nextUp = false,
   panelId,
@@ -123,22 +154,20 @@ export function Chip({
 }: Readonly<ChipProps>) {
   const label = entry.displayTitle;
   const live = useLivePhase(entry);
-
-  const className = cn(
-    "flex w-full flex-wrap items-center gap-x-1.5 overflow-hidden rounded-sm px-1.5 py-1 text-left text-sm leading-snug",
-    chipClass(entry),
-    nextUp && "ring-primary/60 ring-1",
-    selected && "ring-primary ring-2",
-    (onSelect ?? onOpen) && "cursor-pointer hover:opacity-80",
+  const paint = useStrandPaint();
+  const style = strand === null ? ACCENT : paint(strand).style;
+  const onPress = onSelect ?? onOpen;
+  const className = chipLook(
+    { entry, selected, nextUp },
+    onPress !== undefined,
   );
-
   const body = (
     <ChipBody entry={entry} label={label} live={live} nextUp={nextUp} />
   );
 
-  if (onSelect === undefined && onOpen === undefined) {
+  if (onPress === undefined) {
     return (
-      <span className={className} title={label}>
+      <span className={className} style={style} title={label}>
         {body}
       </span>
     );
@@ -152,7 +181,8 @@ export function Chip({
       {...disclosureProps(panelId, selected)}
       title={label}
       className={className}
-      onClick={onSelect ?? onOpen}
+      style={style}
+      onClick={onPress}
       onDoubleClick={onOpen}
     >
       {body}

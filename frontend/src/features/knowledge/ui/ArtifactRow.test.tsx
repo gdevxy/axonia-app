@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { strandColor } from "@/components/nerve/spectrum";
 import type { Artifact } from "@/features/knowledge/domain/artifact";
 import { ArtifactRow } from "@/features/knowledge/ui/ArtifactRow";
 import {
@@ -199,9 +200,9 @@ describe("ArtifactRow", () => {
     );
 
     // then
-    expect(
-      container.querySelector('article > [aria-hidden][style*="background"]'),
-    ).toBeInTheDocument();
+    expect(container.querySelector("article")).toHaveStyle({
+      "--strand": strandColor(1, 4, false),
+    });
   });
 
   it("registers the contributor avatar as the credit target", () => {

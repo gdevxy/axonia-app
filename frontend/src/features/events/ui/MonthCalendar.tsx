@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { LoadFailed } from "@/components/patterns/LoadFailed";
 import { useMorphNavigate } from "@/components/patterns/morph/use-morph-navigate";
+import { ThreadField } from "@/components/woven/ThreadField";
 import { useReadySession } from "@/features/events/api/use-ready-session";
 import { useSchedule } from "@/features/events/api/use-schedule";
 import { useScheduleActivity } from "@/features/events/api/use-schedule-activity";
@@ -21,8 +22,8 @@ import {
 } from "@/features/events/domain/schedule-position";
 import {
   CALENDAR_BLOCK,
+  MONTH_FILLS_WINDOW,
   PANEL_LEFT,
-  weekRowsVar,
 } from "@/features/events/ui/calendar-layout";
 import { CalendarDndProvider } from "@/features/events/ui/CalendarDnd";
 import { DayCell } from "@/features/events/ui/DayCell";
@@ -30,6 +31,7 @@ import {
   DayDetail,
   SelectedSessionPanel,
 } from "@/features/events/ui/DayDetail";
+import { useMonthThreads } from "@/features/events/ui/month-threads";
 import { MonthNav } from "@/features/events/ui/MonthNav";
 import { queryItems } from "@/features/events/ui/page-items";
 import { longDayLabel } from "@/features/events/ui/schedule-dates";
@@ -156,6 +158,7 @@ export function MonthCalendar({
     return showsToday ? nextUpEntry(entries) : null;
   }
   const nextUp = nextUpFor();
+  const { strandOf, threads } = useMonthThreads(slug, cells, byDate);
 
   return (
     <div data-testid="month-calendar" className="flex flex-col gap-3">
@@ -184,38 +187,40 @@ export function MonthCalendar({
 
       <div className="relative">
         <CalendarGrid slug={slug} canManage={canManage}>
-          <div
-            style={weekRowsVar(cells.length)}
-            className={cn(
-              "bg-border border-border grid grid-cols-7 gap-px overflow-hidden rounded-lg border",
-              CALENDAR_BLOCK,
-            )}
-          >
-            {cells.map((cell) => (
-              <DayCell
-                key={cell.isoDate}
-                cell={cell}
-                entries={byDate.get(cell.isoDate) ?? []}
-                isToday={cell.isoDate === today}
-                selected={selectedDate === cell.isoDate}
-                highlighted={highlightedDate === cell.isoDate}
-                dayLabel={longDayLabel(cell.isoDate, true)}
-                onSelectDay={() => selectDay(cell)}
-                canManage={canManage}
-                nextUpEntry={nextUp}
-                panelId={selection.desktopPanelId}
-                onOpen={openEntry}
-                onSelect={(entry) => selection.select(entry, "desktop")}
-                {...selectionProps(selection.selectedKey)}
-                {...(contextEnabled
-                  ? {
-                      onContextMenu: (target, x, y) =>
-                        setMenu({ target, x, y }),
-                    }
-                  : {})}
-              />
-            ))}
-          </div>
+          <ThreadField over threads={threads} className={CALENDAR_BLOCK}>
+            <div
+              className={cn(
+                "bg-border border-border grid grid-cols-7 gap-px overflow-hidden rounded-lg border",
+                MONTH_FILLS_WINDOW,
+              )}
+            >
+              {cells.map((cell) => (
+                <DayCell
+                  key={cell.isoDate}
+                  cell={cell}
+                  entries={byDate.get(cell.isoDate) ?? []}
+                  isToday={cell.isoDate === today}
+                  selected={selectedDate === cell.isoDate}
+                  highlighted={highlightedDate === cell.isoDate}
+                  dayLabel={longDayLabel(cell.isoDate, true)}
+                  onSelectDay={() => selectDay(cell)}
+                  canManage={canManage}
+                  nextUpEntry={nextUp}
+                  strandOf={strandOf}
+                  panelId={selection.desktopPanelId}
+                  onOpen={openEntry}
+                  onSelect={(entry) => selection.select(entry, "desktop")}
+                  {...selectionProps(selection.selectedKey)}
+                  {...(contextEnabled
+                    ? {
+                        onContextMenu: (target, x, y) =>
+                          setMenu({ target, x, y }),
+                      }
+                    : {})}
+                />
+              ))}
+            </div>
+          </ThreadField>
         </CalendarGrid>
 
         {selection.entry !== null && (

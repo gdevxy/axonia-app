@@ -92,7 +92,7 @@ describe("travelling through a guild's sessions", () => {
     expect(await heading("Hooks")).toBeInTheDocument();
     expect(line).toHaveAttribute(
       "aria-valuetext",
-      expect.stringContaining("Jan 10, 2026"),
+      expect.stringContaining("10 Jan 2026"),
     );
   });
 

@@ -16,6 +16,9 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("@/features/events/api/use-topics", () => ({ useTopics: vi.fn() }));
 vi.mock("@/features/identity/api/use-users", () => ({ useUsers: vi.fn() }));
+vi.mock("@/features/strands/api/use-strand-of-tags", () => ({
+  useStrandOfTags: () => () => null,
+}));
 vi.mock("@/features/events/ui/TopicRow", () => ({
   TopicRow: ({
     topic,

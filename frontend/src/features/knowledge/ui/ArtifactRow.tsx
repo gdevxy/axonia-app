@@ -4,11 +4,13 @@ import { Link } from "react-router-dom";
 
 import { MemberAvatar } from "@/components/patterns/MemberAvatar";
 import { TagChips } from "@/components/ui/TagChips";
+import { Knot } from "@/components/woven/Knot";
+import { useStrandPaint } from "@/components/woven/strand-paint";
 import type { Artifact } from "@/features/knowledge/domain/artifact";
+import { artifactKnot } from "@/features/knowledge/ui/artifact-knot";
 import { ArtifactLink } from "@/features/knowledge/ui/ArtifactLink";
 import { TypeIcon } from "@/features/knowledge/ui/type-visual";
 import { useCreditTarget } from "@/features/recognition/ui/credit-targets";
-import { StrandMark } from "@/features/strands/ui/StrandMark";
 import { relativeTime } from "@/lib/period";
 import { useNow } from "@/lib/use-wake-at";
 import { userHue } from "@/lib/user-hue";
@@ -41,7 +43,7 @@ interface Props {
   typeIcon?: string | null;
   /** The artifact type's stored accent color; falls back to the hashed hue. */
   typeAccent?: string | null;
-  /** The subject the artifact belongs to, which colours the row's edge. */
+  /** The subject the artifact belongs to, which colours the row. */
   strand?: { index: number; count: number } | null;
 }
 
@@ -105,21 +107,37 @@ export function ArtifactRow({
 }: Readonly<Props>) {
   const person = contributorOf(contributor, artifact.contributorUserId);
   const now = useNow();
+  const paint = useStrandPaint();
   const avatarRef = useCreditTarget(
     { contributionType: "ARTIFACT_CAPTURED", contributionId: artifact.id },
     artifact.contributorUserId,
   );
 
   return (
-    <article className="group flex gap-4 py-6 md:gap-5">
-      <StrandMark strand={strand} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5 md:flex-row md:gap-8">
+    <article
+      style={paint(strand).style}
+      className="group grid grid-cols-[auto_minmax(0,1fr)] gap-3 md:gap-9"
+    >
+      <Knot
+        name={artifactKnot(artifact.id)}
+        className="mt-3.5 size-11 md:mt-0 md:size-13 md:self-center"
+      >
+        <TypeIcon
+          typeId={artifact.typeId}
+          label={artifact.type}
+          icon={typeIcon}
+          accentColor={typeAccent}
+          size={22}
+          className="bg-transparent p-0"
+        />
+      </Knot>
+      <div className="woven-card woven-card-live flex min-w-0 flex-col gap-2.5 p-4 md:flex-row md:gap-8 md:px-6 md:py-5">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           <div>
             <ArtifactLink
               artifactId={artifact.id}
               url={artifact.url}
-              className="text-foreground hover:text-primary-ink text-xl font-semibold tracking-[-0.015em] underline-offset-4 hover:underline"
+              className="text-foreground hover:text-primary-ink text-xl font-semibold tracking-[-0.015em] wrap-anywhere underline-offset-4 hover:underline md:text-[1.375rem]"
             >
               {artifact.title}
               <OpenLinkGlyph />
@@ -127,15 +145,7 @@ export function ArtifactRow({
           </div>
 
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <TypeIcon
-                typeId={artifact.typeId}
-                label={artifact.type}
-                icon={typeIcon}
-                accentColor={typeAccent}
-                size={16}
-                className="bg-transparent p-0"
-              />
+            <span className="text-strand-ink font-semibold">
               {artifact.type}
             </span>
             <SourceLine slug={slug} artifact={artifact} text={provenanceText} />
@@ -167,7 +177,7 @@ export function ArtifactRow({
 
           {footnote}
         </div>
-        <div className="-my-1 -ml-2.5 flex flex-wrap items-center gap-1 md:-mr-2 md:ml-0 md:max-w-[45%] md:shrink-0 md:justify-end md:self-start">
+        <div className="-my-1 -ml-2.5 flex flex-wrap items-center gap-1 md:-mr-2 md:ml-0 md:max-w-[45%] md:shrink-0 md:justify-end md:self-center">
           {manageActions && (
             <div className="max-md:order-last">{manageActions}</div>
           )}

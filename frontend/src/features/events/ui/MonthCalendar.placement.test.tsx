@@ -14,6 +14,9 @@ vi.mock(
   "@/features/events/api/use-ready-session",
   () => import("@/test/ready-session"),
 );
+vi.mock("@/features/strands/api/use-strands", () => ({
+  useStrands: () => ({ data: undefined }),
+}));
 vi.mock("@/features/events/api/use-schedule", () => ({ useSchedule: vi.fn() }));
 vi.mock("@/features/events/api/use-schedule-activity", () => ({
   useScheduleActivity: vi.fn(),

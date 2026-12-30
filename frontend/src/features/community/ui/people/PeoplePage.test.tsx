@@ -88,10 +88,8 @@ function renderPage() {
 
 const everyone = () =>
   screen.getAllByRole("listitem").map((item) => item.textContent ?? "");
-const entryOf = (name: string) => {
-  const register = screen.getByRole("region", { name: name.slice(0, 1) });
-  return within(register).getByText(name).closest("li") as HTMLElement;
-};
+const entryOf = (name: string) =>
+  screen.getByText(name).closest("li") as HTMLElement;
 
 let user: ReturnType<typeof userEvent.setup>;
 
@@ -107,7 +105,7 @@ beforeEach(() => {
 });
 
 describe("PeoplePage", () => {
-  it("counts the people and lists them under their letters", () => {
+  it("counts the people and lists them by name", () => {
     // when
     renderPage();
 
@@ -116,10 +114,11 @@ describe("PeoplePage", () => {
       screen.getByRole("heading", { level: 1, name: "3 people" }),
     ).toBeVisible();
     expect(
-      screen
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual(["A", "B", "C"]);
+      within(screen.getByRole("region", { name: "Everyone" })).getAllByText(
+        /^(Ada Moreau|Bo Lind|Chloe Park)$/,
+      ),
+    ).toHaveLength(3);
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
     expect(
       screen.getByText("1 person to ask, 1 new face this month"),
     ).toBeVisible();
@@ -154,16 +153,6 @@ describe("PeoplePage", () => {
     );
   });
 
-  it("shows whoever joined lately above the register", () => {
-    // when
-    renderPage();
-
-    // then
-    const faces = screen.getByRole("region", { name: "New faces" });
-    expect(within(faces).getByText("Chloe Park")).toBeVisible();
-    expect(within(faces).queryByText("Ada Moreau")).not.toBeInTheDocument();
-  });
-
   it("lists people once while everybody is new", () => {
     // given
     given([chloe]);
@@ -172,9 +161,6 @@ describe("PeoplePage", () => {
     renderPage();
 
     // then
-    expect(
-      screen.queryByRole("region", { name: "New faces" }),
-    ).not.toBeInTheDocument();
     expect(screen.getAllByText("Chloe Park")).toHaveLength(1);
   });
 

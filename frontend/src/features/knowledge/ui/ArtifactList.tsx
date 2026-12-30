@@ -3,10 +3,14 @@ import { useEffect, useRef } from "react";
 
 import { EmptyState } from "@/components/patterns/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useStrandPaint } from "@/components/woven/strand-paint";
+import { ThreadField } from "@/components/woven/ThreadField";
+import { trunkThread } from "@/components/woven/trunk";
 import { SaveAction } from "@/features/bookmarks/ui/SaveAction";
 import { useUsers } from "@/features/identity/api/use-users";
 import { useArtifactTypes } from "@/features/knowledge/api/use-artifact-types";
 import type { Artifact } from "@/features/knowledge/domain/artifact";
+import { artifactKnot } from "@/features/knowledge/ui/artifact-knot";
 import type { RowContributor } from "@/features/knowledge/ui/ArtifactRow";
 import { ArtifactRow } from "@/features/knowledge/ui/ArtifactRow";
 import { provenanceText } from "@/features/knowledge/ui/provenance-text";
@@ -99,6 +103,7 @@ export function ArtifactList({
   );
 
   const strandOf = useStrandOfTags(slug);
+  const paint = useStrandPaint();
 
   const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -138,56 +143,63 @@ export function ArtifactList({
   if (artifacts.length === 0) {
     return <EmptyLibrary isFiltered={isFiltered} empty={empty} />;
   }
+  const threads = artifacts.map(({ id, tags }, place) =>
+    trunkThread(artifactKnot(id), place, paint(strandOf(tags))),
+  );
   return (
-    <ul
-      aria-busy={isRefreshing}
-      className={cn(
-        "border-border divide-border divide-y border-y transition-opacity",
-        isRefreshing && "opacity-60",
-      )}
-    >
-      {artifacts.map((artifact) => {
-        const contributor = contributorFor(artifact);
-        const provenance = artifact.provenance
-          ? provenanceText(artifact.provenance)
-          : undefined;
-        const type = typeById.get(artifact.typeId);
-        return (
-          <li
-            key={artifact.id}
-            ref={artifact.id === focusedId ? focusRef : undefined}
-            className={cn(
-              artifact.id === focusedId &&
-                "ring-primary ring-offset-background rounded-md ring-2 ring-offset-8 motion-safe:animate-[resource-in_0.35s_ease]",
-            )}
-          >
-            <ArtifactRow
-              slug={slug}
-              artifact={artifact}
-              strand={strandOf(artifact.tags)}
-              {...(type
-                ? { typeIcon: type.icon, typeAccent: type.accentColor }
-                : {})}
-              {...(contributor ? { contributor } : {})}
-              {...(provenance !== undefined
-                ? { provenanceText: provenance }
-                : {})}
-              {...(onTagClick ? { onTagClick } : {})}
-              actions={
-                <>
-                  {renderArtifactActions?.(artifact)}
-                  <SaveAction target={{ kind: "artifact", id: artifact.id }} />
-                </>
-              }
-              {...slotsFor(artifact, {
-                reactions: renderArtifactReactions,
-                manageActions: renderArtifactManageActions,
-                footnote: renderArtifactFootnote,
-              })}
-            />
-          </li>
-        );
-      })}
-    </ul>
+    <ThreadField threads={threads}>
+      <ul
+        aria-busy={isRefreshing}
+        className={cn(
+          "grid gap-4 transition-opacity",
+          isRefreshing && "opacity-60",
+        )}
+      >
+        {artifacts.map((artifact) => {
+          const contributor = contributorFor(artifact);
+          const provenance = artifact.provenance
+            ? provenanceText(artifact.provenance)
+            : undefined;
+          const type = typeById.get(artifact.typeId);
+          return (
+            <li
+              key={artifact.id}
+              ref={artifact.id === focusedId ? focusRef : undefined}
+              className={cn(
+                artifact.id === focusedId &&
+                  "ring-primary ring-offset-background rounded-3xl ring-2 ring-offset-4 motion-safe:animate-[resource-in_0.35s_ease]",
+              )}
+            >
+              <ArtifactRow
+                slug={slug}
+                artifact={artifact}
+                strand={strandOf(artifact.tags)}
+                {...(type
+                  ? { typeIcon: type.icon, typeAccent: type.accentColor }
+                  : {})}
+                {...(contributor ? { contributor } : {})}
+                {...(provenance !== undefined
+                  ? { provenanceText: provenance }
+                  : {})}
+                {...(onTagClick ? { onTagClick } : {})}
+                actions={
+                  <>
+                    {renderArtifactActions?.(artifact)}
+                    <SaveAction
+                      target={{ kind: "artifact", id: artifact.id }}
+                    />
+                  </>
+                }
+                {...slotsFor(artifact, {
+                  reactions: renderArtifactReactions,
+                  manageActions: renderArtifactManageActions,
+                  footnote: renderArtifactFootnote,
+                })}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </ThreadField>
   );
 }
