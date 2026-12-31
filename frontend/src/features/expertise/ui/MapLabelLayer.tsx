@@ -1,7 +1,7 @@
 import { isLit } from "@/features/expertise/ui/map-highlight";
 import type { PlacedLabel } from "@/features/expertise/ui/map-labels-placement";
 
-/** A word over a drawing has no background to sit on: an area's colour, a summit and open water all pass under it. */
+/** A word over a drawing has no background to sit on: any band's colour passes under it. */
 const OUTLINE =
   "[text-shadow:0_1px_3px_var(--map-halo),0_0_2px_var(--map-halo)]";
 

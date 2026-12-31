@@ -15,6 +15,8 @@ import { useIsDarkTheme } from "@/theme/use-is-dark-theme";
 const DAY = { day: "numeric", month: "short", year: "numeric" } as const;
 const FIRST = "scrubber-first";
 const LAST = "scrubber-last";
+/** With more sessions than this the dots stand too close for a ring and a glow around each. */
+const ROOMY = 24;
 const SMALLEST_DOT = 0.5;
 const DOT_PER_TALK = 0.1875;
 const LARGEST_DOT = 1.375;
@@ -64,6 +66,7 @@ const Knots = memo(function Knots({
   travel: Pick<SessionTravel, "place" | "current">;
 }>) {
   const dark = useIsDarkTheme();
+  const isCrowded = stops.length > ROOMY;
   return (
     <div aria-hidden className="flex h-9 items-center">
       {stops.map((stop, place) => (
@@ -72,13 +75,15 @@ const Knots = memo(function Knots({
           className="flex min-w-0 flex-1 justify-center"
         >
           <span
-            data-stop={place < current ? "held" : "ahead"}
             style={dotStyle(stop, strandCount, dark)}
             className={cn(
-              "ring-background aspect-square rounded-full ring-3 transition-[scale,box-shadow] duration-200",
+              "ring-background aspect-square rounded-full transition-[scale,box-shadow] duration-200",
+              isCrowded ? "ring-1" : "ring-3",
+              place > current && "opacity-55",
               stop.talks.length === 0
                 ? "border-control-edge bg-background border-2"
-                : "shadow-[0_0_0.875rem_color-mix(in_srgb,var(--strand)_65%,transparent)]",
+                : !isCrowded &&
+                    "shadow-[0_0_0.875rem_color-mix(in_srgb,var(--strand)_65%,transparent)]",
               place === shown &&
                 "outline-foreground scale-125 outline-2 outline-offset-3",
             )}

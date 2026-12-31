@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
@@ -26,13 +26,13 @@ const ENTRY: ScheduleEntry = {
   sections: [],
 };
 
-function setup(arriving?: boolean) {
+function setup(arriving?: boolean, entry = ENTRY) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <ul>
           <MemoryRow
-            memory={{ entry: ENTRY, traces: NO_TRACES }}
+            memory={{ entry, traces: NO_TRACES }}
             label="Frontend Dojo"
             href="/s/7"
             todayIso="2026-01-06T00:00:00.000Z"
@@ -53,6 +53,21 @@ describe("MemoryRow", () => {
     // then
     expect(screen.getAllByText(/Fri/).length).toBeGreaterThan(0);
     expect(screen.getByText("4 days ago")).toBeInTheDocument();
+  });
+
+  it("marks only a session known to have been held as held", () => {
+    // given
+    const markOf = (row: HTMLElement) =>
+      row.querySelector("[data-knot] svg")?.outerHTML;
+    const held = markOf(setup());
+    cleanup();
+
+    // when
+    const actual = markOf(setup(false, { ...ENTRY, status: "SCHEDULED" }));
+
+    // then
+    expect(actual).toBeDefined();
+    expect(actual).not.toBe(held);
   });
 
   it("carries the entry instant as data-at", () => {

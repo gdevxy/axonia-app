@@ -43,6 +43,7 @@ const knotOf = ({ spot, reach }: NamedSpot): Taken => ({
 export function namesWithRoom(names: readonly NamedSpot[]): boolean[] {
   const shown = names.map(() => false);
   const taken: Taken[] = [];
+  const knots = names.map(knotOf);
   const order = names
     .map((name, place) => ({ name, place }))
     .filter(
@@ -69,7 +70,7 @@ export function namesWithRoom(names: readonly NamedSpot[]): boolean[] {
     };
     const hidden = names.some(
       (other, at) =>
-        at !== place && other.over >= name.over && touches(box, knotOf(other)),
+        at !== place && other.over >= name.over && touches(box, knots[at]!),
     );
     if (hidden || taken.some((other) => touches(box, other))) continue;
     taken.push(box);

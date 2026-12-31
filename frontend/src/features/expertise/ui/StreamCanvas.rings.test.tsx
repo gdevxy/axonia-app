@@ -166,7 +166,7 @@ describe("StreamCanvas rings", () => {
     expect(centre.y).toBeLessThanOrEqual(band.upper[bin]! + 1e-3);
   });
 
-  it("draws a ring only where the bands are, as the globe draws one only on its ground", () => {
+  it("draws a ring only where the bands are", () => {
     echoing();
     const bands = drawn(THREE.Mesh);
     const rings = drawn(THREE.LineLoop);

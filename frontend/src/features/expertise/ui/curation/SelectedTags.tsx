@@ -76,6 +76,13 @@ function MergeInto({
 }: Readonly<
   { tags: readonly BoardTag[] } & Pick<SelectionActions, "onMerge">
 >) {
+  const names = mergeNames(tags);
+  if (names.length === 0)
+    return (
+      <span className="text-muted-foreground px-2 text-sm">
+        Split the merged ones first
+      </span>
+    );
   return (
     <MenuButton
       label="Merge into one tag"
@@ -88,7 +95,7 @@ function MergeInto({
       className={MENU}
       onAction={(key) => onMerge(String(key))}
     >
-      {mergeNames(tags).map((name) => (
+      {names.map((name) => (
         <MenuItem key={name} id={name}>
           {name}
         </MenuItem>
@@ -158,12 +165,12 @@ export function SelectedTags({
       aria-label="Picked tags"
       className="border-border-strong bg-surface sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto mt-8 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-3xl border py-2 pr-2 pl-5 shadow-lg motion-safe:animate-[resource-in_0.2s_ease] lg:bottom-6"
     >
-      <span
-        role="status"
-        className="text-foreground mr-2 max-w-60 truncate font-semibold"
-      >
+      <span className="text-foreground mr-2 max-w-60 truncate font-semibold">
         {isOne ? first.name : `${tags.length} tags`}
       </span>
+      <kbd className="border-border text-muted-foreground hidden rounded border px-1.5 text-sm group-has-[[data-tag]:focus-visible]/board:inline">
+        A
+      </kbd>
       <PutIn
         subjects={subjects}
         isHeld={isHeld}

@@ -2,7 +2,7 @@ import type { MapPalette } from "@/features/expertise/ui/map-colour";
 
 /** Tokens rather than constants, because the two themes want opposite things of the same colours. */
 const TOKENS = [
-  "--map-summit",
+  "--map-ring",
   "--map-muted",
   "--map-glyph",
   "--map-glyph-rim",
@@ -13,7 +13,7 @@ const TOKENS = [
 
 /** The dark theme's own values, substituted where the cascade has not painted yet or under a test with none at all. */
 const UNTHEMED: Record<(typeof TOKENS)[number], string> = {
-  "--map-summit": "#ffffff",
+  "--map-ring": "#ffffff",
   "--map-muted": "#605a74",
   "--map-glyph": "#f4f1fb",
   "--map-glyph-rim": "#0b0812",
@@ -30,7 +30,7 @@ export function mapPalette(): MapPalette {
   };
 
   return {
-    summit: read("--map-summit"),
+    ring: read("--map-ring"),
     muted: read("--map-muted"),
     glyph: [read("--map-glyph"), read("--map-glyph-rim")],
     chosen: read("--primary"),

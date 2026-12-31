@@ -1,7 +1,11 @@
 import { memo } from "react";
 
 import type { Memory } from "@/features/events/domain/memory";
-import { agoLabel, shortAgoLabel } from "@/features/events/domain/memory";
+import {
+  agoLabel,
+  isAwaitingAnswer,
+  shortAgoLabel,
+} from "@/features/events/domain/memory";
 import { entryDayIso } from "@/features/events/domain/occurrence-day";
 import { MemoryCard } from "@/features/events/ui/timeline/MemoryCard";
 import { RailKnot } from "@/features/events/ui/timeline/RailKnot";
@@ -54,7 +58,10 @@ function MemoryRowView({
           />
         )}
       </div>
-      <RailKnot name={entryKnot(entry)} stop="held" />
+      <RailKnot
+        name={entryKnot(entry)}
+        stop={isAwaitingAnswer(entry) ? "planned" : "held"}
+      />
       <MemoryCard
         memory={memory}
         label={label}

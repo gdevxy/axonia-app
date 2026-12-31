@@ -63,6 +63,7 @@ function DraggableChip({
     <div
       ref={setNodeRef}
       style={style}
+      data-dragging={isDragging || undefined}
       className={cn("cursor-grab touch-none", isDragging && "opacity-50")}
       {...listeners}
     >
@@ -171,7 +172,7 @@ export function DayCell({
             <div
               key={entryKey(entry, cell.isoDate, idx)}
               data-knot={entryKnot(entry)}
-              className="relative z-10"
+              className="relative z-10 has-[[data-dragging]]:z-20"
               onContextMenu={
                 onContextMenu
                   ? (e) => {

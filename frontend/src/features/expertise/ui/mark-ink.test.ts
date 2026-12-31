@@ -9,7 +9,7 @@ import { chosenInk, markInk, setBack } from "@/features/expertise/ui/mark-ink";
 
 /** The two themes run the same ramp in opposite directions, so which way round the pair goes is the theme's. */
 const DARK: MapPalette = {
-  summit: "#ffffff",
+  ring: "#ffffff",
   muted: "#605a74",
   glyph: ["#f4f1fb", "#0b0812"],
   chosen: "#ff5c97",

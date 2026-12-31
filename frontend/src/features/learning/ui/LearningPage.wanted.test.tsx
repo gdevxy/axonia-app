@@ -2,7 +2,10 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useLearners } from "@/features/learning/api/use-learning";
+import {
+  useAddIntent,
+  useLearners,
+} from "@/features/learning/api/use-learning";
 import {
   learners,
   page,
@@ -147,6 +150,53 @@ describe("LearningPage wanted areas", () => {
     // then
     expect(screen.getByTestId("location")).toBeEmptyDOMElement();
     expect(name).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("lets the reader be the first to want the area a link names", async () => {
+    // given
+    const mutate = vi.fn();
+    page({ member: true, wanted: [wantedArea("kafka")] });
+    vi.mocked(useAddIntent).mockReturnValue({
+      mutate,
+      isPending: false,
+    } as never);
+    renderPage("?area=flink");
+
+    // when
+    await userEvent.click(
+      screen.getByRole("button", { name: "Learn it: flink" }),
+    );
+
+    // then
+    expect(mutate.mock.calls[0]?.[0]).toBe("flink");
+  });
+
+  it("offers nothing to put on the list to somebody who is no member", () => {
+    // given
+    page({ member: false, wanted: [wantedArea("kafka")] });
+
+    // when
+    renderPage("?area=flink");
+
+    // then
+    expect(
+      screen.queryByRole("region", { name: "flink" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("brings the area a link names into view", () => {
+    // given
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    page({ wanted: [wantedArea("kafka"), wantedArea("flink")] });
+
+    // when
+    renderPage("?area=flink");
+
+    // then
+    expect(scrolled.mock.contexts).toEqual([
+      screen.getByRole("listitem", { name: "flink" }),
+    ]);
   });
 
   it("says so when nothing is wanted yet", () => {

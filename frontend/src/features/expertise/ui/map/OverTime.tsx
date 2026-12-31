@@ -5,7 +5,6 @@ import {
   useCallback,
   useMemo,
   useRef,
-  useState,
 } from "react";
 
 import { strandHex } from "@/components/nerve/spectrum";
@@ -14,8 +13,8 @@ import type {
   TopicNode,
 } from "@/features/expertise/domain/expertise";
 import {
-  authorOf,
   labelsFor,
+  peopleOf,
 } from "@/features/expertise/ui/contribution-labels";
 import {
   nearestMark,
@@ -26,7 +25,6 @@ import {
   type PlacedContribution,
 } from "@/features/expertise/ui/contribution-placement";
 import { ContributionOverlay } from "@/features/expertise/ui/ContributionOverlay";
-import { ContributionStrip } from "@/features/expertise/ui/ContributionStrip";
 import type { TermSearch } from "@/features/expertise/ui/map/use-map-search";
 import { useStreamPan } from "@/features/expertise/ui/map/use-stream-pan";
 import { useStreamScene } from "@/features/expertise/ui/map/use-stream-scene";
@@ -59,6 +57,8 @@ interface Props {
   search: TermSearch;
   zoom: number;
   onZoomBy: (factor: number) => void;
+  selectedId: number | null;
+  onSelect: (signalId: number | null) => void;
 }
 
 /** Everything held and shared, as bands of its subjects from the first day to the last. */
@@ -66,41 +66,19 @@ export function OverTime(props: Readonly<Props>) {
   const box = useRef<HTMLDivElement>(null);
   const size = useGraphSize(box);
   const { topics, groups, contributions } = props;
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const items = useMemo(() => contributions?.items ?? [], [contributions]);
-  const people = useMemo(
-    () => new Map((contributions?.people ?? []).map((p) => [p.userId, p])),
+  const marks = useMemo(
+    () => placeContributions(contributions?.items ?? [], topics, groups),
+    [contributions, topics, groups],
+  );
+  const labels = useMemo(
+    () => labelsFor(contributions?.items ?? [], peopleOf(contributions)),
     [contributions],
   );
-  const marks = useMemo(
-    () => placeContributions(items, topics, groups),
-    [items, topics, groups],
-  );
-  const labels = useMemo(() => labelsFor(items, people), [items, people]);
-  const selected = items.find((c) => c.signalId === selectedId) ?? null;
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div ref={box} className="relative min-h-0 flex-1">
-        {size !== null && (
-          <Stream
-            {...props}
-            size={size}
-            marks={marks}
-            labels={labels}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
-        )}
-      </div>
-      {contributions?.truncated === true && (
-        <p className="text-muted-foreground text-sm">
-          Showing the most recent 5,000 contributions
-        </p>
+    <div ref={box} className="relative h-full">
+      {size !== null && contributions !== undefined && (
+        <Stream {...props} size={size} marks={marks} labels={labels} />
       )}
-      <ContributionStrip
-        contribution={selected}
-        author={authorOf(selected, people)}
-      />
     </div>
   );
 }
@@ -121,8 +99,6 @@ function Stream({
     size: GraphSize;
     marks: PlacedContribution[];
     labels: ReadonlyMap<number, string>;
-    selectedId: number | null;
-    onSelect: (signalId: number | null) => void;
   }
 >) {
   const dark = useIsDarkTheme();

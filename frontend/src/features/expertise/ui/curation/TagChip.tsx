@@ -1,8 +1,9 @@
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
+import { Merge } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { BoardTag } from "@/features/expertise/ui/curation/curation-board";
-import { tagDropId } from "@/features/expertise/ui/curation/drop";
+import { dropOn, tagDropId } from "@/features/expertise/ui/curation/drop";
 import { cn } from "@/lib/cn";
 
 const CHIP =
@@ -32,17 +33,25 @@ export function TagInHand({
   /** How many more travel along. */
   others: number;
 }>) {
+  const { over } = useDndContext();
+  const drop = dropOn(over === null ? null : String(over.id));
   return (
     <span
       className={cn(
         CHIP,
-        "bg-foreground text-background cursor-grabbing border-transparent shadow-lg",
+        "bg-foreground text-background w-max max-w-96 cursor-grabbing border-transparent shadow-lg",
       )}
     >
       <ChipWords tag={tag}>
         {others > 0 && (
           <span className="bg-background text-foreground -mr-1.5 rounded-full px-2 text-sm font-semibold">
             {others + 1}
+          </span>
+        )}
+        {drop?.kind === "merge" && (
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <Merge size={16} aria-hidden className="shrink-0" />
+            <span className="truncate">into {drop.into}</span>
           </span>
         )}
       </ChipWords>
@@ -66,6 +75,8 @@ export interface ChipState {
   readonly isQuiet: boolean;
   /** Its subject holds it, but the map has nothing to draw it by. */
   readonly isOffMap: boolean;
+  /** What is on the way may be merged into it. */
+  readonly takesMerge: boolean;
   /** Just took another tag in. */
   readonly isAbsorbing: boolean;
 }
@@ -84,7 +95,10 @@ export function TagChip({
 }>) {
   const id = tagDropId(tag.name);
   const { setNodeRef: setDragRef, listeners } = useDraggable({ id });
-  const { setNodeRef: setDropRef, isOver } = useDroppable({ id });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id,
+    disabled: !state.takesMerge,
+  });
   const { isSelected, isTravelling, isQuiet, isOffMap, isAbsorbing } = state;
   return (
     <button
@@ -96,11 +110,13 @@ export function TagChip({
       {...listeners}
       onClick={onToggle}
       onAnimationEnd={onAbsorbed}
+      data-tag={tag.name}
       aria-pressed={isSelected}
+      aria-keyshortcuts={isSelected ? "a" : undefined}
       aria-label={chipLabel(tag, isOffMap)}
       className={cn(
         CHIP,
-        "focus-visible:ring-focus-ring focus-visible:ring-offset-background hover:border-foreground cursor-grab touch-manipulation transition-[color,background-color,border-color,opacity] outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-offset-2",
+        "focus-visible:ring-focus-ring focus-visible:ring-offset-background hover:border-foreground relative cursor-grab touch-manipulation transition-[color,background-color,border-color,opacity] outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-offset-2",
         isSelected &&
           "bg-foreground text-background hover:border-foreground border-transparent",
         isOver && "outline-foreground outline-2 outline-offset-2",

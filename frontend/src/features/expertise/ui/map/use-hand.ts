@@ -59,10 +59,16 @@ export function useHand({ onDrag, onPinch, onHold, onTap }: Hand) {
         if (event.button !== 0) return;
         points.current.set(event.pointerId, pointOf(event));
         moved.current = points.current.size > 1;
+        if (moved.current) onHold?.(true);
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         const from = points.current.get(event.pointerId);
         if (from === undefined) return;
+        // A button let go outside the picture is never told, so a mouse that comes back without one has let go.
+        if (event.pointerType === "mouse" && event.buttons === 0) {
+          letGo(event);
+          return;
+        }
         const to = pointOf(event);
         const by = { x: to.x - from.x, y: to.y - from.y };
         if (!starts(event, by)) return;

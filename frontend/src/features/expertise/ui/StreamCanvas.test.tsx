@@ -129,7 +129,7 @@ describe("StreamCanvas", () => {
     expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
   });
 
-  /** A mark chosen here opens the same strip the terrain opens, so it has to be as findable here as it is there. */
+  /** A chosen mark opens a strip, so it has to be findable on the drawing. */
   it("paints the chosen mark in the map's chosen ink here too", () => {
     document.documentElement.style.setProperty("--primary", "#ff00aa");
 

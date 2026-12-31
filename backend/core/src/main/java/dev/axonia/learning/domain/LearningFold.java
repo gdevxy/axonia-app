@@ -28,22 +28,16 @@ public final class LearningFold {
     }
 
     /**
-     * One member's areas, each at the earliest date they stated any spelling of it, earliest first, with how many
-     * people other than the member are open to questions on it and the first of them, in the order given.
+     * One member's areas, each at the earliest date they stated any spelling of it, earliest first.
      */
-    public static List<HeldArea> held(List<LearningIntent> intents, CommunityAreas areas, AreaSupply supply) {
+    public static List<HeldArea> held(List<LearningIntent> intents, CommunityAreas areas) {
 
         var firstByArea = new HashMap<String, Instant>();
         for (var intent : intents) {
             firstByArea.merge(areas.canonicalOf(intent.tag()), intent.declaredAt(), EARLIER);
         }
-        return firstByArea.entrySet().stream().map(e -> heldArea(e.getKey(), e.getValue(), supply.openTo(e.getKey())))
+        return firstByArea.entrySet().stream().map(e -> new HeldArea(e.getKey(), e.getValue()))
                 .sorted(Comparator.comparing(HeldArea::declaredAt).thenComparing(HeldArea::tag)).toList();
-    }
-
-    private static HeldArea heldArea(String area, Instant declaredAt, List<MemberFace> others) {
-
-        return new HeldArea(area, declaredAt, others.size(), firstOf(others));
     }
 
     /**
@@ -80,7 +74,7 @@ public final class LearningFold {
     /** As many as a learning row shows. */
     public static <T> List<T> firstOf(List<T> people) {
 
-        return people.stream().limit(HeldArea.MAX_FACES).toList();
+        return people.stream().limit(WantedArea.MAX_FACES).toList();
     }
 
     /** Each member's areas as the community reads them, once each, sorted by name. */

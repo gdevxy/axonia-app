@@ -90,6 +90,29 @@ describe("useHand", () => {
     expect(onTap).not.toHaveBeenCalled();
   });
 
+  it("holds the picture as soon as the second finger lands", () => {
+    // when
+    hand(1).down(0, 0);
+    hand(2).down(100, 0);
+
+    // then
+    expect(onHold.mock.calls).toStrictEqual([[true]]);
+  });
+
+  it("lets go of a mouse whose button came up outside the picture", () => {
+    // given
+    const picture = screen.getByTestId("picture");
+    const mouse = { pointerId: 1, pointerType: "mouse", clientY: 0 };
+    fireEvent.pointerDown(picture, { ...mouse, button: 0, clientX: 0 });
+
+    // when
+    fireEvent.pointerMove(picture, { ...mouse, buttons: 0, clientX: 80 });
+
+    // then
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(onHold).toHaveBeenLastCalledWith(false);
+  });
+
   it("leaves alone a pointer that only passes over, and the other mouse buttons", () => {
     // given
     const { move, up } = hand();

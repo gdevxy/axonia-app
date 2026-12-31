@@ -42,7 +42,7 @@ export function useMapPick(
   { tags, clear }: Pick<TermSearch, "tags" | "clear">,
 ): MapPick {
   const [shown, setShown] = useState<Shown>("everything");
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const now = useNow();
   const groups = useMemo(
     () => groupsFor(topics, links, namedAreas),
@@ -52,6 +52,9 @@ export function useMapPick(
     () => ballGraphOf(topics, links, groups),
     [topics, links, groups],
   );
+  const chosenPlace = graph.knots.findIndex(({ id }) => id === picked);
+  // A tag merged or a subject renamed since it was picked is no longer there to say anything about.
+  const chosen = chosenPlace === -1 ? null : picked;
   const reading = useMemo(
     () => (shown === "everything" ? null : buildReading(shown, topics, now)),
     [shown, topics, now],
@@ -63,7 +66,6 @@ export function useMapPick(
       ? null
       : new Set(reading.rows.map(({ tag }) => tag));
   }, [tags, chosen, groups, reading]);
-  const chosenPlace = graph.knots.findIndex(({ id }) => id === chosen);
   const attention = useMemo(
     () =>
       tags === null && chosenPlace !== -1
@@ -73,7 +75,7 @@ export function useMapPick(
   );
   const choose = (knot: string | null) => {
     clear();
-    setChosen(knot);
+    setPicked(knot);
   };
   const show = (next: Shown) => {
     choose(null);

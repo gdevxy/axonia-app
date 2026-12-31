@@ -70,9 +70,8 @@ class LearningToolsTest {
 
         // given
         authenticateWithScopes("read");
-        when(learning.page("platform"))
-                .thenReturn(new LearningPage(true, false, 10, List.of(new HeldArea("kafka", EARLY, 0, List.of())),
-                        List.of(wanted("kafka", 4, 1), wanted("rust", 2, 0))));
+        when(learning.page("platform")).thenReturn(new LearningPage(true, false, 10,
+                List.of(new HeldArea("kafka", EARLY)), List.of(wanted("kafka", 4, 1), wanted("rust", 2, 0))));
 
         // when
         var actual = sut.demand("platform");
@@ -113,7 +112,7 @@ class LearningToolsTest {
 
         // given
         authenticateWithScopes("learning:declare");
-        when(learning.add("platform", "Kafka")).thenReturn(new HeldArea("kafka", EARLY, 0, List.of()));
+        when(learning.add("platform", "Kafka")).thenReturn(new HeldArea("kafka", EARLY));
 
         // when
         var actual = sut.add("platform", "Kafka");
@@ -204,8 +203,7 @@ class LearningToolsTest {
             case "learning.demand" ->
                 when(learning.page("platform")).thenReturn(new LearningPage(true, false, 10, List.of(), List.of()));
             case "learning.learners" -> when(learning.learners("platform", "kafka")).thenReturn(List.of());
-            case "learning.add" ->
-                when(learning.add("platform", "kafka")).thenReturn(new HeldArea("kafka", EARLY, 0, List.of()));
+            case "learning.add" -> when(learning.add("platform", "kafka")).thenReturn(new HeldArea("kafka", EARLY));
             default -> {
             }
         }

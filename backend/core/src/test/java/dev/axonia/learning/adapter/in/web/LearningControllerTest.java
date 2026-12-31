@@ -34,7 +34,7 @@ class LearningControllerTest extends ControllerTestSupport {
 
         // given
         when(learningService.page("platform"))
-                .thenReturn(new LearningPage(true, false, 10, List.of(new HeldArea("kafka", DECLARED_AT, 0, List.of())),
+                .thenReturn(new LearningPage(true, false, 10, List.of(new HeldArea("kafka", DECLARED_AT)),
                         List.of(WantedArea.builder().tag("kafka").learners(4)
                                 .learnerFaces(List.of(new MemberFace("ben", "Ben Adler", null))).canBeAsked(0)
                                 .openCount(1).open(List.of(new MemberFace("lea", "Lea Moser", null))).build())));
@@ -49,24 +49,6 @@ class LearningControllerTest extends ControllerTestSupport {
                  "wanted": [{"tag": "kafka", "learners": 4, "canBeAsked": 0,
                              "learnerFaces": [{"userId": "ben", "displayName": "Ben Adler"}],
                              "openCount": 1, "open": [{"userId": "lea", "displayName": "Lea Moser"}]}]}
-                """);
-    }
-
-    @Test
-    void mineJsonHasOpen() {
-
-        // given
-        when(learningService.page("platform")).thenReturn(new LearningPage(true, false, 10,
-                List.of(new HeldArea("kafka", DECLARED_AT, 1, List.of(new MemberFace("lea", "Lea Moser", null)))),
-                List.of()));
-
-        // when
-        var actual = mvc.get().uri("/axonia/communities/{slug}/learning", "platform").exchange();
-
-        // then
-        actual.assertThat().hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"mine": [{"tag": "kafka", "declaredAt": "2026-09-12T12:00:00Z", "openCount": 1,
-                           "open": [{"userId": "lea", "displayName": "Lea Moser", "avatarUrl": null}]}]}
                 """);
     }
 
@@ -91,7 +73,7 @@ class LearningControllerTest extends ControllerTestSupport {
     void addingReturnsTheAreaAndItsDate() {
 
         // given
-        when(learningService.add("platform", "Kafka")).thenReturn(new HeldArea("kafka", DECLARED_AT, 0, List.of()));
+        when(learningService.add("platform", "Kafka")).thenReturn(new HeldArea("kafka", DECLARED_AT));
 
         // when
         var actual = mvc.post().uri("/axonia/communities/{slug}/learning/intents", "platform")

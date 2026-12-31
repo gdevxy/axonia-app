@@ -161,19 +161,17 @@ describe("ExpertiseMap", () => {
     expect(panel()).toHaveTextContent("Nobody practises it yet");
   });
 
-  it("is one stop for the Tab key, with the arrows leading on", () => {
+  it("is one stop for the Tab key, with other keys leading on", () => {
     // given
     show();
     const all = within(knots()).getAllByRole("button");
     act(() => all[0]!.focus());
 
     // when
-    fireEvent.keyDown(all[0]!, { key: "ArrowLeft" });
+    fireEvent.keyDown(all[0]!, { key: "End" });
     const last = document.activeElement;
-    fireEvent.keyDown(last!, { key: "ArrowRight" });
+    fireEvent.keyDown(last!, { key: "Home" });
     const first = document.activeElement;
-    fireEvent.keyDown(first!, { key: "End" });
-    fireEvent.keyDown(document.activeElement!, { key: "Home" });
     fireEvent.keyDown(document.activeElement!, { key: "a" });
 
     // then

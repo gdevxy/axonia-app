@@ -4,15 +4,15 @@ import type { MapPalette } from "@/features/expertise/ui/map-colour";
 import { mapPalette } from "@/features/expertise/ui/map-palette";
 
 const TOKENS = [
-  "--map-summit",
+  "--map-ring",
   "--map-muted",
   "--map-glyph",
   "--map-glyph-rim",
   "--primary",
 ];
 
-const coloursOf = ({ summit, muted, glyph, chosen }: MapPalette) => [
-  summit,
+const coloursOf = ({ ring, muted, glyph, chosen }: MapPalette) => [
+  ring,
   muted,
   ...glyph,
   chosen,

@@ -9,7 +9,10 @@ import type { TopicMap } from "@/features/expertise/domain/expertise";
 import {
   type Board,
   type BoardTag,
+  canMergeInto,
   isFound,
+  movedWords,
+  pickedWords,
   subjectOf,
   tagsOnBoard,
 } from "@/features/expertise/ui/curation/curation-board";
@@ -28,6 +31,7 @@ import {
 import { TagInHand } from "@/features/expertise/ui/curation/TagChip";
 import { TagDrag } from "@/features/expertise/ui/curation/TagDrag";
 import type { TagHandling } from "@/features/expertise/ui/curation/TagPile";
+import { useBoardKeys } from "@/features/expertise/ui/curation/use-board-keys";
 import type { TagSelection } from "@/features/expertise/ui/curation/use-tag-selection";
 import { useStrands } from "@/features/strands/api/use-strands";
 
@@ -82,6 +86,7 @@ export function CurationBoard({
   const strandOf = useStrandOfSubject(slug);
   const paint = useStrandPaint();
   const move = useMoves(board, subjectActions);
+  const [moved, setMoved] = useState("");
 
   const all = tagsOnBoard(board);
   const picked = all.filter(({ name }) => selected.has(name));
@@ -89,6 +94,7 @@ export function CurationBoard({
   const travelling = (name: string) =>
     selected.has(name) ? pickedNames : [name];
   const onTheWay = lifted === null ? [] : travelling(lifted);
+  const onTheWayTags = all.filter(({ name }) => onTheWay.includes(name));
   const inHand = all.find(({ name }) => name === lifted);
   const onMap = map && new Set(map.topics.map((topic) => topic.canonicalTag));
 
@@ -101,15 +107,26 @@ export function CurationBoard({
         onMap !== null &&
         !onMap.has(tag.name) &&
         subjectOf(board, tag.name) !== null,
+      takesMerge: canMergeInto(tag.name, onTheWayTags),
       isAbsorbing: absorbing === tag.name,
     }),
     onToggle: toggle,
     onAbsorbed: () => setAbsorbing(null),
   };
 
+  const { root, comeBackTo } = useBoardKeys({
+    isPicked: picked.length > 0 && lifted === null,
+    onClear: clear,
+  });
+
+  function put(names: readonly string[], subject: number | null) {
+    move(names, subject);
+    setMoved(movedWords(board, names, subject));
+  }
+
   function drop(name: string, to: Drop) {
     const names = travelling(name);
-    if (to.kind === "put") move(names, to.subject);
+    if (to.kind === "put") put(names, to.subject);
     else {
       mergeInto(
         names.filter((each) => each !== to.into),
@@ -122,18 +139,29 @@ export function CurationBoard({
 
   const actions: SelectionActions = {
     onPut: (subject) => {
-      move(pickedNames, subject);
+      put(pickedNames, subject);
+      comeBackTo(pickedNames[0]);
       clear();
     },
-    onNewSubject: () => onAsk({ ask: "new subject", tags: pickedNames }),
-    onMerge: (into) => drop(into, { kind: "merge", into }),
+    onNewSubject: () => {
+      comeBackTo(pickedNames[0]);
+      onAsk({ ask: "new subject", tags: pickedNames });
+    },
+    onMerge: (into) => {
+      comeBackTo(into);
+      drop(into, { kind: "merge", into });
+    },
     onSplit: (alias, from) => {
+      comeBackTo(from);
       splitOff(alias, from);
       clear();
     },
     onRename: (tag) => onAsk({ ask: "rename tag", tag }),
     onDelete: (tag) => onAsk({ ask: "delete tag", tag }),
-    onClear: clear,
+    onClear: () => {
+      comeBackTo(pickedNames[0]);
+      clear();
+    },
   };
 
   const subjects = board.subjects.map((subject) => ({
@@ -152,42 +180,47 @@ export function CurationBoard({
           trunkThread(subjectKnot(subject.area.id), place, strand),
         )}
       >
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
-          <div className="grid min-w-0 gap-4">
-            {subjects.length === 0 && (
-              <NoSubjectsYet
-                map={map}
-                onStart={(tags) => onAsk({ ask: "new subject", tags })}
-              />
-            )}
-            {subjects.map(({ subject, style }) => (
-              <SubjectCard
-                key={subject.area.id}
-                subject={subject}
-                style={style}
-                handling={handling}
-                onRename={() =>
-                  onAsk({ ask: "rename subject", area: subject.area })
-                }
-                onDelete={() =>
-                  onAsk({ ask: "delete subject", area: subject.area })
-                }
-              />
-            ))}
+        <div ref={root} className="group/board">
+          <p role="status" className="sr-only">
+            {pickedWords(pickedNames) ?? moved}
+          </p>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+            <div className="grid min-w-0 gap-4">
+              {subjects.length === 0 && (
+                <NoSubjectsYet
+                  map={map}
+                  onStart={(tags) => onAsk({ ask: "new subject", tags })}
+                />
+              )}
+              {subjects.map(({ subject, style }) => (
+                <SubjectCard
+                  key={subject.area.id}
+                  subject={subject}
+                  style={style}
+                  handling={handling}
+                  onRename={() =>
+                    onAsk({ ask: "rename subject", area: subject.area })
+                  }
+                  onDelete={() =>
+                    onAsk({ ask: "delete subject", area: subject.area })
+                  }
+                />
+              ))}
+            </div>
+            <LooseTags
+              tags={board.loose}
+              term={term}
+              onTerm={setTerm}
+              handling={handling}
+            />
           </div>
-          <LooseTags
-            tags={board.loose}
-            term={term}
-            onTerm={setTerm}
-            handling={handling}
+          <SelectedTags
+            tags={picked}
+            subjects={board.subjects.map(({ area }) => area)}
+            isHeld={pickedNames.some((name) => subjectOf(board, name) !== null)}
+            actions={actions}
           />
         </div>
-        <SelectedTags
-          tags={picked}
-          subjects={board.subjects.map(({ area }) => area)}
-          isHeld={pickedNames.some((name) => subjectOf(board, name) !== null)}
-          actions={actions}
-        />
       </ThreadField>
     </TagDrag>
   );

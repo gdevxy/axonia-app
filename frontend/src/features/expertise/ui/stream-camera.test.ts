@@ -45,8 +45,8 @@ function layoutOf(marks: PlacedContribution[]) {
 
 /**
  * The stream's overlay places its buttons through this function while the renderer seats its glyphs through
- * `reseat`, so the two are pinned against each other and against the camera the canvas actually builds. The terrain
- * once had a hand-derived approximation of its own camera, and clicking a mark opened a different contribution.
+ * `reseat`, so the two are pinned against each other and against the camera the canvas actually builds. An
+ * approximation by hand once opened a different contribution than the one clicked.
  */
 describe("streamSpotOf", () => {
   /** Three contributions in one neighbourhood under one in another, so the thin band sits clear above the axis and

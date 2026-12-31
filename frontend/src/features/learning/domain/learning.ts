@@ -9,10 +9,6 @@ const memberFaceSchema = z.object({
 export const heldAreaSchema = z.object({
   tag: z.string(),
   declaredAt: z.string(),
-  /** Up to four of the people open to questions on the area in this community, the member excluded. */
-  open: z.array(memberFaceSchema).default([]),
-  /** How many are open, however many faces `open` carries. */
-  openCount: z.number().default(0),
 });
 
 const wantedAreaSchema = z.object({
@@ -24,6 +20,7 @@ const wantedAreaSchema = z.object({
   learnerFaces: z.array(memberFaceSchema).default([]),
   /** Up to four of the people open to questions on the area in this community, the member excluded. */
   open: z.array(memberFaceSchema).default([]),
+  /** How many are open, however many faces `open` carries. */
   openCount: z.number().default(0),
 });
 

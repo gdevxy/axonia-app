@@ -6,10 +6,13 @@ import type { MergeSuggestion } from "@/features/expertise/domain/expertise";
 /** Two tags that may be one, the likeliest pair first and one pair at a time. */
 export function LookAlikes({
   suggestions,
+  merged,
   onKeep,
   onKeepBoth,
 }: Readonly<{
   suggestions: readonly MergeSuggestion[];
+  /** The tags that already stand for others, which go into no other before they are split. */
+  merged: ReadonlySet<string>;
   onKeep: (kept: string, merged: string) => void;
   onKeepBoth: (tagA: string, tagB: string) => void;
 }>) {
@@ -36,18 +39,27 @@ export function LookAlikes({
               , {suggestions.length - 1} more to look at
             </span>
           )}
+          {merged.has(tagA) && merged.has(tagB) && (
+            <span className="text-muted-foreground block text-sm">
+              Both stand for other names. Splitting one makes a merge possible.
+            </span>
+          )}
         </span>
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" onPress={() => onKeepBoth(tagA, tagB)}>
           Keep both
         </Button>
-        <Button variant="secondary" onPress={() => onKeep(tagB, tagA)}>
-          Keep {tagB}
-        </Button>
-        <Button variant="secondary" onPress={() => onKeep(tagA, tagB)}>
-          Keep {tagA}
-        </Button>
+        {!merged.has(tagA) && (
+          <Button variant="secondary" onPress={() => onKeep(tagB, tagA)}>
+            Keep {tagB}
+          </Button>
+        )}
+        {!merged.has(tagB) && (
+          <Button variant="secondary" onPress={() => onKeep(tagA, tagB)}>
+            Keep {tagA}
+          </Button>
+        )}
       </div>
     </section>
   );

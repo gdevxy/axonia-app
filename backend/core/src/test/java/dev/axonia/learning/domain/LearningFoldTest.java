@@ -27,65 +27,17 @@ class LearningFoldTest {
     void heldAreasFoldSpellingsKeepingTheEarliestDateInDateOrder() {
 
         var held = LearningFold.held(List.of(intent("alice", "kafka", LATE), intent("alice", "kubernetes", LATE),
-                intent("alice", "k8s", EARLY)), areas, nobody());
+                intent("alice", "k8s", EARLY)), areas);
 
-        assertThat(held).containsExactly(new HeldArea("kubernetes", EARLY, 0, List.of()),
-                new HeldArea("kafka", LATE, 0, List.of()));
+        assertThat(held).containsExactly(new HeldArea("kubernetes", EARLY), new HeldArea("kafka", LATE));
     }
 
     @Test
     void heldAreasOfOneDateAreInNameOrder() {
 
-        var held = LearningFold.held(List.of(intent("alice", "rust", EARLY), intent("alice", "helm", EARLY)), areas,
-                nobody());
+        var held = LearningFold.held(List.of(intent("alice", "rust", EARLY), intent("alice", "helm", EARLY)), areas);
 
-        assertThat(held).containsExactly(new HeldArea("helm", EARLY, 0, List.of()),
-                new HeldArea("rust", EARLY, 0, List.of()));
-    }
-
-    @Test
-    void heldAreaCarriesTheOpenPeopleOfItsArea() {
-
-        var lea = new MemberFace("lea", "Lea Moser", null);
-        var ben = new MemberFace("ben", "Ben", "ben.png");
-
-        var held = LearningFold.held(List.of(intent("alice", "k8s", EARLY)), areas,
-                openOn(Map.of("kubernetes", List.of(lea, ben), "kafka", List.of(new MemberFace("kim", "Kim", null)))));
-
-        assertThat(held).containsExactly(new HeldArea("kubernetes", EARLY, 2, List.of(lea, ben)));
-    }
-
-    @Test
-    void heldAreaExcludesTheMember() {
-
-        var lea = new MemberFace("lea", "Lea Moser", null);
-
-        var held = LearningFold.held(List.of(intent("alice", "kafka", EARLY)), areas,
-                openOn(Map.of("kafka", List.of(new MemberFace("alice", "Alice", null), lea))));
-
-        assertThat(held).containsExactly(new HeldArea("kafka", EARLY, 1, List.of(lea)));
-    }
-
-    @Test
-    void heldAreaShowsTheFirstFourFacesAndCountsEveryoneElseOpen() {
-
-        var faces = Stream.of("alice", "a", "b", "c", "d", "e").map(id -> new MemberFace(id, id, null)).toList();
-
-        var held = LearningFold.held(List.of(intent("alice", "kafka", EARLY)), areas, openOn(Map.of("kafka", faces)));
-
-        assertThat(held).singleElement().satisfies(area -> {
-            assertThat(area.openCount()).isEqualTo(5);
-            assertThat(area.open()).extracting(MemberFace::userId).containsExactly("a", "b", "c", "d");
-        });
-    }
-
-    @Test
-    void heldAreaWithNobodyOpenHasAnEmptyList() {
-
-        var held = LearningFold.held(List.of(intent("alice", "rust", EARLY)), areas,
-                openOn(Map.of("kafka", List.of(new MemberFace("lea", "Lea Moser", null)))));
-
-        assertThat(held).containsExactly(new HeldArea("rust", EARLY, 0, List.of()));
+        assertThat(held).containsExactly(new HeldArea("helm", EARLY), new HeldArea("rust", EARLY));
     }
 
     @Test

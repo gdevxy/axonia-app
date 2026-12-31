@@ -181,7 +181,7 @@ describe("StreamCanvas echo", () => {
     expect(colours()).toStrictEqual(target);
   });
 
-  /** On the terrain a wheel click only resizes the marks; on the stream it must not end the echo either. */
+  /** A wheel click only resizes the marks, so it must not end the echo. */
   it("keeps echoing through a zoom", () => {
     const { rerender } = render(<StreamCanvas {...props} />);
     rerender(<StreamCanvas {...props} drawn={echoing} />);

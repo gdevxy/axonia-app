@@ -49,7 +49,7 @@ describe("ringLayer", () => {
 });
 
 describe("echoInk", () => {
-  it("is a band's colour carried half way to the summit", () => {
+  it("is a band's colour carried half way to the ring", () => {
     const ink = echoInk(TEAL);
     const white = new THREE.Color(1, 1, 1);
     expect(ink.equals(white)).toBe(false);

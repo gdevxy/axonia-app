@@ -95,7 +95,7 @@
   --ring-fern-b: #87d9a5;
   /* What the map over time is drawn in beside its bands. WebGL reads no cascade, so `map-palette.ts` resolves these
      once per layer it builds. */
-  --map-summit: #2b2135;
+  --map-ring: #2b2135;
   --map-muted: #a79ead;
   /* A name over the drawing has no background to sit on: any band's colour passes under
      it, so it is painted in ink with a halo of the page behind rather than given a plate to sit on. */
@@ -197,7 +197,7 @@
   --ring-fern-a: #47bf80;
   --ring-fern-b: #a8edc0;
   /* See the light theme's note: there the ramp runs the other way up. */
-  --map-summit: #ffffff;
+  --map-ring: #ffffff;
   --map-muted: #605a74;
   --map-ink: #ffffff;
   --map-halo: rgb(8 5 14 / 0.95);

@@ -55,6 +55,26 @@ async function openByKeyboard(page: Page) {
 
 test.beforeEach(stubbedMap);
 
+for (const width of [900, 1440]) {
+  test(`opening a mark leaves the picture as it is at ${width} pixels`, async ({
+    page,
+  }) => {
+    // given
+    await page.setViewportSize({ width, height: 800 });
+    const canvas = await open(page);
+    const before = await canvas.boundingBox();
+
+    // when
+    await openByKeyboard(page);
+
+    // then
+    await expect(strip(page)).toBeVisible();
+    const after = await canvas.boundingBox();
+    expect(after?.width).toBe(before?.width);
+    expect(after?.height).toBe(before?.height);
+  });
+}
+
 test("a mark opens its contribution, wholly in sight", async ({ page }) => {
   // given
   await page.setViewportSize({ width: 1280, height: 720 });

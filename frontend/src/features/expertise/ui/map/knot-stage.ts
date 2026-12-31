@@ -1,6 +1,7 @@
 import {
   type Box,
   type Lens,
+  type Spot,
   spotOf,
 } from "@/features/expertise/ui/map/ball-camera";
 import type { Place } from "@/features/expertise/ui/map/ball-layout";
@@ -8,6 +9,7 @@ import {
   NAME_GAP,
   namesWithRoom,
 } from "@/features/expertise/ui/map/knot-names";
+import { knotTowards } from "@/features/expertise/ui/map/knot-towards";
 
 const FARTHEST = 0.62;
 const FAINTEST = 0.2;
@@ -40,6 +42,7 @@ const layerOf = (near: number, leads: boolean, lit: boolean) =>
 /** Keeps the knots on the page where the threads meet, on every frame. */
 export class KnotStage {
   private held: readonly Held[] = [];
+  private spots: readonly Spot[] = [];
   private lit: ReadonlySet<number> | null = null;
 
   constructor(
@@ -62,6 +65,15 @@ export class KnotStage {
         };
       },
     );
+    this.spots = this.held.map(() => ({ x: 0, y: 0, depth: 1 }));
+  }
+
+  /** Hands the keyboard on to the knot a key leads to, and tells whether the key leads anywhere. */
+  focusFrom(place: number, key: string): boolean {
+    const next = knotTowards(key, place, this.spots);
+    if (next === null) return false;
+    this.held[next]?.element.focus({ preventScroll: true });
+    return true;
   }
 
   light(lit: ReadonlySet<number> | null): void {
@@ -104,6 +116,7 @@ export class KnotStage {
         flips,
       };
     });
+    this.spots = named.map(({ spot }) => spot);
     const shown = namesWithRoom(named);
     this.held.forEach(({ name }, place) => {
       if (name === null) return;

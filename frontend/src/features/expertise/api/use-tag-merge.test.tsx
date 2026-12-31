@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/expertise/adapters/http-expertise-gateway", () => ({
-  httpExpertiseGateway: { mergeBatch: vi.fn(), split: vi.fn() },
+  httpExpertiseGateway: {
+    mergeBatch: vi.fn(),
+    split: vi.fn(),
+    placeInNamedArea: vi.fn(),
+    removeFromNamedArea: vi.fn(),
+  },
 }));
 vi.mock("@/components/ui/notice-queue", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -14,6 +19,7 @@ vi.mock("@/components/ui/notice-queue", async (importOriginal) => ({
 
 import { notify } from "@/components/ui/notice-queue";
 import { httpExpertiseGateway } from "@/features/expertise/adapters/http-expertise-gateway";
+import { expertiseKeys } from "@/features/expertise/api/query-keys";
 import { useTagMerge } from "@/features/expertise/api/use-tag-merge";
 
 const gateway = vi.mocked(httpExpertiseGateway);
@@ -23,6 +29,10 @@ function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  client.setQueryData(expertiseKeys.namedAreas("eng"), [
+    { id: 3, name: "Answers", tags: ["yep"] },
+    { id: 4, name: "Doubts", tags: ["maybe"] },
+  ]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -64,6 +74,49 @@ describe("useTagMerge", () => {
     await waitFor(() => expect(gateway.split.mock.calls).toHaveLength(2));
     expect(gateway.split.mock.calls).toContainEqual(["eng", "yep"]);
     expect(gateway.split.mock.calls).toContainEqual(["eng", "ok"]);
+  });
+
+  it.each([
+    ["puts back what the merge took along", "yes", true],
+    ["leaves the survivor in the subject it was in", "maybe", false],
+  ])("undo %s", async (_what, survivor, isTakenOut) => {
+    // given
+    gateway.mergeBatch.mockResolvedValue(undefined);
+    gateway.split.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useTagMerge("eng"), { wrapper });
+    result.current.mergeInto(["yep", "ok"], survivor);
+    await waitFor(() => expect(notifyMock).toHaveBeenCalled());
+
+    // when
+    notifyMock.mock.calls[0]?.[1]?.onPress();
+
+    // then
+    await waitFor(() =>
+      expect(gateway.placeInNamedArea.mock.calls).toEqual([["eng", 3, "yep"]]),
+    );
+    expect(gateway.removeFromNamedArea.mock.calls).toEqual(
+      isTakenOut ? [["eng", survivor]] : [],
+    );
+  });
+
+  it("says so when a merge cannot be undone", async () => {
+    // given
+    gateway.mergeBatch.mockResolvedValue(undefined);
+    gateway.split.mockRejectedValue(new Error("nope"));
+    const { result } = renderHook(() => useTagMerge("eng"), { wrapper });
+    result.current.mergeInto(["ok"], "yes");
+    await waitFor(() => expect(notifyMock).toHaveBeenCalled());
+
+    // when
+    notifyMock.mock.calls[0]?.[1]?.onPress();
+
+    // then
+    const { notifyError } = await import("@/components/ui/notice-queue");
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        "Couldn't undo all of that merge.",
+      ),
+    );
   });
 
   it("reports a failure toast when the merge rejects", async () => {

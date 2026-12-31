@@ -1,5 +1,6 @@
 import type {
   MapContribution,
+  MapContributions,
   MapPerson,
 } from "@/features/expertise/domain/expertise";
 import { DELETED_MEMBER } from "@/features/identity/domain/user";
@@ -12,6 +13,9 @@ const KIND_WORDS: Record<MapContribution["evidence"]["sourceType"], string> = {
 };
 
 type People = ReadonlyMap<string, MapPerson>;
+
+export const peopleOf = (contributions: MapContributions | undefined): People =>
+  new Map((contributions?.people ?? []).map((p) => [p.userId, p]));
 
 /** The only place a face's person is named for assistive technology: nothing is painted into the canvas as text. */
 export function labelsFor(

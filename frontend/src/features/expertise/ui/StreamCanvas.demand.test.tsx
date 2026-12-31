@@ -65,7 +65,7 @@ function frames(count = 5) {
   });
 }
 
-/** The stream draws when something changes and at no other time, like the terrain beside it. */
+/** The stream draws when something changes and at no other time. */
 describe("StreamCanvas draws on demand", () => {
   beforeEach(() => {
     gpu.drawn = 0;

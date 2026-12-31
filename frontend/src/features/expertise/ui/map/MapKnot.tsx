@@ -89,7 +89,7 @@ export function MapKnot({
           data-testid="map-label"
           data-shown="false"
           className={cn(
-            "text-foreground absolute whitespace-nowrap opacity-0 transition-opacity duration-300 [-webkit-text-stroke:5px_var(--background)] [paint-order:stroke_fill] data-[shown=true]:opacity-100 data-[side=left]:right-full data-[side=left]:mr-2 data-[side=right]:left-full data-[side=right]:ml-2",
+            "text-foreground pointer-events-none absolute whitespace-nowrap opacity-0 transition-opacity duration-300 [-webkit-text-stroke:5px_var(--background)] [paint-order:stroke_fill] data-[shown=true]:pointer-events-auto data-[shown=true]:opacity-100 data-[side=left]:right-full data-[side=left]:mr-2 data-[side=right]:left-full data-[side=right]:ml-2",
             subject
               ? "font-display text-xl font-semibold"
               : "text-sm font-medium",

@@ -5,6 +5,7 @@ import type {
   TopicNode,
 } from "@/features/expertise/domain/expertise";
 import { BallOfThreads } from "@/features/expertise/ui/map/BallOfThreads";
+import { BESIDE } from "@/features/expertise/ui/map/beside";
 import type { Picture } from "@/features/expertise/ui/map/MapLead";
 import { MapZoom } from "@/features/expertise/ui/map/MapZoom";
 import { OverTime } from "@/features/expertise/ui/map/OverTime";
@@ -14,7 +15,6 @@ import type { useMapZoom } from "@/features/expertise/ui/map/use-map-zoom";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 
-const BESIDE = "(min-width: 1280px)";
 /** The panel's width and the air before it. */
 const PANEL_ROOM = 344;
 
@@ -28,6 +28,8 @@ export function MapPicture({
   view,
   boxRef,
   beside,
+  selectedId,
+  onSelect,
 }: Readonly<{
   picture: Picture;
   topics: TopicNode[];
@@ -38,6 +40,9 @@ export function MapPicture({
   boxRef: Ref<HTMLDivElement>;
   /** A panel is open. */
   beside: boolean;
+  /** The contribution opened on the picture over time. */
+  selectedId: number | null;
+  onSelect: (signalId: number | null) => void;
 }>) {
   const wide = useMediaQuery(BESIDE);
   const { graph, chosenPlace, choose } = pick;
@@ -62,6 +67,8 @@ export function MapPicture({
           search={search}
           zoom={zoom}
           onZoomBy={zoomBy}
+          selectedId={selectedId}
+          onSelect={onSelect}
         />
       ) : (
         <BallOfThreads

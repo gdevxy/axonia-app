@@ -1,7 +1,6 @@
 /**
  * There is no software fallback renderer. A browser without WebGL2, which in practice means a locked-down enterprise
- * desktop, gets the readings panel alone, and the panel is complete on its own: the lists carry every fact the map
- * shows. That is the same outcome as below the md breakpoint, not a degradation.
+ * desktop, keeps the knots, their names and everything a pick tells; only the threads and the picture over time need it.
  *
  * Asked once per document and remembered, because the answer cannot change and asking is not free: every probe
  * takes a real WebGL context, and a browser keeps only about sixteen of them alive before it starts losing the

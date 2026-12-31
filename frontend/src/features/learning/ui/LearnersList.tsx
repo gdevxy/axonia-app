@@ -20,7 +20,7 @@ function People({ learners }: Readonly<{ learners: Learner[] }>) {
     );
   }
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 @md:grid-cols-2">
       {learners.map((learner) => (
         <li key={learner.userId} className="flex min-w-0 items-center gap-3">
           <MemberAvatar
@@ -48,7 +48,7 @@ export function LearnersList({ slug, tag }: Readonly<Props>) {
   const learners = useLearners(slug, tag);
 
   return (
-    <section className="border-border mt-3 flex flex-col gap-4 border-t pt-4 pb-1">
+    <section className="border-border @container mt-3 flex flex-col gap-4 border-t pt-4 pb-1">
       <h3 className="sr-only">Want to learn {tag}</h3>
       {learners.isLoading && (
         <p className="text-muted-foreground text-sm">Loading…</p>

@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 import { PageHeader } from "@/components/patterns/PageHeader";
 import { SearchField } from "@/components/ui/SearchField";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -25,7 +23,6 @@ export function MapLead({
   term,
   onTerm,
   found,
-  children,
 }: Readonly<{
   picture: Picture;
   onPicture: (next: Picture) => void;
@@ -33,7 +30,6 @@ export function MapLead({
   onTerm: (next: string) => void;
   /** What the search found, in words, or null while the box is empty. */
   found: string | null;
-  children?: ReactNode;
 }>) {
   return (
     <div className="flex flex-col gap-5">
@@ -61,7 +57,6 @@ export function MapLead({
           </p>
         </div>
       </div>
-      {children}
     </div>
   );
 }

@@ -60,7 +60,7 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
 - **Opt-out / hidden area / dismissed signal** - the controls a Member has over how they appear: leaving the graph entirely, hiding a specific area, or rejecting a single signal as not really about that topic.
 - **Topic map** - the community's practice seen as a shape rather than a list: a ball of threads, or the same threads laid flat ([[docs/adr/0069-the-map-is-a-ball-of-threads-and-contributions-lie-over-time]]).
   Its unit is a **knot**: one tag, or one subject a leader named.
-  Knots the same people know are tied by **threads** and lie close together; nearness means shared people and nothing else.
+  Knots the same people know are tied by **threads** and lie close together; nearness means shared people, and the tags of one subject also stay near their subject.
   A tag nobody has practised is on it too, as soon as someone declares it ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
   No person is ever on it, and nothing is sized or ordered by a person's output.
   A tag's name is left out where there is no clear room for it, and comes back as the reader turns the ball or zooms in.
@@ -180,8 +180,9 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   A search picks tags out by any of their names, those merged away included.
 - The same curator can **merge tags that mean the same thing** by dragging one onto another, or by picking several and choosing the name that stays, the one most people can be asked about first.
   A merged tag says how many names stand behind it, and any of them can be split off again.
+  It can take more tags in, but it goes into another tag only once it is split, so the board does not offer that.
   Look-alike pairs are put forward one at a time above the board, the likeliest first: keep both, or keep either name.
-  Merge, split and keeping both each offer an undo.
+  Merge, split and keeping both each offer an undo, and undoing a merge also puts each tag back in the subject it stood in.
 - The same curator can **name a subject and put tags in it**, by dragging or by picking several and sending them together, which changes how the map and the strands group and name what they draw and nothing else.
   A tag sits in at most one subject, so putting it in another moves it, and dragging it back undoes that.
   With no subject yet, the board offers to start from the largest groups the map already detected, pre-filled with their members.

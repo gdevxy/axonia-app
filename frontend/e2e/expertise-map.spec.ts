@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { SLUG, stubbedMap, unstubbed } from "./expertise-map-data";
 import { overflowing } from "./overflow";
 import { paintedColours } from "./painted-colours";
+import { graphicsCard } from "./quiet-nerve";
 
 const MAP = `/communities/${SLUG}/expertise?view=map`;
 
@@ -28,6 +29,8 @@ test("the ball is drawn, turns on its own, and lets a knot be picked while it do
   // given
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+
+  await graphicsCard(page);
 
   // when
   await page.goto(MAP);

@@ -2,7 +2,11 @@ import type { Rgb } from "@/components/nerve/spectrum";
 import {
   type Aim,
   type Box,
+  heldInFrame,
   lensOf,
+  type Pan,
+  panTo,
+  RESTING,
   STEEPEST,
   turnTo,
 } from "@/features/expertise/ui/map/ball-camera";
@@ -39,15 +43,9 @@ const HELD_GLIDE = 0.8;
 const GLIDE_ENDS = 0.0004;
 const SETTLED = 0.0006;
 const FACED = 0.01;
+/** Pixels from where a plane is brought to. */
+const ARRIVED = 0.5;
 const LONGEST_FRAME = 0.05;
-const RESTING: Aim = {
-  yaw: 0.25,
-  pitch: 0.16,
-  round: 1,
-  zoom: 1,
-  panX: 0,
-  panY: 0,
-};
 const NOWHERE: Box = { width: 1, height: 1, covered: 0 };
 
 const NOTHING: Wanted = {
@@ -64,7 +62,9 @@ export class BallMotion {
   private aim: Aim = RESTING;
   private covered = 0;
   private wanted: Wanted = NOTHING;
-  private facing: { yaw: number; pitch: number } | null = null;
+  private facing: Pick<Aim, "yaw" | "pitch"> | null = null;
+  private bringing: Pan | null = null;
+  private hidden = false;
   private glide = 0;
   private held = false;
   private graph: BallGraph = { knots: [], ties: [] };
@@ -107,8 +107,11 @@ export class BallMotion {
         zoom: wanted.zoom,
       };
     }
-    if (wanted.round !== this.wanted.round)
+    if (wanted.round !== this.wanted.round) {
       this.aim = { ...this.aim, panX: 0, panY: 0 };
+      this.facing = null;
+      this.bringing = null;
+    }
     this.wanted = wanted;
     this.light();
     this.wake();
@@ -126,9 +129,10 @@ export class BallMotion {
   /** Follows the hand: a ball turns under it, a plane is carried along as far as it leaves the frame. */
   drag(dx: number, dy: number): void {
     this.facing = null;
+    this.bringing = null;
     if (this.wanted.round) {
       const turn = TURN_PER_PIXEL / Math.max(1, this.wanted.zoom);
-      this.glide = dx * turn;
+      this.glide = this.wanted.still ? 0 : dx * turn;
       this.aim = {
         ...this.aim,
         yaw: this.aim.yaw + dx * turn,
@@ -140,8 +144,8 @@ export class BallMotion {
     } else {
       this.aim = {
         ...this.aim,
-        panX: this.aim.panX + dx,
-        panY: this.aim.panY + dy,
+        panX: this.aim.panX + dx / this.aim.zoom,
+        panY: this.aim.panY + dy / this.aim.zoom,
       };
     }
     this.wake();
@@ -153,22 +157,35 @@ export class BallMotion {
     this.wake();
   }
 
-  /** Brings a knot to the front. */
+  /** Brings a knot to the front of the ball, or the plane along until the knot is in its middle. */
   face(place: number): void {
     const target = this.places[place];
     if (target === undefined) return;
     this.glide = 0;
-    this.facing = turnTo(target.ball, this.aim.yaw);
+    if (this.wanted.round) {
+      this.facing = turnTo(target.ball, this.aim.yaw);
+    } else {
+      this.bringing = panTo(target.flat, this.wanted.box);
+    }
     this.wake();
   }
 
+  /** Rests while nobody can see the picture. */
+  hide(hidden: boolean): void {
+    this.hidden = hidden;
+    if (hidden) this.stop();
+    else this.wake();
+  }
+
   wake(): void {
+    if (this.hidden) return;
     this.frame ??= requestAnimationFrame((now) => this.step(now));
   }
 
   stop(): void {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
+    this.last = null;
   }
 
   private step(now: number): void {
@@ -199,10 +216,11 @@ export class BallMotion {
       ...this.turned(before, seconds, towards),
       round: towards(before.round, round ? 1 : 0),
       zoom: towards(before.zoom, zoom),
-      ...this.carried(before),
+      ...this.carried(before, towards),
     };
     return (
       this.facing !== null ||
+      this.bringing !== null ||
       Math.abs(this.aim.round - before.round) > SETTLED ||
       Math.abs(this.aim.zoom - before.zoom) > SETTLED ||
       Math.abs(this.covered - covered) > 0.5
@@ -220,7 +238,11 @@ export class BallMotion {
         yaw: towards(yaw, this.facing.yaw),
         pitch: towards(pitch, this.facing.pitch),
       };
-      if (Math.abs(this.facing.yaw - next.yaw) < FACED) this.facing = null;
+      if (
+        Math.abs(this.facing.yaw - next.yaw) < FACED &&
+        Math.abs(this.facing.pitch - next.pitch) < FACED
+      )
+        this.facing = null;
       return next;
     }
     if (this.held) {
@@ -238,16 +260,24 @@ export class BallMotion {
       : 0;
   }
 
-  /** A plane goes no further than what the zoom pushed out of the frame. */
-  private carried({ panX, panY, zoom }: Aim): Pick<Aim, "panX" | "panY"> {
+  private carried(
+    { panX, panY, zoom }: Aim,
+    towards: (from: number, to: number) => number,
+  ): Pan {
     const { round, box } = this.wanted;
-    const share = round ? 0 : Math.max(0, zoom - 1) / 2;
-    const within = (value: number, limit: number) =>
-      Math.max(-limit, Math.min(limit, value));
-    return {
-      panX: within(panX, box.width * share),
-      panY: within(panY, box.height * share),
+    if (round) return { panX: 0, panY: 0 };
+    if (this.bringing === null) return heldInFrame({ panX, panY }, box, zoom);
+    const goal = heldInFrame(this.bringing, box, zoom);
+    const next = {
+      panX: towards(panX, goal.panX),
+      panY: towards(panY, goal.panY),
     };
+    if (
+      Math.abs(goal.panX - next.panX) < ARRIVED &&
+      Math.abs(goal.panY - next.panY) < ARRIVED
+    )
+      this.bringing = null;
+    return next;
   }
 
   private draw(now: number): void {

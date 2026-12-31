@@ -137,7 +137,7 @@ export function StreamCanvas({
     [size, seated, colourOf],
   );
 
-  // The renderer and its context, taken once per box. See the same split in `TerrainCanvas`: a context per rebuild
+  // The renderer and its context, taken once per box. A context per rebuild
   // spends the browser's whole budget of them within a few wheel clicks.
   useEffect(() => {
     const host = hostRef.current;

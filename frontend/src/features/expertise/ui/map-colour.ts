@@ -10,7 +10,7 @@ export type Channels = readonly [number, number, number];
 /** What the bands and marks are drawn in, each `#rrggbb`, read from the theme: see `map-palette.ts`. */
 export interface MapPalette {
   /** What a ring is carried towards, away from the page behind it. */
-  summit: string;
+  ring: string;
   /** Where a colour the picture is not about is set aside to. */
   muted: string;
   /** What a mark is drawn in: the glyph, then the rim behind it. One pair for all of them - see `mark-ink.ts`. */

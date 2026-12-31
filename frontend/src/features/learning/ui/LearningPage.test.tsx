@@ -19,8 +19,6 @@ function held(tag: string): HeldArea {
   return {
     tag,
     declaredAt: "2026-03-02T09:00:00Z",
-    open: [],
-    openCount: 0,
   };
 }
 

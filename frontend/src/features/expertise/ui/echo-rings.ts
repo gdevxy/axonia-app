@@ -14,9 +14,9 @@ export interface RingLayer {
   dispose: () => void;
 }
 
-/** A band's colour carried half way to the summit: paler on the dark page, deeper on the light one. */
+/** A band's colour carried half way to the ink of rings: paler on the dark page, deeper on the light one. */
 export function echoInk(hex: string): THREE.Color {
-  const { r, g, b } = toRgb(mix(cast(hex), cast(mapPalette().summit), 0.5));
+  const { r, g, b } = toRgb(mix(cast(hex), cast(mapPalette().ring), 0.5));
   return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 }
 

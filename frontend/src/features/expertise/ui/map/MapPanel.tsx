@@ -18,24 +18,38 @@ export function MapPanel({
   children: ReactNode;
 }>) {
   const panel = useRef<HTMLElement>(null);
+  const cameFrom = useRef<Element | null>(null);
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
   useEffect(() => {
+    cameFrom.current = document.activeElement;
+  }, []);
+  useEffect(() => {
     if (about === undefined) return;
+    panel.current?.scrollTo?.({ top: 0 });
+    // What was pressed to come here may have stood in this panel, and is gone with what it showed.
+    if (document.activeElement === document.body)
+      panel.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({
       block: "nearest",
       behavior: still ? "auto" : "smooth",
     });
   }, [about, still]);
+  function close() {
+    onClose?.();
+    if (cameFrom.current instanceof HTMLElement)
+      cameFrom.current.focus({ preventScroll: true });
+  }
   return (
     <aside
       ref={panel}
+      tabIndex={-1}
       aria-label="Picked on the map"
       style={style}
-      className="woven-card relative flex scroll-mb-28 flex-col gap-5 p-5 xl:absolute xl:top-0 xl:right-0 xl:max-h-full xl:w-80 xl:scroll-mb-0 xl:overflow-y-auto"
+      className="woven-card relative flex scroll-mb-28 flex-col gap-5 p-5 outline-none xl:absolute xl:top-0 xl:right-0 xl:max-h-full xl:w-80 xl:scroll-mb-0 xl:overflow-y-auto"
     >
       {onClose !== undefined && (
         <div className="absolute top-3 right-3">
-          <IconButton label="Close" onPress={onClose}>
+          <IconButton label="Close" onPress={close}>
             <X />
           </IconButton>
         </div>

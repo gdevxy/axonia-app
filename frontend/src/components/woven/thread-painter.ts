@@ -56,7 +56,9 @@ export class ThreadPainter {
       : "source-over";
     this.context.lineWidth = FIBRE_WIDTH;
     for (const one of placed) this.paintThread(one, look, time);
-    this.paintRuns(placed, now);
+    // Nothing would come to take a light away again where nothing moves.
+    if (look.still) this.runs = [];
+    else this.paintRuns(placed, now);
   }
 
   private fibresOf({ id, fibres }: Thread): readonly Fibre[] {

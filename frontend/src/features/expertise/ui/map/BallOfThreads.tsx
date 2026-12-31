@@ -15,7 +15,7 @@ import { useHand } from "@/features/expertise/ui/map/use-hand";
 import { useGraphSize } from "@/features/expertise/ui/use-graph-size";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { hasWebGl2 } from "@/lib/webgl-support";
+import { hasFastWebGl2, hasWebGl2 } from "@/lib/webgl-support";
 import { useIsDarkTheme } from "@/theme/use-is-dark-theme";
 
 /** Counts the times the browser gave the drawing's context back, for it comes back empty. */
@@ -33,14 +33,6 @@ function useContextReturns(canvas: HTMLCanvasElement | null): number {
     };
   }, [canvas]);
   return returns;
-}
-
-function nextKnot(key: string, from: number, count: number): number | null {
-  if (key === "ArrowRight" || key === "ArrowDown") return (from + 1) % count;
-  if (key === "ArrowLeft" || key === "ArrowUp")
-    return (from - 1 + count) % count;
-  if (key === "Home") return 0;
-  return key === "End" ? count - 1 : null;
 }
 
 /**
@@ -73,10 +65,12 @@ export function BallOfThreads({
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const motion = useRef<BallMotion | null>(null);
   const stage = useRef<KnotStage | null>(null);
-  const [pointed, setPointed] = useState<number | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
   const [reached, setReached] = useState({ place: chosen ?? 0, chosen });
   const size = useGraphSize(box);
-  const still = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const calm = useMediaQuery("(prefers-reduced-motion: reduce)");
+  // Drawn by the processor, a picture that never rests would take all of it.
+  const still = calm || !hasFastWebGl2();
   const dark = useIsDarkTheme();
   const paintOf = useStrandPaint();
   const returns = useContextReturns(canvas);
@@ -89,9 +83,10 @@ export function BallOfThreads({
     },
   });
   const places = useMemo(() => layOut(graph), [graph]);
+  const pointedAt = graph.knots.findIndex(({ id }) => id === pointed);
   const seen: Attention = useMemo(
-    () => (pointed === null ? attention : { on: "knot", place: pointed }),
-    [pointed, attention],
+    () => (pointedAt === -1 ? attention : { on: "knot", place: pointedAt }),
+    [pointedAt, attention],
   );
   const stop = Math.min(
     reached.chosen === chosen ? reached.place : (chosen ?? reached.place),
@@ -140,14 +135,23 @@ export function BallOfThreads({
 
   useEffect(() => {
     if (chosen !== null) motion.current?.face(chosen);
-  }, [chosen]);
+  }, [chosen, round, canvas, returns]);
+
+  useEffect(() => {
+    if (box.current === null) return undefined;
+    const watch = new IntersectionObserver((records) =>
+      motion.current?.hide(records.at(-1)?.isIntersecting === false),
+    );
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, [canvas, returns]);
 
   return (
     <div
       ref={box}
       data-testid="map-picture"
       className={cn(
-        "relative size-full cursor-grab overflow-hidden select-none active:cursor-grabbing",
+        "relative size-full cursor-grab overflow-clip select-none active:cursor-grabbing",
         zoom > 1 ? "touch-none" : "touch-pan-y",
       )}
       {...handlers}
@@ -175,15 +179,8 @@ export function BallOfThreads({
             onChoose={(byHand) => {
               if (!byHand || !moved()) onChoose(place);
             }}
-            onKey={(key) => {
-              const next = nextKnot(key, place, graph.knots.length);
-              if (next === null) return false;
-              list.current
-                ?.querySelectorAll<HTMLElement>("[data-knot]")
-                [next]?.focus();
-              return true;
-            }}
-            onPoint={(on) => setPointed(on ? place : null)}
+            onKey={(key) => stage.current?.focusFrom(place, key) ?? false}
+            onPoint={(on) => setPointed(on ? knot.id : null)}
             onReach={() => {
               setReached({ place, chosen });
               motion.current?.face(place);

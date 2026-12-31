@@ -10,7 +10,7 @@
 **The map draws tags and subjects as knots, and what they share as threads.**
 A knot is one canonical tag or one subject a leader named.
 A thread ties two knots that the same people know, a subject to the tags it holds, and two subjects whose tags are tied.
-What shares people is pulled together, so nearness on the picture means shared people and nothing else.
+What shares people is pulled together, and so are a subject and its tags, so nearness on the picture means shared people or a shared subject.
 The same graph always lies the same way.
 
 It is one graph with two shapes, a ball and a plane, and the reader turns one into the other without losing what is picked.

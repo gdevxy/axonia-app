@@ -70,8 +70,7 @@ public class LearningService implements LearningIntents {
         var tag = vocabulary.writableName(rawTag);
         var areas = vocabulary.areasOf(community.id());
         var area = areas.canonicalOf(tag);
-        var held = LearningFold.held(repository.inCommunity(org, community.id(), userId), areas,
-                new AreaSupply(userId, Map.of(), Map.of()));
+        var held = LearningFold.held(repository.inCommunity(org, community.id(), userId), areas);
         var existing = held.stream().filter(h -> h.tag().equals(area)).findFirst();
         if (existing.isPresent()) {
             return existing.get();
@@ -83,7 +82,7 @@ public class LearningService implements LearningIntents {
         var declaredAt = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         repository.insert(org, LearningIntent.builder().communityId(community.id()).userId(userId).tag(tag)
                 .declaredAt(declaredAt).build());
-        return new HeldArea(area, declaredAt, 0, List.of());
+        return new HeldArea(area, declaredAt);
     }
 
     /**
@@ -105,8 +104,8 @@ public class LearningService implements LearningIntents {
     }
 
     /**
-     * The caller's areas when they are a member, each with who else is open to questions on it, and what the
-     * community's current members want, with the faces to show for it, for anyone.
+     * The caller's areas when they are a member, and what the community's current members want, with the faces to show
+     * for it, for anyone.
      */
     @Override
     @Transactional(readOnly = true)
@@ -119,7 +118,7 @@ public class LearningService implements LearningIntents {
         var member = communityAccess.isMember(community.id(), userId);
         var supply = new AreaSupply(userId, openPeople.byArea(slug), vocabulary.canBeAsked(slug));
         var mine = member
-                ? LearningFold.held(repository.inCommunity(org, community.id(), userId), areas, supply)
+                ? LearningFold.held(repository.inCommunity(org, community.id(), userId), areas)
                 : List.<HeldArea>of();
         var learners = LearningFold.learnersByArea(repository.currentIn(org, community.id()), areas, userId);
         var wanted = LearningFold.wanted(learners, shownFaces(learners), supply);

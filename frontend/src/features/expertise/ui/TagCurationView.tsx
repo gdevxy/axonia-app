@@ -20,6 +20,7 @@ import { useTagLifecycle } from "@/features/expertise/api/use-tag-lifecycle";
 import { useTagMerge } from "@/features/expertise/api/use-tag-merge";
 import {
   boardOf,
+  mergedNames,
   tagsOnBoard,
 } from "@/features/expertise/ui/curation/curation-board";
 import { CurationBoard } from "@/features/expertise/ui/curation/CurationBoard";
@@ -86,6 +87,7 @@ export function TagCurationView({ slug }: Readonly<{ slug: string }>) {
       />
       <LookAlikes
         suggestions={suggestions.data ?? []}
+        merged={mergedNames(board)}
         onKeep={(kept, merged) => tagMerge.mergeInto([merged], kept)}
         onKeepBoth={dismissPair}
       />

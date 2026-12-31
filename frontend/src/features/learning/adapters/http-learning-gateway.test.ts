@@ -24,10 +24,6 @@ describe("httpLearningGateway", () => {
           {
             tag: "kafka",
             declaredAt: "2026-09-25T12:00:00Z",
-            open: [
-              { userId: "lea", displayName: "Lea Moser", avatarUrl: null },
-            ],
-            openCount: 6,
           },
         ],
         wanted: [
@@ -110,8 +106,6 @@ describe("httpLearningGateway", () => {
       expect(actual).toEqual({
         tag: "kafka",
         declaredAt: "2026-09-25T12:00:00Z",
-        open: [],
-        openCount: 0,
       });
     });
   });

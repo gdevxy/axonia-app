@@ -21,6 +21,7 @@ export function useMapZoom(box: HTMLElement | null): {
     if (box === null) return undefined;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (event.deltaY === 0) return;
       zoomBy(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
     };
     box.addEventListener("wheel", onWheel, { passive: false });

@@ -1,5 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { type CSSProperties, type ReactNode, useId } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 
 import { MemberFacepile } from "@/components/patterns/MemberFacepile";
 import type { WantedArea } from "@/features/learning/domain/learning";
@@ -12,7 +18,7 @@ import {
 import { cn } from "@/lib/cn";
 
 export const LEARNING_COLUMNS =
-  "grid-cols-1 lg:grid-cols-[12rem_minmax(0,1fr)_14rem] lg:gap-x-28";
+  "grid-cols-1 lg:grid-cols-[12rem_minmax(0,1fr)_11rem] lg:gap-x-12 xl:grid-cols-[12rem_minmax(0,1fr)_14rem] xl:gap-x-28";
 
 function Learners({ area }: Readonly<{ area: WantedArea }>) {
   const { tag, learners, learnerFaces } = area;
@@ -61,8 +67,15 @@ export function WantedEntry({
   const nameId = useId();
   const listId = useId();
   const { tag } = area;
+  const row = useRef<HTMLLIElement>(null);
+  const isOpenOnArrival = useRef(isOpen);
+  useEffect(() => {
+    if (isOpenOnArrival.current)
+      row.current?.scrollIntoView?.({ block: "center" });
+  }, []);
   return (
     <li
+      ref={row}
       aria-labelledby={nameId}
       style={style}
       className={cn(
