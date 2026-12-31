@@ -174,7 +174,7 @@ describe("community pages", () => {
     await user.click(screen.getByRole("button", { name: "save" }));
 
     // then
-    expect(screen.getByText("landed:saved-slug")).toBeInTheDocument();
+    expect(await screen.findByText("landed:saved-slug")).toBeInTheDocument();
   });
 
   it("CommunityEditPage renders the form pre-filled", () => {
