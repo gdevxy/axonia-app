@@ -1,7 +1,5 @@
-import { useAddPresenter } from "@/features/events/api/use-slot-presenters";
-import { usePresentSlot } from "@/features/events/api/use-slot-sign-up";
-import { eventsErrorMessage } from "@/features/events/events-errors";
 import { PeoplePickerPopover } from "@/features/events/ui/PeoplePickerPopover";
+import { usePresenterPicks } from "@/features/events/ui/use-presenter-picks";
 
 export interface AddPresenterPopoverProps {
   slug: string;
@@ -28,31 +26,7 @@ export function AddPresenterPopover({
   canPickOthers,
   onClose,
 }: Readonly<AddPresenterPopoverProps>) {
-  const present = usePresentSlot(slug, sessionId, sectionId, slotId);
-  const addPresenter = useAddPresenter(slug, sessionId);
-
-  function presentSelf() {
-    return new Promise<void>((resolve, reject) => {
-      present.mutate(undefined, {
-        onSuccess: () => resolve(),
-        onError: reject,
-      });
-    });
-  }
-
-  async function pickOther(userId: string) {
-    const result = await addPresenter.mutateAsync({
-      sectionId,
-      slotId,
-      presenter: userId,
-    });
-    return result.assigned;
-  }
-
-  const error =
-    (present.isError ? eventsErrorMessage(present.error) : null) ??
-    (addPresenter.isError ? eventsErrorMessage(addPresenter.error) : null);
-
+  const picks = usePresenterPicks(slug, sessionId, sectionId, slotId);
   return (
     <PeoplePickerPopover
       slug={slug}
@@ -60,11 +34,7 @@ export function AddPresenterPopover({
       excludeUserIds={presenterUserIds}
       offersSelf={!alreadyPresenting}
       canPickOthers={canPickOthers}
-      selfPending={present.isPending}
-      otherPending={addPresenter.isPending}
-      error={error}
-      onPickSelf={presentSelf}
-      onPickOther={pickOther}
+      {...picks}
       onClose={onClose}
     />
   );

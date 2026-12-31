@@ -6,7 +6,6 @@ import {
   placeOfSession,
   stopsOf,
   swipeDirection,
-  yearMarks,
 } from "@/features/community/domain/time-travel";
 import type { ThreadedSession } from "@/features/strands/domain/strands";
 import { aScheduleEntry } from "@/test/session-fixture";
@@ -101,50 +100,6 @@ describe("columnOfStop", () => {
     // then
     expect(stops.map((_, place) => columnOfStop(stops, place))).toEqual([
       0, 1, 1,
-    ]);
-  });
-});
-
-describe("yearMarks", () => {
-  it("marks where each year starts along the line", () => {
-    // given
-    const stops = stopsOf(
-      [
-        session(1, "2025-02-01T10:00:00Z"),
-        session(2, "2025-09-01T10:00:00Z"),
-        session(3, "2026-02-01T10:00:00Z"),
-        session(4, "2026-03-01T10:00:00Z"),
-      ],
-      [],
-    );
-
-    // then
-    expect(yearMarks(stops)).toEqual([
-      { year: 2025, at: 0 },
-      { year: 2026, at: 0.5 },
-    ]);
-  });
-
-  it("counts midnight on New Year's Day in Zurich as the new year", () => {
-    // given
-    const newYear = {
-      ...session(1, "2025-12-31T23:00:00Z"),
-      seriesTimeZone: "Europe/Zurich",
-    };
-
-    // then
-    expect(yearMarks(stopsOf([newYear], []))).toEqual([{ year: 2026, at: 0 }]);
-  });
-
-  it("drops a year that would print over the next one", () => {
-    // given
-    const sessions = Array.from({ length: 40 }, (_, place) =>
-      session(place + 1, `${place === 0 ? 2025 : 2026}-02-01T10:00:00Z`),
-    );
-
-    // then
-    expect(yearMarks(stopsOf(sessions, []))).toEqual([
-      { year: 2026, at: 1 / 40 },
     ]);
   });
 });

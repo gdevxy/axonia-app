@@ -43,7 +43,10 @@ for (const viewport of WINDOWS) {
   });
 }
 
-for (const viewport of WINDOWS.slice(1)) {
+for (const viewport of [
+  { width: 1280, height: 520 },
+  { width: 412, height: 860 },
+]) {
   test(`a next session that fills a ${viewport.width} by ${viewport.height} window still shows the way down`, async ({
     page,
   }) => {
@@ -82,7 +85,7 @@ test("the way down moves onto the card's edge as soon as that is in view", async
   page,
 }) => {
   // given
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 520 });
   await stubReads(page, { ...shellOfCommunity, ...busyHome });
   await page.goto(`/communities/${SLUG}`);
   await expect(page.getByText("Tracing across service borders")).toBeVisible();

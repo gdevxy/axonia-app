@@ -1,12 +1,11 @@
-import { useState } from "react";
-
 import { Button } from "@/components/ui/Button";
 import { TalkRow } from "@/features/community/ui/home/TalkRow";
 import { usePresentSlot } from "@/features/events/api/use-slot-sign-up";
 import type { Session } from "@/features/events/domain/session";
 import type { Talk } from "@/features/events/domain/talk-strands";
 import { eventsErrorMessage } from "@/features/events/events-errors";
-import { AddPresenterPopover } from "@/features/events/ui/AddPresenterPopover";
+import { PeoplePickerOverlay } from "@/features/events/ui/PeoplePickerOverlay";
+import { usePresenterPicks } from "@/features/events/ui/use-presenter-picks";
 
 /** A place nobody took yet: taken in one press, or filled with somebody else by whoever may. */
 export function FreePlace({
@@ -23,7 +22,7 @@ export function FreePlace({
   onTaken: (slotId: number) => void;
 }>) {
   const take = usePresentSlot(slug, session.id, section.id, slot.id);
-  const [filling, setFilling] = useState(false);
+  const picks = usePresenterPicks(slug, session.id, section.id, slot.id);
   const name = slot.title ?? "Free place";
 
   return (
@@ -34,16 +33,22 @@ export function FreePlace({
         )
       }
       action={
-        <span className="relative flex shrink-0 flex-row-reverse items-center gap-1 self-start md:flex-row md:self-center">
+        <span className="flex shrink-0 flex-row-reverse items-center gap-1 self-start md:flex-row md:self-center">
           {canFill && (
-            <Button
-              variant="ghost"
-              aria-label={`Fill it: ${name}`}
-              aria-expanded={filling}
-              onPress={() => setFilling((open) => !open)}
-            >
-              Fill it
-            </Button>
+            <PeoplePickerOverlay
+              label="Add presenter"
+              placement="bottom end"
+              trigger={
+                <Button variant="ghost" aria-label={`Fill it: ${name}`}>
+                  Fill it
+                </Button>
+              }
+              slug={slug}
+              excludeUserIds={slot.presenterUserIds}
+              offersSelf
+              canPickOthers
+              {...picks}
+            />
           )}
           <Button
             variant="secondary"
@@ -55,20 +60,6 @@ export function FreePlace({
           >
             Take it
           </Button>
-          {filling && (
-            <span className="absolute top-3 left-0 z-20 w-64 md:right-0 md:left-auto">
-              <AddPresenterPopover
-                slug={slug}
-                sessionId={session.id}
-                sectionId={section.id}
-                slotId={slot.id}
-                presenterUserIds={slot.presenterUserIds}
-                alreadyPresenting={false}
-                canPickOthers
-                onClose={() => setFilling(false)}
-              />
-            </span>
-          )}
         </span>
       }
     >

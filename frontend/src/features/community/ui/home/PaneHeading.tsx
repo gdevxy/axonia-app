@@ -14,7 +14,7 @@ export function PaneHeading({
   children: ReactNode;
 }>) {
   return (
-    <header>
+    <header className="shrink-0">
       {when !== null && (
         <div className="text-muted-foreground text-base text-balance">
           {when}

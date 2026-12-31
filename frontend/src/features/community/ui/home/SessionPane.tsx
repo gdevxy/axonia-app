@@ -6,6 +6,7 @@ import {
   MorphPart,
   sessionMorphId,
 } from "@/components/patterns/morph/MorphPart";
+import { ScrollFade } from "@/components/patterns/ScrollFade";
 import { buttonClass } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AddTalk } from "@/features/community/ui/home/AddTalk";
@@ -102,7 +103,7 @@ function PaneActions({
   canQueueTopics: boolean;
 }>) {
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-2">
+    <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2">
       <SessionMorphLink
         to={`/communities/${slug}/sessions/${session.id}`}
         sessionId={session.id}
@@ -178,21 +179,23 @@ function PaneBody({
           />
         </div>
       )}
-      <AgendaList
-        slug={slug}
-        session={session}
-        open={upcoming}
-        canFill={canManageSchedule}
-        onTaken={(slotId) => {
-          if (untitled(slotId)) setTaken(slotId);
-        }}
-      />
-      {upcoming && talksOf(session).length === 0 && (
-        <p className="text-muted-foreground mt-4 text-base">
-          No talk is planned yet.
-        </p>
-      )}
-      {upcoming && <AskedFor slug={slug} />}
+      <ScrollFade label="Programme">
+        <AgendaList
+          slug={slug}
+          session={session}
+          open={upcoming}
+          canFill={canManageSchedule}
+          onTaken={(slotId) => {
+            if (untitled(slotId)) setTaken(slotId);
+          }}
+        />
+        {upcoming && talksOf(session).length === 0 && (
+          <p className="text-muted-foreground pt-3 text-base">
+            No talk is planned yet.
+          </p>
+        )}
+        {upcoming && <AskedFor slug={slug} />}
+      </ScrollFade>
       <PaneActions
         slug={slug}
         session={session}

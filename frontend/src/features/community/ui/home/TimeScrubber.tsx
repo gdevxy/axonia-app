@@ -1,13 +1,17 @@
-import { type CSSProperties, memo } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type CSSProperties, type KeyboardEvent, memo, useMemo } from "react";
 
 import { strandColor } from "@/components/nerve/spectrum";
+import { IconButton } from "@/components/ui/IconButton";
 import {
   type StrandPlace,
   useStrandPaint,
 } from "@/components/woven/strand-paint";
 import { ThreadField } from "@/components/woven/ThreadField";
-import { type Stop, yearMarks } from "@/features/community/domain/time-travel";
+import type { Stop } from "@/features/community/domain/time-travel";
+import { timeMarks } from "@/features/community/domain/time-window";
 import type { SessionTravel } from "@/features/community/ui/home/use-session-travel";
+import { useTimeWindow } from "@/features/community/ui/home/use-time-window";
 import { cn } from "@/lib/cn";
 import { dayInZone } from "@/lib/day-in-zone";
 import { useIsDarkTheme } from "@/theme/use-is-dark-theme";
@@ -59,16 +63,21 @@ function dotStyle(
 const Knots = memo(function Knots({
   stops,
   strandCount,
-  travel: { place: shown, current },
+  place: shown,
+  current,
 }: Readonly<{
   stops: readonly Stop[];
   strandCount: number;
-  travel: Pick<SessionTravel, "place" | "current">;
+  place: number;
+  current: number;
 }>) {
   const dark = useIsDarkTheme();
   const isCrowded = stops.length > ROOMY;
   return (
-    <div aria-hidden className="flex h-9 items-center">
+    <div
+      aria-hidden
+      className="flex h-9 items-center motion-safe:animate-[morph-fade-in_260ms_ease-out]"
+    >
       {stops.map((stop, place) => (
         <span
           key={stop.id ?? "projected"}
@@ -111,9 +120,17 @@ function useTimeThread({ talks }: Stop, count: number) {
   ];
 }
 
+const STEPS: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowDown: -1,
+  ArrowRight: 1,
+  ArrowUp: 1,
+};
+
 /**
- * The guild's whole time as one thread to move along, with a knot for each session. The thumb is
- * as wide as one knot's share, so what is pressed is what is reached.
+ * A year of the guild's time as one thread to move along, with a knot for each session. The thumb
+ * is as wide as one knot's share, so what is pressed is what is reached. The arrows at its ends,
+ * like the arrow keys, lead on into the years beyond.
  */
 export function TimeScrubber({
   stops,
@@ -126,27 +143,53 @@ export function TimeScrubber({
   travel: SessionTravel;
   title: string;
 }>) {
+  const { from, to } = useTimeWindow(stops, travel.place);
+  const shown = useMemo(() => stops.slice(from, to + 1), [stops, from, to]);
   const stop = stops[travel.place];
   if (stop === undefined || stops.length < 2) return null;
-  return (
-    <ShownScrubber
-      stops={stops}
+  const line = (
+    <Line
+      shown={shown}
+      from={from}
       stop={stop}
       strandCount={strandCount}
       travel={travel}
       title={title}
     />
   );
+  if (shown.length === stops.length) return line;
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 max-md:-mx-2 max-md:gap-x-1 md:-ml-2.5">
+      <IconButton
+        label="Earlier sessions"
+        isDisabled={from === 0}
+        onPress={() => travel.goTo(from - 1)}
+      >
+        <ChevronLeft aria-hidden />
+      </IconButton>
+      {line}
+      <IconButton
+        label="Later sessions"
+        isDisabled={to === stops.length - 1}
+        onPress={() => travel.goTo(to + 1)}
+      >
+        <ChevronRight aria-hidden />
+      </IconButton>
+    </div>
+  );
 }
 
-function ShownScrubber({
-  stops,
+function Line({
+  shown,
+  from,
   stop,
   strandCount,
-  travel,
+  travel: { place, current, goTo },
   title,
 }: Readonly<{
-  stops: readonly Stop[];
+  shown: readonly Stop[];
+  /** The place of the first session on the line among all of them. */
+  from: number;
   stop: Stop;
   strandCount: number;
   travel: SessionTravel;
@@ -154,11 +197,17 @@ function ShownScrubber({
 }>) {
   const threads = useTimeThread(stop, strandCount);
   const day = dayInZone(stop.at, stop.seriesTimeZone, "en-GB", DAY);
-  const middle = (travel.place + 0.5) / stops.length;
+  const middle = (place - from + 0.5) / shown.length;
+  const stepPastTheEnds = (event: KeyboardEvent) => {
+    const by = STEPS[event.key];
+    if (by === undefined) return;
+    event.preventDefault();
+    goTo(place + by);
+  };
   return (
     <div
       className="has-[input:focus-visible]:outline-focus-ring @container relative rounded-md outline-offset-4 has-[input:focus-visible]:outline-2"
-      style={{ "--steps": stops.length } as CSSProperties}
+      style={{ "--steps": shown.length } as CSSProperties}
     >
       <div aria-hidden className="relative h-7">
         <span
@@ -173,19 +222,29 @@ function ShownScrubber({
       </div>
       <ThreadField threads={threads}>
         <span data-knot={FIRST} className="absolute top-1/2 left-0 size-px" />
-        <Knots stops={stops} strandCount={strandCount} travel={travel} />
+        <Knots
+          key={from}
+          stops={shown}
+          strandCount={strandCount}
+          place={place - from}
+          current={current - from}
+        />
         <span data-knot={LAST} className="absolute top-1/2 right-0 size-px" />
       </ThreadField>
       <div aria-hidden className="relative h-6">
-        {yearMarks(stops).map(({ year, at }) => (
+        {timeMarks(shown).map(({ month, year, at }) => (
           <span
-            key={year}
-            className="text-muted-foreground absolute top-0.5 text-xs tabular-nums"
+            key={at}
+            className={cn(
+              "text-muted-foreground absolute top-0.5 text-xs whitespace-nowrap tabular-nums",
+              year === null && "hidden @xl:inline",
+            )}
             style={{
               left: percent(at),
               transform: `translateX(-${percent(at)})`,
             }}
           >
+            <span className="hidden @xl:inline">{month} </span>
             {year}
           </span>
         ))}
@@ -194,11 +253,12 @@ function ShownScrubber({
         type="range"
         aria-label="Session"
         aria-valuetext={`${day}, ${title}`}
-        min={0}
-        max={stops.length - 1}
+        min={from}
+        max={from + shown.length - 1}
         step={1}
-        value={travel.place}
-        onChange={(event) => travel.goTo(Number(event.target.value))}
+        value={place}
+        onKeyDown={stepPastTheEnds}
+        onChange={(event) => goTo(Number(event.target.value))}
         className="absolute inset-0 z-10 size-full cursor-pointer appearance-none opacity-0 [&::-moz-range-thumb]:h-full [&::-moz-range-thumb]:w-[calc(100cqw/var(--steps))] [&::-webkit-slider-thumb]:h-16 [&::-webkit-slider-thumb]:w-[calc(100cqw/var(--steps))] [&::-webkit-slider-thumb]:appearance-none"
       />
     </div>

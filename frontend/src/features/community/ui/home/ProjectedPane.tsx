@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { FormError } from "@/components/patterns/FormError";
+import { ScrollFade } from "@/components/patterns/ScrollFade";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { PaneHeading } from "@/features/community/ui/home/PaneHeading";
 import { useEnsureOccurrence } from "@/features/events/api/use-sessions";
@@ -42,17 +43,19 @@ export function ProjectedPane({
           : "No talk is planned yet."}
       </p>
       {entry.sections.length > 0 && (
-        <ProgrammeStops
-          label="Programme"
-          className="mt-4"
-          stops={entry.sections.map((section) => ({
-            key: section.position,
-            section,
-            minutes: section.durationMinutes,
-          }))}
-        />
+        <ScrollFade label="Programme">
+          <ProgrammeStops
+            label="Programme"
+            className="pt-3"
+            stops={entry.sections.map((section) => ({
+              key: section.position,
+              section,
+              minutes: section.durationMinutes,
+            }))}
+          />
+        </ScrollFade>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+      <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2">
         {seriesId !== null && occurrenceDate !== null && (
           <Button
             isPending={ensure.isPending}

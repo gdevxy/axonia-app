@@ -1,6 +1,5 @@
 import type { ScheduleEntry } from "@/features/events/domain/schedule";
 import type { ThreadedSession } from "@/features/strands/domain/strands";
-import { yearInZone } from "@/lib/day-in-zone";
 
 /** One place along the guild's time: a session, or the next date of a series nobody opened yet. */
 export interface Stop extends Omit<ThreadedSession, "id"> {
@@ -64,30 +63,6 @@ export function placeOfSession(
 /** Which column of the nerve a stop stands at: a projected date has none, so it takes the next. */
 export function columnOfStop(stops: readonly Stop[], place: number): number {
   return stops.slice(0, place).filter(({ id }) => id !== null).length;
-}
-
-export interface YearMark {
-  readonly year: number;
-  /** Where the year starts along the line, from 0 to 1. */
-  readonly at: number;
-}
-
-const CLOSEST_YEARS = 0.13;
-
-/** The years beneath the line, leaving out one that would print over the one before it. */
-export function yearMarks(stops: readonly Stop[]): YearMark[] {
-  const marks: YearMark[] = [];
-  let shown = Number.NaN;
-  stops.forEach((stop, place) => {
-    const year = yearInZone(stop.at, stop.seriesTimeZone);
-    if (year === shown) return;
-    shown = year;
-    const at = place / stops.length;
-    const last = marks.at(-1);
-    if (last !== undefined && at - last.at < CLOSEST_YEARS) marks.pop();
-    marks.push({ year, at });
-  });
-  return marks;
 }
 
 /** How far a sideways wheel or finger goes before it is one session, in pixels. */

@@ -104,8 +104,8 @@ describe("a guild's home, at its next session", () => {
 
     // then
     expect(
-      screen.getByRole("button", { name: "Fill it: Free place" }),
-    ).toHaveAttribute("aria-expanded", "true");
+      await screen.findByRole("dialog", { name: "Add presenter" }),
+    ).toBeInTheDocument();
   });
 
   it("offers no filling to a plain member", async () => {

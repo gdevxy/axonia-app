@@ -134,29 +134,31 @@ function Travelled({
     <GuildStage
       stageRef={stage}
       line={
-        <TimeScrubber
-          stops={stops}
-          strandCount={guild.strands.length}
-          travel={travel}
-          title={stop.title ?? "Session"}
-        />
+        <>
+          <TimeScrubber
+            stops={stops}
+            strandCount={guild.strands.length}
+            travel={travel}
+            title={stop.title ?? "Session"}
+          />
+          {place !== current && (
+            <Button
+              variant="secondary"
+              className="absolute right-0 bottom-full mb-1"
+              onPress={() => goTo(current)}
+            >
+              Back to the present
+            </Button>
+          )}
+        </>
       }
     >
       <div
         key={stop.id ?? "projected"}
-        className="motion-safe:animate-[pane-in_260ms_var(--ease-standard,ease-out)]"
+        className="flex min-h-0 flex-col motion-safe:animate-[pane-in_260ms_var(--ease-standard,ease-out)]"
       >
         <Pane slug={slug} stop={stop} />
       </div>
-      {place !== current && (
-        <Button
-          variant="ghost"
-          className="mt-2 -ml-5 self-start"
-          onPress={() => goTo(current)}
-        >
-          Back to the present
-        </Button>
-      )}
     </GuildStage>
   );
 }

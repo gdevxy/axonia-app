@@ -80,5 +80,5 @@ export function AgendaList({
       ),
     }),
   );
-  return <ProgrammeStops label="Talks" stops={stops} className="mt-6" />;
+  return <ProgrammeStops label="Talks" stops={stops} className="pt-3" />;
 }

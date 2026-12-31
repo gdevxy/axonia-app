@@ -1,10 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useState } from "react";
-import {
-  Dialog as AriaDialog,
-  DialogTrigger,
-  Popover,
-} from "react-aria-components";
+import { useId } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -13,7 +8,7 @@ import { useGoing } from "@/features/events/api/use-going";
 import { suggestedAudience } from "@/features/events/domain/audience";
 import type { Session } from "@/features/events/domain/session";
 import { distinctPresenters } from "@/features/events/domain/session";
-import { PeoplePickerPanel } from "@/features/events/ui/PeoplePickerPopover";
+import { PeoplePickerOverlay } from "@/features/events/ui/PeoplePickerOverlay";
 import {
   type AudienceDraft,
   audienceProblem,
@@ -102,54 +97,37 @@ function PersonChip({
   );
 }
 
-const pickerPopoverClass =
-  "border-border-strong bg-surface relative w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-md border p-3 shadow-lg outline-none";
-
-const PICKER_MAX_HEIGHT = 360;
-
 interface AddPeopleProps {
   slug: string;
   present: string[];
   onAdd: (userId: string) => void;
 }
 
-/** Laid over the dialog rather than inside its form, so Enter in the search saves nothing and
- *  Escape closes the picker alone. */
 function AddPeople({ slug, present, onAdd }: Readonly<AddPeopleProps>) {
-  const [isOpen, setOpen] = useState(false);
-
   function pick(userId: string) {
     onAdd(userId);
     return Promise.resolve(true);
   }
 
   return (
-    <DialogTrigger isOpen={isOpen} onOpenChange={setOpen}>
-      <Button variant="ghost" size="sm">
-        Add people
-      </Button>
-      <Popover
-        placement="bottom start"
-        maxHeight={PICKER_MAX_HEIGHT}
-        className={pickerPopoverClass}
-      >
-        <AriaDialog aria-label="Add people" className="outline-none">
-          <PeoplePickerPanel
-            slug={slug}
-            excludeUserIds={present}
-            offersSelf={false}
-            canPickOthers
-            selfPending={false}
-            otherPending={false}
-            error={null}
-            onPickSelf={() => Promise.resolve()}
-            onPickOther={pick}
-            onClose={() => setOpen(false)}
-            focusSearchOnOpen
-          />
-        </AriaDialog>
-      </Popover>
-    </DialogTrigger>
+    <PeoplePickerOverlay
+      label="Add people"
+      placement="bottom start"
+      trigger={
+        <Button variant="ghost" size="sm">
+          Add people
+        </Button>
+      }
+      slug={slug}
+      excludeUserIds={present}
+      offersSelf={false}
+      canPickOthers
+      selfPending={false}
+      otherPending={false}
+      error={null}
+      onPickSelf={() => Promise.resolve()}
+      onPickOther={pick}
+    />
   );
 }
 
