@@ -20,6 +20,8 @@ import dev.axonia.RoleConnectedTestSupport;
 import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.OwnerBinding;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.broker.application.port.out.MemberIdentityLinks;
+import dev.axonia.broker.application.port.out.PasswordCredentials;
 import dev.axonia.community.api.CommunityKindDefaults;
 import dev.axonia.community.api.CommunityProvisioning;
 import dev.axonia.community.api.ProvisionCommunityRequest;
@@ -68,6 +70,12 @@ public abstract class DepartureTestSupport extends RoleConnectedTestSupport {
 
     @MockitoBean
     protected IdentityAccounts identityAccounts;
+
+    @MockitoBean
+    protected MemberIdentityLinks identityLinks;
+
+    @MockitoBean
+    protected PasswordCredentials passwords;
 
     @BeforeEach
     void theIdentityProviderAnswers() {

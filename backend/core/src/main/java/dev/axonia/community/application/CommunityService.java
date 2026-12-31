@@ -164,6 +164,12 @@ public class CommunityService implements Communities {
     }
 
     @Override
+    public boolean countFixedAtFounding(String organizationId) {
+
+        return communityCountRule.countFixedAtFounding(organizationId);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Community getById(Long id) {
 

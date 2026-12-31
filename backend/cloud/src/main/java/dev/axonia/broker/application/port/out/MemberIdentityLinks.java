@@ -13,8 +13,8 @@ import java.util.List;
  * whole connection.
  *
  * <p>
- * Both operations exist for connection succession: the record observes {@link #federatedIdentitiesOf}, and the reversal
- * calls {@link #unlink}.
+ * Connection succession observes {@link #federatedIdentitiesOf} for its record and calls {@link #unlink} to reverse
+ * one. {@link dev.axonia.broker.api.AccountOwnership} reads the same links to tell whose an account is.
  */
 public interface MemberIdentityLinks {
 
@@ -22,9 +22,9 @@ public interface MemberIdentityLinks {
      * The identity-provider aliases {@code subject} is federated on, in whatever order the broker answers.
      *
      * <p>
-     * The one fact a connection succession cannot learn any other way. The matching happens inside Keycloak and tells
-     * this application nothing, but it leaves a state behind - a link on an alias of the arriving connection beside one
-     * on an alias of the connection it succeeds - and this is how the succession's record observes it.
+     * For a connection succession, the one fact it cannot learn any other way. The matching happens inside Keycloak and
+     * tells this application nothing, but it leaves a state behind - a link on an alias of the arriving connection
+     * beside one on an alias of the connection it succeeds - and this is how the succession's record observes it.
      *
      * @param subject
      *            the member's Keycloak subject, which is the {@code id} the admin API addresses an account by

@@ -7,7 +7,7 @@ public interface OwnerStandDown {
 
     /**
      * Takes the Owner role from {@code subject} and answers what {@link #reinstate} gives back; empty when they do not
-     * hold it directly. Refuses with {@code last_owner} when {@link OrganizationOwners#isSoleOwner} holds, decided
+     * hold it directly. Refuses with {@code last_owner} when {@link OrganizationOwners#isLastOwner} holds, decided
      * under the membership lock.
      */
     Optional<FormerOwner> standDown(String organizationId, String subject);

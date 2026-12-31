@@ -3,7 +3,7 @@
 - **Status:** Live — self-serve creation, public discovery, anonymous preview, instant
   self-join, **invite links** (the share-driven door, now the way into a **private** hub too),
   **leaving** (the member's exit), **account erasure** (the member's other, final exit, driven
-  from [[docs/product/privacy]] across every hub they belong to), and **deletion** (the Owner's
+  from [[docs/product/privacy]] across every Organization they belong to), and **deletion** (the Owner's
   exit path) all work end-to-end, and the hub is **flat**: one hub is one community, so joining
   and leaving it move both membership planes as one. Renaming happens through editing the
   community — the hub's public card and display name follow atomically. Moderation and the
@@ -12,7 +12,7 @@
 - **Roadmap:** [[docs/roadmap/0021-self-serve-social-signup-and-community-hubs]] ·
   [[docs/roadmap/0022-hub-tenant-deletion]] ·
   [[docs/roadmap/0026-shareable-community-invites]]
-- **Updated:** 2026-12-29
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -110,11 +110,11 @@ create" model) and the foundation the marketing landing page's call to action st
   lobby, free to create or join again. The last organizer cannot leave (the Owner's exit is
   deletion); in an enterprise organization leaving a community never touches the tenant.
 - **Account erasure** - the member's other exit, one level beyond leaving: leaving departs one
-  hub and keeps the person's identity; erasure departs every hub the person belongs to and
+  hub and keeps the person's identity; erasure departs every Organization the person belongs to and
   removes the person themselves, deleting or anonymising what they leave behind everywhere on
   the platform.
   Owned by [[docs/product/privacy]], not this context - a hub only ever executes its own
-  membership departure as one step erasure drives across every hub in one act.
+  membership departure as one step erasure drives across every Organization in one act.
 - **The switcher** — the one cross-boundary control. Inside a self-serve community it lists
   all the person's communities and organizations uniformly — each wearing its community's
   mark where the person may see it — and carries the two standing gestures: *Discover
@@ -173,7 +173,7 @@ create" model) and the foundation the marketing landing page's call to action st
 - **Remove a member.** The Owner removes somebody from the member list and, by default, resets the invite links with it.
   The removal, the refusal on every way back in and letting them back in are owned by [[docs/product/organizations]].
 - **Delete the account entirely, everywhere.** Beyond leaving one hub, a member can end their
-  whole standing on the platform: every hub they belong to is departed in the same act, and the
+  whole standing on the platform: every Organization they belong to is departed in the same act, and the
   person themselves is erased rather than merely absent from one community.
   This is the member's final exit and it is owned by [[docs/product/privacy]]; a hub's part in
   it is only the same membership departure leaving already performs, run once per hub the
@@ -315,7 +315,7 @@ It deliberately does **not** own:
   contexts they are in an enterprise Organization; a hub changes who may show up, not what
   the product is.
 - **A member erasing their whole account** - deleting one hub ends that hub; erasing an account
-  ends the person's standing in every hub they belong to and removes the person themselves.
+  ends the person's standing in every Organization they belong to and removes the person themselves.
   That orchestration, the guards around it, and what survives anonymised live in
   [[docs/product/privacy]], which drives this context's own membership-departure step once per
   hub rather than duplicating it.

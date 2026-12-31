@@ -106,14 +106,30 @@ class SelfHostedMembershipTest {
 
         // then
         assertThat(actualPreflight).hasStatusOk().bodyJson()
-                .isEqualTo(jsonMapper.writeValueAsString(new ErasurePreflight(false, List.of(
-                        new ErasureBlocker(ErasureBlocker.BlockerKind.ENTERPRISE_MEMBERSHIP, ORGANIZATION_ID, null)))));
+                .isEqualTo(jsonMapper.writeValueAsString(new ErasurePreflight(false,
+                        List.of(new ErasureBlocker(ErasureBlocker.BlockerKind.ENTERPRISE_MEMBERSHIP, ORGANIZATION_ID,
+                                ORGANIZATION_NAME, null)))));
         assertThat(actualErasure).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("ACCOUNT_ERASURE_BLOCKED");
 
         assertThat(profiles("c1-leaver")).isOne();
         assertThat(context.getBean(IdentityAccounts.class).getClass().getName())
                 .isEqualTo("dev.axonia.selfhosted.adapter.out.identity.DirectoryOwnedAccounts");
+    }
+
+    @Test
+    void aMemberNeitherOwnsTheirAccountNorExportsTheirData() {
+
+        // given
+        var token = tokenOf("c1-rights");
+
+        // when
+        var actualRights = mvc.get().uri("/axonia/me/data-rights").with(SelfHostedRequests.signedIn(token)).exchange();
+        var actualExport = mvc.get().uri("/axonia/me/data-export").with(SelfHostedRequests.signedIn(token)).exchange();
+
+        // then
+        assertThat(actualRights).hasStatusOk().bodyJson().isEqualTo("{\"ownsAccount\":false,\"canExport\":false}");
+        assertThat(actualExport).hasStatus(HttpStatus.FORBIDDEN);
     }
 
     private String tokenOf(String subject) {

@@ -8,6 +8,7 @@ import type {
   UpdateConnectionDetailsBody,
   UpdateSsoConnectionBody,
 } from "@/cloud/features/sso/domain/sso-connection";
+import { privacyKeys } from "@/features/privacy/api/query-keys";
 
 const gateway = httpSsoGateway;
 
@@ -74,6 +75,9 @@ export function useDeleteSsoConnection() {
   return useMutation({
     mutationFn: (id: number) => gateway.deleteConnection(id),
     onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: privacyKeys.dataRights(),
+      });
       void queryClient.invalidateQueries({
         queryKey: ssoKeys.connections(),
       });

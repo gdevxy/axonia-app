@@ -21,6 +21,8 @@ import dev.axonia.broker.adapter.out.persistence.EnterpriseOnlyMemberships;
 import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.broker.api.PlatformAccounts;
 import dev.axonia.broker.application.RealmAccountImport;
+import dev.axonia.broker.application.port.out.MemberIdentityLinks;
+import dev.axonia.broker.application.port.out.PasswordCredentials;
 import dev.axonia.broker.domain.RealmAccount;
 import dev.axonia.identity.api.spi.IdentityAccounts;
 import dev.axonia.identity.api.spi.OrganizationMembershipSource;
@@ -34,13 +36,13 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 /**
  * Who gets a platform account, driven the way a browser drives it: through the real request stack as
- * {@code axonia_app}, with only Keycloak's membership read stood in for.
+ * {@code axonia_app}, with only Keycloak's reads stood in for.
  *
  * <p>
  * Every enterprise member's fresh sign-in names no Organization, and the lobby's first call is
- * {@code GET /me/organizations}. The token cannot say whether that person is an enterprise's workforce, so these tests
- * follow the whole sequence to where it shows: whether an account is written, and whether the operator's Members window
- * lists the person.
+ * {@code GET /me/organizations}. The token cannot say whether that person is an enterprise's workforce, and nobody here
+ * has a way in of their own unless a test says so. These tests follow the whole sequence to where it shows: whether an
+ * account is written, and whether the operator's Members window lists the person.
  *
  * <p>
  * The Keycloak backfill is the other writer, so it is followed the same way: the real import over the real views and
@@ -77,6 +79,12 @@ class PlatformAccountEligibilityRlsTest extends PersonRowsRoleConnectedTestSuppo
 
     @MockitoBean
     private IdentityAccounts identityAccounts;
+
+    @MockitoBean
+    private MemberIdentityLinks identityLinks;
+
+    @MockitoBean
+    private PasswordCredentials passwords;
 
     @BeforeEach
     void registerAnEnterpriseAndAHub() throws SQLException {
@@ -190,6 +198,41 @@ class PlatformAccountEligibilityRlsTest extends PersonRowsRoleConnectedTestSuppo
         // then
         assertThat(actual).hasStatusOk();
         assertThat(accounts(subject)).isZero();
+    }
+
+    @Test
+    void somebodyWithTheirOwnWayInKeepsTheirAccountWhenACompanyIsTheirOnlyMembership() throws SQLException {
+
+        // given
+        var subject = "eligibility-owner";
+        givenMemberships(subject, ENTERPRISE);
+        when(identityLinks.federatedIdentitiesOf(subject)).thenReturn(List.of("google"));
+
+        // when
+        mvc.get().uri("/axonia/me/organizations").with(signedInWithNoOrganization(subject)).exchange();
+        var recorded = accounts(subject);
+        mvc.get().uri("/axonia/me/organizations").with(signedInto(ENTERPRISE, subject)).exchange();
+
+        // then
+        assertThat(recorded).isOne();
+        assertThat(accounts(subject)).isOne();
+    }
+
+    @Test
+    void anAccountIsKeptWhenItsWaysInCannotBeRead() throws SQLException {
+
+        // given
+        var subject = "eligibility-unreadable";
+        account(subject);
+        givenMemberships(subject, ENTERPRISE);
+        when(identityLinks.federatedIdentitiesOf(subject)).thenThrow(new RestClientException("Keycloak down"));
+
+        // when
+        var actual = mvc.get().uri("/axonia/me/organizations").with(signedInto(ENTERPRISE, subject)).exchange();
+
+        // then
+        assertThat(actual).hasStatusOk();
+        assertThat(accounts(subject)).isOne();
     }
 
     @Test

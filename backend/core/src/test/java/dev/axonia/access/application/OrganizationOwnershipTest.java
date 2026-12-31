@@ -79,6 +79,37 @@ class OrganizationOwnershipTest {
         verify(bindingStore, never()).delete(any());
     }
 
+    /** A group is whoever the directory asserts at sign-in, so it cannot keep an Organization owned. */
+    @Test
+    void theOnlyPersonBesideAnOwnerGroupCannotStandDown() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("alice"), ownerGroup()));
+
+        // when / then
+        assertThat(sut.isLastOwner("acme", "alice")).isTrue();
+        assertThatThrownBy(() -> sut.standDown("acme", "alice")).isInstanceOf(ConflictException.class)
+                .extracting("code").isEqualTo("last_owner");
+        verify(bindingStore, never()).delete(any());
+    }
+
+    @Test
+    void theOnlyOwnerStandsDownWhereOwnershipIsAnchoredOutsideTheProduct() {
+
+        // given
+        var alice = owner("alice");
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(alice));
+        var anchored = new OrganizationOwnership(roleStore, bindingStore, List.of(organizationId -> Optional.of(true)),
+                organizations);
+
+        // when
+        var actual = anchored.standDown("acme", "alice");
+
+        // then
+        assertThat(actual).isPresent();
+        verify(bindingStore).delete(alice);
+    }
+
     @Test
     void whoeverOwnsNothingHasNothingToGiveUp() {
 
@@ -120,6 +151,12 @@ class OrganizationOwnershipTest {
 
         // then
         verify(bindingStore, never()).save(any());
+    }
+
+    private static SubjectBinding ownerGroup() {
+
+        return SubjectBinding.builder().id(99L).organizationId("acme").subjectType("GROUP").subjectId("admins")
+                .roleId(7L).build();
     }
 
     private static SubjectBinding owner(String subject) {

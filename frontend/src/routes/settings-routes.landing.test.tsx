@@ -23,6 +23,9 @@ vi.mock("@/features/identity/ui/AccountProfilePage", () => ({
 vi.mock("@/features/admin/ui/TenantSettingsPage", () => ({
   TenantSettingsPage: () => <p>Tenant settings page</p>,
 }));
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: false, canExport: false } }),
+}));
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
     user: { profile: { preferred_username: "alice", sub: "sub-1" } },

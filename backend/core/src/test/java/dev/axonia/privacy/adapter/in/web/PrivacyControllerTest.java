@@ -12,12 +12,15 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.client.RestClientException;
 
 import dev.axonia.ControllerTestSupport;
 import dev.axonia.CoreWebMvcTest;
 import dev.axonia.FakeRateLimitStore;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationRegistry;
+import dev.axonia.privacy.api.spi.PersonRights;
 import dev.axonia.privacy.application.AccountErasure;
 import dev.axonia.privacy.application.AccountErasureIncompleteException;
 import dev.axonia.privacy.application.DataExport;
@@ -33,9 +36,11 @@ import dev.axonia.shared.api.ratelimit.RateLimiters;
 import dev.axonia.shared.api.security.CurrentToken;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -64,12 +69,14 @@ class PrivacyControllerTest extends ControllerTestSupport {
     @MockitoBean
     private ExportLabels exportLabels;
 
+    private final PersonRights rights = mock(PersonRights.class);
+
     @Test
     void preflightReportsBlockersWithoutErasingAnything() {
 
         // given
         when(accountErasure.preflight(DEFAULT_TEST_USER)).thenReturn(new ErasurePreflight(false,
-                List.of(new ErasureBlocker(BlockerKind.SOLE_OWNER, "acme-hub", "Rust Practitioners"))));
+                List.of(new ErasureBlocker(BlockerKind.SOLE_OWNER, "acme-hub", "Acme Hub", "Rust Practitioners"))));
 
         // when
         var actual = mvc.get().uri("/axonia/me/account/erasure-preflight");
@@ -77,6 +84,7 @@ class PrivacyControllerTest extends ControllerTestSupport {
         // then
         actual.assertThat().hasStatus(200).bodyJson().extractingPath("$.permitted").isEqualTo(false);
         actual.assertThat().bodyJson().extractingPath("$.blockers[0].communityName").isEqualTo("Rust Practitioners");
+        actual.assertThat().bodyJson().extractingPath("$.blockers[0].organizationName").isEqualTo("Acme Hub");
         verify(accountErasure, never()).erase(any());
     }
 
@@ -144,7 +152,72 @@ class PrivacyControllerTest extends ControllerTestSupport {
     }
 
     @Test
-    void exportMyDataStreamsAZipWhereMembersExerciseTheirOwnDataRights() throws Exception {
+    void aMemberWhoExercisesTheirOwnRightsMayExport() {
+
+        // given
+        givenTheOrganization(true);
+        when(rights.ownsAccount()).thenReturn(true);
+
+        // when / then
+        assertDataRights(mvc.get().uri("/axonia/me/data-rights").exchange(), true, true);
+    }
+
+    @Test
+    void anAccountOfTheOrganizationHasNoDataRightsOfItsOwn() {
+
+        // given
+        givenTheOrganization(false);
+
+        // when / then
+        assertDataRights(mvc.get().uri("/axonia/me/data-rights").exchange(), false, false);
+    }
+
+    @Test
+    void somebodyWhoOwnsTheirAccountMayStillBeRefusedTheExport() {
+
+        // given
+        givenTheOrganization(false);
+        when(rights.ownsAccount()).thenReturn(true);
+
+        // when / then
+        assertDataRights(mvc.get().uri("/axonia/me/data-rights").exchange(), true, false);
+    }
+
+    @Test
+    void aPersonWithNoOrganizationMayAlwaysExport() {
+
+        // given
+        when(memberDataRights.of("nomad")).thenReturn(rights);
+
+        // when
+        var actual = mvc.get().uri("/axonia/me/data-rights").with(jwt().jwt(token -> token.subject("nomad")))
+                .exchange();
+
+        // then
+        assertDataRights(actual, false, true);
+        verify(rights, never()).exercisedIn(any());
+        verifyNoInteractions(organizations);
+    }
+
+    @Test
+    void dataRightsThatCannotBeReadAreAnErrorAndNeverANo() {
+
+        // given
+        givenTheOrganization(true);
+        when(rights.ownsAccount()).thenThrow(new RestClientException("down"));
+
+        // when / then
+        assertThat(mvc.get().uri("/axonia/me/data-rights").exchange()).hasFailed();
+    }
+
+    @Test
+    void dataRightsAreRejectedForAnAnonymousCaller() {
+
+        assertThat(mvc.get().uri("/axonia/me/data-rights").with(anonymous()).exchange()).hasStatus(401);
+    }
+
+    @Test
+    void aLinkJoinerExportsInsideACompany() throws Exception {
 
         // given
         givenTheOrganization(true);
@@ -163,7 +236,7 @@ class PrivacyControllerTest extends ControllerTestSupport {
      * administrator does, the member does not export it themselves.
      */
     @Test
-    void exportMyDataRefusesWhereTheOrganizationExercisesTheRights() {
+    void aCompanyLoginOnlyMemberIsRefused() {
 
         // given
         givenTheOrganization(false);
@@ -193,7 +266,7 @@ class PrivacyControllerTest extends ControllerTestSupport {
         actual.assertThat().hasStatus(200).hasHeader("Content-Disposition",
                 "attachment; filename=\"axonia-export-organization-2026-07-27.zip\"");
         verify(dataExport).writeTo(eq(new ExportScope.OneMember(DEFAULT_TEST_ORG, DEFAULT_TEST_USER)), any());
-        verifyNoInteractions(memberDataRights);
+        verifyNoInteractions(rights);
     }
 
     /**
@@ -238,11 +311,18 @@ class PrivacyControllerTest extends ControllerTestSupport {
         CurrentToken.setAllowDefaultFallback(false);
     }
 
-    private void givenTheOrganization(boolean exercisedByMembers) {
+    private static void assertDataRights(MvcTestResult actual, boolean ownsAccount, boolean canExport) {
+
+        assertThat(actual).hasStatusOk().bodyJson()
+                .isEqualTo("{\"ownsAccount\":%s,\"canExport\":%s}".formatted(ownsAccount, canExport));
+    }
+
+    private void givenTheOrganization(boolean exercisedByMember) {
 
         when(organizations.organization(DEFAULT_TEST_ORG)).thenReturn(
                 Optional.of(Organization.builder().id(DEFAULT_TEST_ORG).name("Default Engineering Hub").build()));
-        when(memberDataRights.exercisedByMembers(DEFAULT_TEST_ORG)).thenReturn(exercisedByMembers);
+        when(memberDataRights.of(DEFAULT_TEST_USER)).thenReturn(rights);
+        when(rights.exercisedIn(DEFAULT_TEST_ORG)).thenReturn(exercisedByMember);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

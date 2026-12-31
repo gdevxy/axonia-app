@@ -100,6 +100,7 @@ describe("DeleteAccountDialog erasure recovery", () => {
           {
             kind: "SOLE_OWNER",
             organizationId: "acme",
+            organizationName: "Rust Practitioners",
             communityName: "Rust Practitioners",
           },
         ],

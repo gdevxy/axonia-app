@@ -61,6 +61,13 @@ class MemberActivationAdapter implements MemberActivation {
                 .isPresent();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isDeactivatedByDirectory(String organizationId, String userId) {
+        return userStore.findByOrganizationIdAndUserId(organizationId, userId)
+                .filter(account -> Boolean.FALSE.equals(account.active())).filter(this::isDirectoryManaged).isPresent();
+    }
+
     private boolean isDirectoryManaged(UserAccount account) {
         return account.externalId() != null
                 || directoryGroupMemberStore.isInAnyGroup(account.organizationId(), account.scimId());

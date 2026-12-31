@@ -6,7 +6,7 @@
 - **Context:** `src/cloud/features/legal` (frontend-only - no backend module)
 - **Roadmap:** [[docs/roadmap/0046-the-public-trust-surface]]
 - **Decision:** [[docs/adr/0023-indexability-is-an-allowlist-at-the-edge]] · [[docs/adr/0025-every-response-carries-a-content-security-policy]] · [[docs/adr/0026-personal-data-categories-are-a-second-axis-on-the-footprint]]
-- **Updated:** 2026-12-30
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -32,10 +32,11 @@ everything here is answerable to what the product actually does.
   working, and readable - it is simply not advertised. Writing a document and publishing it
   are two separate acts, and the second is a decision this context makes rather than a
   consequence of the first.
-- **Controller** - who is legally answerable for the personal data axonia holds. For a
-  self-serve member that is axonia itself; for an enterprise member it is their employer,
-  which is why an enterprise member cannot erase themselves here. That split was already true
-  in the product's behaviour and is now written where a customer can read it.
+- **Controller** - who is legally answerable for the personal data axonia holds. For an
+  account that belongs to the person, and for the communities, that is axonia itself; for
+  what is inside a company's Organization it is that company. Whether an account is the
+  person's follows from how they can sign in, not from the Organization they are in; see
+  [[docs/adr/0070-an-account-belongs-to-whoever-holds-a-way-in]].
 - **Controller identity** - who axonia is, as *one record* rather than prose repeated across four documents: legal name, whether it is a natural person or a company, address, two contact addresses, and an optional registration number.
   The two addresses are a privacy address, which a privacy notice is required to carry and which nothing else uses, and a support address, which is where every other document sends a reader.
   The support address is the one the product itself already offers in-app, and a test pins them equal rather than trusting two literals to stay in step.
@@ -146,8 +147,8 @@ routes, and the decision of which of them is published**. It deliberately does *
   them.
 - **The pitch.** The marketing surface, its positioning and its calls to action belong to
   [[docs/product/marketing]]; this context only supplies the legal links its footer carries.
-- **The controller split it describes.** That an enterprise member's employer is the
-  controller of their data, and that they therefore cannot self-erase, is a rule enforced in
+- **The controller split it describes.** That an account is the person's once it
+  has a way in of its own, and that a company vouching for somebody holds back their erasure, is enforced in
   [[docs/product/privacy]] and [[docs/product/organizations]]; the notice reports it.
 - **What a browser is allowed to load.** The policy that makes "axonia loads no third-party
   code" enforced rather than asserted is stamped at the edge on every response and is

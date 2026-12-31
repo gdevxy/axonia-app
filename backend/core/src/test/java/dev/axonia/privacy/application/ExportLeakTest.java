@@ -29,6 +29,7 @@ import static dev.axonia.privacy.application.ExportLeakFixtures.TARGET;
 import static dev.axonia.privacy.application.ExportLeakFixtures.TARGET_EMAIL;
 import static dev.axonia.privacy.application.ExportLeakFixtures.TARGET_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -153,7 +154,8 @@ class ExportLeakTest {
     private String seedTwoMembers(String organizationId) {
 
         patHash = "leak-pat-digest-" + organizationId;
-        when(memberDataRights.exercisedByMembers(organizationId)).thenReturn(Optional.of(true));
+        when(memberDataRights.rightsOf(any()))
+                .thenReturn(Optional.of(StubbedPersonRights.exercisedOnlyIn(organizationId)));
         new ErasureSweepFixtures(jdbc).found(founder, organizationId, "Leak Organization", List.of(TARGET, NEIGHBOUR));
         for (var member : List.of(TARGET, NEIGHBOUR)) {
             when(memberships.membershipsFor(member))

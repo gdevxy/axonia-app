@@ -121,6 +121,39 @@ class MemberActivationAdapterTest {
     }
 
     @Test
+    void somebodyTheDirectorySwitchedOffIsDeactivatedByIt() {
+
+        // given
+        when(userStore.findByOrganizationIdAndUserId("acme", "alice")).thenReturn(Optional
+                .of(UserAccountMother.any().organizationId("acme").externalId("directory-1").active(false).build()));
+
+        // when / then
+        assertThat(sut.isDeactivatedByDirectory("acme", "alice")).isTrue();
+    }
+
+    @Test
+    void anActiveProfileIsNeverDeactivatedByTheDirectory() {
+
+        // given
+        when(userStore.findByOrganizationIdAndUserId("acme", "alice")).thenReturn(Optional
+                .of(UserAccountMother.any().organizationId("acme").externalId("directory-1").active(true).build()));
+
+        // when / then
+        assertThat(sut.isDeactivatedByDirectory("acme", "alice")).isFalse();
+    }
+
+    @Test
+    void somebodySwitchedOffWithoutADirectoryIsNotDeactivatedByOne() {
+
+        // given
+        when(userStore.findByOrganizationIdAndUserId("acme", "alice")).thenReturn(Optional.of(UserAccountMother.any()
+                .organizationId("acme").scimId("scim-1").externalId(null).active(false).build()));
+
+        // when / then
+        assertThat(sut.isDeactivatedByDirectory("acme", "alice")).isFalse();
+    }
+
+    @Test
     void howSomebodyArrivedDoesNotMakeThemDirectoryManaged() {
 
         // given

@@ -3,6 +3,8 @@ import { MemoryRouter, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
+import { useDataRights } from "@/features/privacy/api/use-data-rights";
+import type { DataRights } from "@/features/privacy/domain/data-rights";
 import { openSlots } from "@/open-slots";
 import { SettingsRoutes } from "@/routes/settings-routes";
 import {
@@ -25,6 +27,9 @@ vi.mock("@/features/communication/ui/NotificationPreferencesPage", () => ({
   NotificationPreferencesPage: () => <p>Notification preferences page</p>,
 }));
 const signinRedirect = vi.fn();
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: vi.fn(),
+}));
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
     user: { profile: { preferred_username: "alice", sub: "sub-1" } },
@@ -64,13 +69,16 @@ vi.mock("@/features/community/api/use-communities", () => ({
 
 const mockUseCurrentOrganization = vi.mocked(useCurrentOrganization);
 
+const mockUseDataRights = vi.mocked(useDataRights);
+
 const ORGLESS = { data: undefined, isError: false };
 
-function enter(kind: "HUB" | "ENTERPRISE") {
+function enter(kind: "HUB" | "ENTERPRISE", rights: DataRights) {
   signInScopedTo("org-1");
   mockUseCurrentOrganization.mockReturnValue({
     data: { id: "org-1", name: "Acme", kind },
   } as never);
+  mockUseDataRights.mockReturnValue({ data: rights } as never);
 }
 
 beforeEach(() => {
@@ -80,6 +88,7 @@ beforeEach(() => {
   mockUseMyOrganizations.mockReturnValue({ data: [], isError: false });
   signInOrgless();
   mockUseCurrentOrganization.mockReturnValue(ORGLESS as never);
+  mockUseDataRights.mockReturnValue(ORGLESS as never);
 });
 
 afterEach(() => {
@@ -202,7 +211,7 @@ describe("a settings deep link signed in with no organization yet", () => {
 describe("account settings for a person in an organization", () => {
   it("lists Privacy for a hub member, beside what the hub holds", () => {
     // given
-    enter("HUB");
+    enter("HUB", { ownsAccount: true, canExport: true });
 
     // when
     renderAt("/settings/account");
@@ -218,7 +227,7 @@ describe("account settings for a person in an organization", () => {
 
   it("opens the privacy page in its member form for a hub member", () => {
     // given
-    enter("HUB");
+    enter("HUB", { ownsAccount: true, canExport: true });
 
     // when
     renderAt("/settings/account/privacy");
@@ -227,14 +236,55 @@ describe("account settings for a person in an organization", () => {
     expect(screen.getByText("Member privacy page")).toBeInTheDocument();
   });
 
-  it("offers an enterprise member no Privacy row", () => {
+  it("offers no Privacy row to an account that belongs to a company", () => {
     // given
-    enter("ENTERPRISE");
+    enter("ENTERPRISE", { ownsAccount: false, canExport: false });
 
     // when
     renderAt("/settings/account");
 
     // then
     expect(accountRows()).toEqual(["Profile", "API keys", "Notifications"]);
+  });
+
+  it("keeps Privacy listed when the read of those rights failed, so its retry stays reachable", () => {
+    // given
+    enter("ENTERPRISE", { ownsAccount: false, canExport: false });
+    mockUseDataRights.mockReturnValue({
+      data: undefined,
+      errorUpdateCount: 1,
+    } as never);
+
+    // when
+    renderAt("/settings/account");
+
+    // then
+    expect(accountRows()).toContain("Privacy");
+  });
+
+  it("lists no Privacy while those rights are still loading", () => {
+    // given
+    enter("ENTERPRISE", { ownsAccount: false, canExport: false });
+    mockUseDataRights.mockReturnValue({
+      data: undefined,
+      errorUpdateCount: 0,
+    } as never);
+
+    // when
+    renderAt("/settings/account");
+
+    // then
+    expect(accountRows()).toEqual(["Profile", "API keys", "Notifications"]);
+  });
+
+  it("lists Privacy inside a company for somebody who owns the account", () => {
+    // given
+    enter("ENTERPRISE", { ownsAccount: true, canExport: false });
+
+    // when
+    renderAt("/settings/account");
+
+    // then
+    expect(accountRows()).toContain("Privacy");
   });
 });

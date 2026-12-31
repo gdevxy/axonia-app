@@ -12,7 +12,11 @@ import { useEdition } from "@/edition-context";
 import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
 import { usePermissions } from "@/features/admin/api/use-permissions";
 import type { OrganizationKind } from "@/features/admin/domain/permission-catalog";
+import { useDataRights } from "@/features/privacy/api/use-data-rights";
+import type { DataRights } from "@/features/privacy/domain/data-rights";
 import { failedToLoad, type RetryableRead } from "@/lib/failed-to-load";
+
+const NO_RIGHTS: DataRights = { ownsAccount: false, canExport: false };
 
 /** Resolves a `base`'s `:slug` placeholder against the actually matched param. Route `path`s
  *  match the placeholder natively, but a built href (`Navigate`, `Link`) needs the real value -
@@ -24,51 +28,54 @@ export function useResolvedBase(base: string): string {
   return base.replace(":slug", slug);
 }
 
-/** Privacy is a person's own data right, never the organization's: refused for
- *  an enterprise session regardless of permission - see
- *  PrivacySettingsPage's own doc comment. Gating lives here, upstream of that page. A
- *  person with no organization holds the right over their own account alone, known at once.
+/** Privacy follows the person, not the kind of the organization: it is offered to whoever owns
+ *  their account or may export what this organization holds about them. A person with no
+ *  organization holds both rights over their own account alone, known at once.
  *
- *  `isLoading` distinguishes "not known yet" from "not entitled": `useCurrentOrganization`
- *  has no `initialData` and nothing upstream blocks on it, so the first render of a cold
- *  mount would otherwise read as `dataRights: false` and eject a hub member before their
- *  own organization's kind has loaded.
+ *  `isLoading` distinguishes "not known yet" from "not entitled": the read has no `initialData`
+ *  and nothing upstream blocks on it, so the first render of a cold mount would otherwise read as
+ *  `dataRights: false` and eject somebody before their own rights have loaded.
  *
  *  `failure` is set while that read has failed with nothing to answer from, through a retry
  *  too: whether the person holds the right is then unknown, not refused. */
 export function useOwnDataRights(): {
   dataRights: boolean;
+  canExport: boolean;
   isLoading: boolean;
   orgless: boolean;
   failure: RetryableRead | undefined;
 } {
   const orgless = useIsOrgless();
-  const query = useCurrentOrganization();
+  const query = useDataRights();
   if (orgless) {
     return {
       dataRights: true,
+      canExport: true,
       isLoading: false,
       orgless,
       failure: undefined,
     };
   }
   const failed = failedToLoad(query);
+  const { ownsAccount, canExport } = query.data ?? NO_RIGHTS;
   return {
-    dataRights: query.data?.kind === "HUB",
+    dataRights: ownsAccount || canExport,
+    canExport,
     isLoading: query.data === undefined && !failed,
     orgless,
     failure: failed ? query : undefined,
   };
 }
 
-/** The account side list's rows for this caller, among them every page the edition adds. */
+/** The account side list's rows for this caller, among them every page the edition adds. Privacy
+ *  stays listed while its read has failed, so the page and its retry can still be reached. */
 export function useAccountSettingsGroups(): ReadonlyArray<SettingsGroup> {
   const { accountPages } = useEdition();
   const { can } = usePermissions();
-  const { dataRights, orgless } = useOwnDataRights();
+  const { dataRights, orgless, failure } = useOwnDataRights();
   return visibleGroups(
     accountSettingsGroups(
-      { dataRights, orgless },
+      { dataRights: dataRights || failure !== undefined, orgless },
       accountPages.map((page) => page.item),
     ),
     { can },

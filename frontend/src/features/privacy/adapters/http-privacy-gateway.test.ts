@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { jsonResponse, urlOf } from "@/test/fetch";
+import { jsonResponse, stubFetchJson, urlOf } from "@/test/fetch";
 
 import { httpPrivacyGateway } from "./http-privacy-gateway";
 
@@ -18,6 +18,7 @@ describe("httpPrivacyGateway", () => {
           {
             kind: "ENTERPRISE_MEMBERSHIP",
             organizationId: "bigcorp",
+            organizationName: "Northwind",
             communityName: null,
           },
         ],
@@ -37,10 +38,23 @@ describe("httpPrivacyGateway", () => {
         {
           kind: "ENTERPRISE_MEMBERSHIP",
           organizationId: "bigcorp",
+          organizationName: "Northwind",
           communityName: null,
         },
       ],
     });
+  });
+
+  it("fetches and parses what the caller may do with their own data", async () => {
+    // given
+    const spy = stubFetchJson({ ownsAccount: true, canExport: false });
+
+    // when
+    const actual = await httpPrivacyGateway.dataRights();
+
+    // then
+    expect(urlOf(spy.mock.calls[0]?.[0])).toContain("/axonia/me/data-rights");
+    expect(actual).toEqual({ ownsAccount: true, canExport: false });
   });
 
   it("erases the caller's own account with no path variable or body", async () => {

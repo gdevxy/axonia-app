@@ -23,7 +23,7 @@ describe("the privacy page's notice, in the Cloud", () => {
     renderInEdition(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <PrivacySettingsPage />
+          <PrivacySettingsPage canExport />
         </MemoryRouter>
       </QueryClientProvider>,
     );

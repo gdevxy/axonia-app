@@ -23,4 +23,10 @@ public interface MemberActivation {
      * through a company login alone does not count.
      */
     boolean isDirectoryManaged(String organizationId, String userId);
+
+    /**
+     * Whether a directory that manages this person has switched them off here, which ends their membership although the
+     * identity provider may still list it.
+     */
+    boolean isDeactivatedByDirectory(String organizationId, String userId);
 }

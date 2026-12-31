@@ -14,6 +14,9 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 
 vi.mock("./ui/RingPage", () => ({ RingPage: () => <p>Ring page</p> }));
 
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: true, canExport: true } }),
+}));
 // SettingsShell always renders AccountMenu (mobile top bar), which needs auth + /me.
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({

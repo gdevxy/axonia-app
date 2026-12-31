@@ -49,13 +49,14 @@ function Card({ title, body, children }: Readonly<CardProps>) {
  * in a menu. Deletion is irreversible and Log out is not, so putting them side by side in a menu
  * was always the wrong shape: here the consequence can be stated before the button is reached.
  *
- * Only ever routed for a hub session or a person with no organization (`personal`). In an
- * enterprise session the organization is the controller of the data, and the backend refuses both
- * endpoints - that gating lives upstream of this page, not inside it.
+ * Only ever routed for somebody who holds at least one of the two rights; that gating lives
+ * upstream of this page. A company that vouches for the person answers for the export, so the
+ * page then offers the deletion alone, and its dialog says what stands in the way.
  */
 export function PrivacySettingsPage({
+  canExport,
   personal = false,
-}: Readonly<{ personal?: boolean }>) {
+}: Readonly<{ canExport: boolean; personal?: boolean }>) {
   const { PrivacyNotice } = useEdition();
   const auth = useAuth();
   const me = useMe();
@@ -72,19 +73,21 @@ export function PrivacySettingsPage({
   return (
     <div className="flex flex-col gap-10">
       <PageHeader title="Privacy" />
-      <Card
-        title="Download my data"
-        body={personal ? PERSONAL_DOWNLOAD : MEMBER_DOWNLOAD}
-      >
-        <Button
-          variant="secondary"
-          onPress={downloadOwnData}
-          isDisabled={downloadExport.isPending}
+      {canExport && (
+        <Card
+          title="Download my data"
+          body={personal ? PERSONAL_DOWNLOAD : MEMBER_DOWNLOAD}
         >
-          <Download size={16} aria-hidden />
-          {downloadExport.isPending ? "Preparing…" : "Download my data"}
-        </Button>
-      </Card>
+          <Button
+            variant="secondary"
+            onPress={downloadOwnData}
+            isDisabled={downloadExport.isPending}
+          >
+            <Download size={16} aria-hidden />
+            {downloadExport.isPending ? "Preparing…" : "Download my data"}
+          </Button>
+        </Card>
+      )}
       <Card title="Delete my account" body={DELETE}>
         <Button variant="danger-outline" onPress={() => setDeleting(true)}>
           <Trash2 size={16} aria-hidden />

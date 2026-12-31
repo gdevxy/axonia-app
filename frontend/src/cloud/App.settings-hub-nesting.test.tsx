@@ -113,6 +113,9 @@ vi.mock("@/cloud/features/ring/api/use-worn-ring", async (importActual) => ({
   >()),
   useWornRing: () => undefined,
 }));
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: true, canExport: true } }),
+}));
 vi.mock("@/features/expertise/api/use-self-view", () => ({
   useSelfView: () => ({ data: undefined, isLoading: false }),
 }));

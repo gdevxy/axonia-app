@@ -30,8 +30,8 @@ public interface PlatformAccounts {
 
     /**
      * Erases this person's account when everything they hold on axonia is inside enterprises: an active enterprise
-     * membership and no active hub one. A person's sign-in into an enterprise records no account, so one found here is
-     * a stray, written before they were known as the enterprise's workforce. Returns whether it was erased.
+     * membership and no active hub one. It does not ask whose the account is: a caller must already know from
+     * {@link AccountOwnership} that the person has no way in of their own. Returns whether it was erased.
      */
     boolean eraseIfEnterpriseWorkforceOnly(String subject);
 }

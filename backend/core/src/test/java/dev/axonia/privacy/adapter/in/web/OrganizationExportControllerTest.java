@@ -28,13 +28,17 @@ import dev.axonia.privacy.application.ExportLabels;
 import dev.axonia.privacy.application.ExportPackageNames;
 import dev.axonia.privacy.application.MemberDataRights;
 import dev.axonia.shared.api.error.ForbiddenException;
+import dev.axonia.shared.api.personaldata.ExportScope;
 import dev.axonia.shared.api.ratelimit.RateLimiters;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -109,12 +113,22 @@ class OrganizationExportControllerTest extends ControllerTestSupport {
     }
 
     @Test
-    void refusesWhereMembersExerciseTheirOwnDataRights() throws Exception {
+    void refusesAnOrganizationThatIsNotExportedAsAWhole() throws Exception {
 
         givenPermission(Permission.ORGANIZATION_EXPORT);
-        when(memberDataRights.exercisedByMembers(ORGANIZATION_ID)).thenReturn(true);
+        when(memberDataRights.exportedByTheOrganization(ORGANIZATION_ID)).thenReturn(false);
 
         mockMvc.perform(get("/axonia/admin/data-export").with(jwtFor(SUBJECT))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theOwnerExportsTheWholeCompany() throws Exception {
+
+        givenPermission(Permission.ORGANIZATION_EXPORT);
+
+        mockMvc.perform(get("/axonia/admin/data-export").with(jwtFor("owner-1"))).andExpect(status().isOk());
+
+        verify(dataExport).writeTo(eq(new ExportScope.WholeOrganization(ORGANIZATION_ID)), any());
     }
 
     /**
@@ -146,6 +160,7 @@ class OrganizationExportControllerTest extends ControllerTestSupport {
 
         when(organizations.organization(ORGANIZATION_ID))
                 .thenReturn(Optional.of(Organization.builder().id(ORGANIZATION_ID).name("Acme Engineering").build()));
+        when(memberDataRights.exportedByTheOrganization(ORGANIZATION_ID)).thenReturn(true);
         when(exportLabels.of(ORGANIZATION_ID)).thenReturn(Optional.of(PUBLIC_ADDRESS));
     }
 

@@ -19,6 +19,9 @@ vi.mock("@/cloud/features/sessions/ui/SignedInSessionsPage", () => ({
   SignedInSessionsPage: () => <p>Sessions page</p>,
 }));
 
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: false, canExport: false } }),
+}));
 // SettingsShell always renders AccountMenu (mobile top bar), which needs auth + /me.
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({

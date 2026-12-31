@@ -7,8 +7,10 @@ import type { ErasureBlocker } from "@/features/privacy/domain/erasure";
  */
 export function blockerMessage(blocker: ErasureBlocker): string {
   if (blocker.kind === "ENTERPRISE_MEMBERSHIP") {
-    return "This account belongs to an organization, not to the person signed in. An administrator there has to remove it first.";
+    return `This account is still a member of ${blocker.organizationName}. Once that membership ends, deletion works.`;
   }
-  const community = blocker.communityName ?? "a community";
-  return `This account is the sole owner of “${community}”. Transfer ownership or delete that community first.`;
+  if (blocker.communityName === null) {
+    return `This account is the last owner of ${blocker.organizationName}. Make somebody else an owner first.`;
+  }
+  return `This account is the sole owner of “${blocker.communityName}”. Transfer ownership or delete that community first.`;
 }

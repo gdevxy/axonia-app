@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>
  * Extracted from {@code RoleBindingService} so that the deletion guards and the account-erasure orchestrator's
- * sole-Owner check answer the ownership question from one place. The community repair hatch asks a different question,
+ * last-Owner check answer the ownership question from one place. The community repair hatch asks a different question,
  * whether the caller holds the Owner role through any binding, and reads only {@link #ownerRoleId} from here. Ungated
  * on purpose, exactly as {@code AccessSeeder} is: the erasure caller acts across an arbitrary Organization with no HTTP
  * request and no permission of its own.
@@ -48,22 +48,10 @@ public class OrganizationOwnership implements OwnerStandDown {
     private final OrganizationRegistry organizations;
 
     /**
-     * Whether {@code subject} is the sole Owner of this Organization: a lone binding to the Owner role, held directly
-     * by this subject. Counts every binding to the role regardless of subject type, so a GROUP Owner binding alongside
-     * a USER one makes this false - account erasure depends on that GROUP-inclusive meaning.
-     */
-    @Transactional(readOnly = true)
-    public boolean isSoleOwner(String organizationId, String subject) {
-
-        var bindings = ownerBindings(organizationId);
-        return bindings.size() == 1 && heldBy(bindings.get(0), subject);
-    }
-
-    /**
-     * Whether {@code subject} is the sole <em>direct USER</em> Owner, ignoring GROUP Owner bindings entirely. Unlike
-     * {@link #isSoleOwner}, a GROUP Owner binding sitting alongside a lone USER one does not hide this: {@link #heldBy}
-     * already never counts a GROUP binding as an Owner, so a revoke leaving zero USER Owner bindings leaves the
-     * Organization with no Owner by the definition above, whatever GROUP bindings remain.
+     * Whether {@code subject} is the sole <em>direct USER</em> Owner, ignoring GROUP Owner bindings entirely. A GROUP
+     * Owner binding sitting alongside a lone USER one does not hide this: {@link #heldBy} already never counts a GROUP
+     * binding as an Owner, so a revoke leaving zero USER Owner bindings leaves the Organization with no Owner by the
+     * definition above, whatever GROUP bindings remain.
      */
     private boolean isSoleUserOwner(String organizationId, String subject) {
 
@@ -98,7 +86,7 @@ public class OrganizationOwnership implements OwnerStandDown {
             return Optional.empty();
         }
         organizations.lockMembership(organizationId);
-        if (isSoleOwner(organizationId, subject)) {
+        if (isLastOwner(organizationId, subject)) {
             throw lastOwner();
         }
         var held = ownerBindings(organizationId).stream().filter(binding -> heldBy(binding, subject)).findFirst();

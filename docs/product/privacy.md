@@ -3,8 +3,8 @@
 - **Status:** Live - self-serve account erasure, self-serve data export, enterprise organization export, and the departed-member treatment all work end to end. Every table's personal-data declaration also names the **category** of personal data it holds, which is what keeps the published privacy notice from falling behind the data.
 - **Context:** `dev.axonia.privacy` (backend) · `src/features/privacy` (frontend)
 - **Roadmap:** [[docs/roadmap/0041-gdpr-right-to-be-forgotten-member-data-export-and-erasure]] · [[docs/roadmap/0046-the-public-trust-surface]] · [[docs/roadmap/0092-what-i-want-to-learn]]
-- **Decision:** [[docs/adr/0017-personal-data-footprint-is-a-hard-gate]] · [[docs/adr/0020-rate-limit-state-is-shared-across-instances]] · [[docs/adr/0026-personal-data-categories-are-a-second-axis-on-the-footprint]]
-- **Updated:** 2026-12-30
+- **Decision:** [[docs/adr/0017-personal-data-footprint-is-a-hard-gate]] · [[docs/adr/0020-rate-limit-state-is-shared-across-instances]] · [[docs/adr/0026-personal-data-categories-are-a-second-axis-on-the-footprint]] · [[docs/adr/0070-an-account-belongs-to-whoever-holds-a-way-in]]
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -50,20 +50,25 @@ It is deliberately thin: the actual personal data lives in the modules that hold
   Both are excluded from anywhere the product suggests or picks a person to act, and both are shown, distinctly marked, anywhere the product is simply recounting who did what.
 - **Personal data export** - a portable, human-readable package of everything the platform holds about one member, or, for an enterprise administrator, about an entire Organization.
   Delivered as a single download, assembled on request and never stored.
-- **Export scope** - whether an export covers one member of a hub, a whole Organization, or a person who belongs to no Organization at all.
+- **Export scope** - whether an export covers one member of an Organization, a whole Organization, or a person who belongs to no Organization at all.
   A person with no Organization still has data of their own: the record that they signed in, the ring they wear around their avatar, their onboarding, and any payment they made while axonia still charged; their export carries exactly that.
   The two share the same assembly per module; the scope only decides whether a member's own filter applies.
 - **The asymmetry** - the deliberate difference between what export and erasure each reach.
   A member's export carries only what they authored or are the subject of, never content merely referencing them that belongs to someone else's action (three colleagues bookmarking their artifact is those colleagues' data, not theirs to receive).
   Erasure reaches further: it also touches those referencing rows, because a stray identifier of the erased person sitting on someone else's record still has to be anonymised, even though it was never exported.
 
+- **Owned account** - an account with a way in of the person's own: Google, GitHub or a password.
+  It decides who exercises the rights over it, whatever kind of Organization the person is in.
+- **Vouching** - a company vouches for somebody when its login or its directory knows them.
+  While it does, it answers for its part of their data; see [[docs/adr/0070-an-account-belongs-to-whoever-holds-a-way-in]].
+
 ## Capabilities
 
 - **A member deletes their own account.**
-  From the Privacy section of Account settings, in any hub they belong to, a member sees the reasons erasure would be blocked before they ever commit to it, confirms by typing their own email, and is signed out into the marketing page once it is done.
-  The action reaches every hub the person belongs to, not just the one they started from.
+  From the Privacy section of Account settings, a member of a hub, or anybody who owns their account, sees the reasons erasure would be blocked before they ever commit to it, confirms by typing their own email, and is signed out into the marketing page once it is done.
+  The action reaches every hub and every company the person belongs to, not just the one they started from.
 - **A member downloads their own data.**
-  From the same page, a member gets a package covering everything they are the actor or subject of, readable without any tooling and structured for a machine to parse.
+  From the same page, a member of a hub, or of a company that does not vouch for them, gets a package covering everything they are the actor or subject of, readable without any tooling and structured for a machine to parse.
 - **A person who belongs to no Organization downloads and deletes their own data too**, from the same Privacy section, reached from where they land after signing in.
   Their package holds only what is theirs outside any Organization, and deleting reaches the same person-rooted records and their sign-in.
 - **An administrator exports a whole enterprise Organization's data**, from its own page in the admin console, behind a permission granted like any other.
@@ -79,16 +84,18 @@ It is deliberately thin: the actual personal data lives in the modules that hold
   The same erasure treats an open assignment and a past contribution differently on purpose: nobody should look assigned to, or scheduled to facilitate, something an erased person can no longer be accountable for, while what they already did stays recorded.
 - **One surrogate per person per Organization**, never resolvable back to them and never shared between two different erased people.
   It is what lets aggregate counts stay truthful without ever naming anyone.
-- **An erasure is all-or-nothing within a hub, and within the person's own rows, but not across hubs.**
-  Everything erasure does inside one hub either happens or does not, and the same holds for the rows rooted at the person rather than at any Organization: a failure part way through leaves nothing half-erased for either.
-  Across hubs it is deliberately not one act, and cannot be, because each hub is its own isolated tenant and no single act can span two.
-  A person belonging to three hubs is erased hub by hub, and a failure at the second leaves the first genuinely erased.
+- **An erasure is all-or-nothing within an Organization, and within the person's own rows, but not across Organizations.**
+  Everything erasure does inside one Organization either happens or does not, and the same holds for the rows rooted at the person rather than at any Organization: a failure part way through leaves nothing half-erased for either.
+  Across Organizations it is deliberately not one act, and cannot be, because each is its own isolated tenant and no single act can span two.
+  A person belonging to three Organizations is erased one by one, and a failure at the second leaves the first genuinely erased.
   This is why the erasure receipt records what was reached rather than merely that erasure was attempted: a partial erasure that reported itself as a failure would be the worst available outcome, pointing the person in exactly the wrong direction.
 - **The departed member needs no state of its own.**
   Whether someone is present, deactivated, or erased is read off the same directory record every other lookup already uses; an unresolvable identifier *is* the erasure signal, so there is no separate flag, table, or second source of truth that could drift from it.
 - **Export and erasure are asymmetric on purpose.**
   A member's export is scoped to what is theirs; erasure reaches further, into other people's rows, because leaving a stray identifier behind after the person is gone would be an incomplete erasure, even though shipping it in an export would be somebody else's data.
-- **Guards run before the button is even live**, not just before the delete: a member belonging to an enterprise Organization cannot self-erase there (their employer is the controller of that data, and it leaves with the Organization, not with this context), and the sole owner of a community must transfer or delete it first, named explicitly rather than left for the request to fail on.
+- **Guards run before the button is even live**, not just before the delete: somebody a company vouches for, or whose account is not their own, cannot erase it while that membership lasts, because that company answers for its part of the data. The company is named. The sole owner of a community must transfer or delete it first, and the last owner of a company must make somebody else an owner first, named explicitly rather than left for the request to fail on.
+  A membership that has ended never stands in the way, and what a company that vouched holds stays with that company.
+  When the identity provider cannot say who owns the account, nothing is erased.
   In the Self-hosted edition every member belongs to its one Enterprise Organization, so self-serve erasure is always guarded there; the account itself is the company directory's, and axonia never deletes it.
 - **Old payment records are kept, and stay within reach of these rights.**
   axonia online charges nobody, and the records of past payments are read by nothing else in the product; a small module, `dev.axonia.retired`, exists only to answer for them.
@@ -140,6 +147,6 @@ It deliberately does **not** own:
 - **Which permission gates the Organization export.**
   The permission itself is defined and granted through [[docs/product/access]]; this context only requires it.
 - **An operator-side erasure action.**
-  Every enterprise member's data-subject request is answered by their employer; the self-serve member is the only data subject whose controller is axonia, so there is no operator equivalent of this surface and none is planned.
+  Whoever owns their account exercises these rights alone, and a company answers the requests of the people it vouches for, so there is no operator equivalent of this surface and none is planned.
 - **[[docs/product/mentoring]] adds three personal data categories**: availability, pairings with their journals, and words.
   A member's export carries what they wrote and the words written to them, and the organization export includes all of it.

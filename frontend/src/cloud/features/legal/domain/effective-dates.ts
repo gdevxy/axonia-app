@@ -7,9 +7,9 @@
  * legal-pages.ts imports the documents.
  */
 export const EFFECTIVE_DATES = {
-  privacy: "2026-12-30",
-  terms: "2026-12-30",
-  security: "2026-12-30",
+  privacy: "2026-12-31",
+  terms: "2026-12-31",
+  security: "2026-12-31",
   imprint: "2026-08-17",
 } as const;
 

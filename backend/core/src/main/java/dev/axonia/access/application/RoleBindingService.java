@@ -180,9 +180,7 @@ public class RoleBindingService implements OrganizationOwners {
      * organization deletion and SCIM all sit behind the Owner role. Only relevant when the binding being removed is
      * itself a binding to the Owner role - revoking some unrelated role from the Organization's sole Owner is ordinary
      * role administration, not the last-Owner case, even though {@link #isLastOwner} would also answer true for that
-     * subject. Deliberately not {@link #isSoleOwner}: that count is over every binding to the Owner role regardless of
-     * subject type, so a GROUP Owner binding sitting alongside the last USER Owner binding would silently mask this
-     * guard. {@link #isLastOwner} counts direct USER bindings only, matching that class's own notion of who actually
+     * subject. {@link #isLastOwner} counts direct USER bindings only, matching that class's own notion of who actually
      * holds Owner.
      *
      * <p>
@@ -245,18 +243,11 @@ public class RoleBindingService implements OrganizationOwners {
             new ManagementGuard(Permission.ROLE_ASSIGN, "role_assign_last_binding", "so roles stay assignable."));
 
     /**
-     * Whether {@code subject} is the sole Owner of this Organization. For the account-erasure orchestrator's guard
-     * against leaving a hub ownerless - unlike {@link #list()}/{@link #assigneesOf}, this is not gated behind
-     * {@link AuthorizationGate}/{@link OrganizationContext}: the caller acts across an arbitrary Organization with no
-     * HTTP request and no permission of its own, the same reason {@code AccessSeeder} bypasses the gate for
+     * Unlike {@link #list()}/{@link #assigneesOf}, this is not gated behind
+     * {@link AuthorizationGate}/{@link OrganizationContext}: account erasure asks it across an arbitrary Organization
+     * with no HTTP request and no permission of its own, the same reason {@code AccessSeeder} bypasses the gate for
      * system-initiated seeding. The rule itself lives in {@link OrganizationOwnership}.
      */
-    @Override
-    public boolean isSoleOwner(String organizationId, String subject) {
-
-        return ownership.isSoleOwner(organizationId, subject);
-    }
-
     @Override
     public boolean isLastOwner(String organizationId, String subject) {
 

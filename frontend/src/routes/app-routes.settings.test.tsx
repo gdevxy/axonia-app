@@ -67,6 +67,9 @@ vi.mock("@/features/privacy/ui/PrivacySettingsPage", () => ({
   PrivacySettingsPage: () => <p>Privacy page</p>,
 }));
 
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: true, canExport: true } }),
+}));
 // SettingsShell always renders AccountMenu (mobile top bar), which needs auth + /me.
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
@@ -194,9 +197,6 @@ describe.each([
     expect(sorted(ACCOUNT_LEAF_DESTINATIONS.map(([path]) => path))).toEqual(
       sorted(ACCOUNT_LEAF_PATHS),
     );
-    mockUseCurrentOrganization.mockReturnValue({
-      data: { id: "org-1", name: "Acme Hub", kind: "HUB" },
-    } as never);
     for (const [path, expectedText] of ACCOUNT_LEAF_DESTINATIONS) {
       const { unmount } = renderRoutes(
         base,

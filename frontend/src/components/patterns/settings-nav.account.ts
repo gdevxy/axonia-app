@@ -39,9 +39,8 @@ const PRIVACY: SettingsNavItem = {
  *  panel's own footer - follows a rename of that path instead of quietly 404ing. */
 export const ACCOUNT_NOTIFICATION_SETTINGS = `${ACCOUNT_SETTINGS}/${NOTIFICATIONS.path}`;
 
-/** Privacy is offered only where the member, not the organization, controls the data:
- *  a hub session. Elsewhere the backend refuses both actions,
- *  so listing them would only invite a refusal. Profile, API keys and Notifications are each held
+/** Privacy is offered only to somebody who holds a right over their own data (`dataRights`):
+ *  elsewhere the backend refuses both actions, so listing them would only invite a refusal. Profile, API keys and Notifications are each held
  *  per organization, so a person with no organization (`orgless`) is offered none of them.
  *  The pages an edition adds (`contributed`) sit after Notifications and ahead of Privacy. */
 export function accountSettingsGroups(

@@ -72,6 +72,7 @@ describe("DeleteAccountDialog", () => {
         {
           kind: "SOLE_OWNER",
           organizationId: "acme",
+          organizationName: "Rust Practitioners",
           communityName: "Rust Practitioners",
         },
       ],
@@ -82,20 +83,21 @@ describe("DeleteAccountDialog", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
   });
 
-  it("explains that an enterprise account is not the member's to delete", async () => {
+  it("names the company the account is still a member of", async () => {
     renderDialog({
       permitted: false,
       blockers: [
         {
           kind: "ENTERPRISE_MEMBERSHIP",
           organizationId: "bigcorp",
+          organizationName: "Northwind",
           communityName: null,
         },
       ],
     });
 
     expect(
-      await screen.findByText(/belongs to an organization/i),
+      await screen.findByText(/still a member of Northwind/),
     ).toBeInTheDocument();
   });
 
@@ -128,7 +130,12 @@ describe("DeleteAccountDialog", () => {
     renderDialog({
       permitted: false,
       blockers: [
-        { kind: "SOLE_OWNER", organizationId: "acme", communityName: "Rust" },
+        {
+          kind: "SOLE_OWNER",
+          organizationId: "acme",
+          organizationName: "Rust Practitioners",
+          communityName: "Rust",
+        },
       ],
     });
 

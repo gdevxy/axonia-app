@@ -38,10 +38,9 @@ import lombok.RequiredArgsConstructor;
  * {@link dev.axonia.access.api.spi.PermissionCatalogue}), where that one acts on its own caller alone.
  *
  * <p>
- * Refuses an Organization whose members exercise their own data rights (see {@link MemberDataRightsPolicy}) even when
- * the caller somehow holds the permission, which such an Organization's catalogue should never offer: there, every
- * member already exports their own data, and the whole-Organization export exists for the tenants whose members have no
- * such escape hatch.
+ * Refuses an Organization that is not exported as a whole (see {@link MemberDataRightsPolicy}) even when the caller
+ * somehow holds the permission, which such an Organization's catalogue should never offer. Where it is, the export
+ * stands beside whatever its members may export themselves.
  */
 @RestController
 @RequestMapping("/${spring.application.name}")
@@ -57,7 +56,7 @@ public class OrganizationExportController {
 
         gate.requirePermission(Permission.ORGANIZATION_EXPORT);
         var organizationId = CurrentToken.organization();
-        if (memberDataRights.exercisedByMembers(organizationId)) {
+        if (!memberDataRights.exportedByTheOrganization(organizationId)) {
             throw new ForbiddenException(
                     "Organization export is not available where members export their own data themselves.");
         }

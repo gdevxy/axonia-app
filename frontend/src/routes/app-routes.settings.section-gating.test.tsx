@@ -23,6 +23,9 @@ vi.mock("@/features/admin/api/use-current-organization", () => ({
     data: { id: "org-1", name: "Acme", kind: "ENTERPRISE" },
   }),
 }));
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: false, canExport: false } }),
+}));
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
     user: { profile: { preferred_username: "alice", sub: "sub-1" } },

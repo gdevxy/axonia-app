@@ -11,7 +11,8 @@ import dev.axonia.broker.application.port.out.EnterpriseWorkforce;
 /**
  * The people whose only place on axonia is inside an enterprise: an active {@code identity_user} row in an ENTERPRISE
  * Organization and no active one in a HUB (V110's {@code enterprise_only_membership}, as V111 corrected it). They are
- * the enterprise's workforce, so a platform account is never theirs.
+ * the enterprise's workforce, and have a platform account only when they own it
+ * ({@link dev.axonia.broker.api.AccountOwnership}), which this does not know.
  *
  * <p>
  * The backfill asks a wider question, answered by V112's {@code enterprise_identity_without_hub}: see

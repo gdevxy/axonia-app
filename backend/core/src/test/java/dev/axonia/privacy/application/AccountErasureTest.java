@@ -4,12 +4,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -41,6 +40,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -59,14 +59,19 @@ class AccountErasureTest {
     private final RecordingPersonDataEraser personEraser = new RecordingPersonDataEraser();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private final Set<String> exercisedByMembers = new HashSet<>();
+    private final StubbedPersonRights rights = new StubbedPersonRights();
     private final List<String> pastMemberships = new ArrayList<>();
-    private final MemberDataRightsPolicy policy = organizationId -> Optional
-            .of(exercisedByMembers.contains(organizationId));
+    private final MemberDataRightsPolicy policy = mock(MemberDataRightsPolicy.class);
 
     private final AccountErasure accountErasure = new AccountErasure(memberships, organizations,
             new MemberDataRights(List.of(policy)), roleBindings, owners, communities, purge, identityAccounts,
             new PersonPurge(List.of(personEraser)), List.of(subject -> pastMemberships), clock);
+
+    @BeforeEach
+    void thePolicyAnswers() {
+
+        when(policy.rightsOf(SUBJECT)).thenReturn(Optional.of(rights));
+    }
 
     @AfterEach
     void clearSecurityContext() {
@@ -74,7 +79,7 @@ class AccountErasureTest {
     }
 
     @Test
-    void refusesAMemberOfAnEnterpriseOrganizationAndSaysWhy() {
+    void aVouchingCompanyRefusesAndIsNamed() {
 
         givenMemberships(hub("acme-hub"), enterprise("bigcorp"));
 
@@ -84,7 +89,108 @@ class AccountErasureTest {
         assertThat(preflight.blockers()).singleElement().satisfies(b -> {
             assertThat(b.kind()).isEqualTo(BlockerKind.ENTERPRISE_MEMBERSHIP);
             assertThat(b.organizationId()).isEqualTo("bigcorp");
+            assertThat(b.organizationName()).isEqualTo("Name of bigcorp");
+            assertThat(b.communityName()).isNull();
         });
+    }
+
+    @Test
+    void afterThatMembershipEndsErasingWorks() {
+
+        givenMemberships(hub("acme-hub"), enterprise("bigcorp"));
+        pastMemberships.add("bigcorp");
+
+        accountErasure.erase(SUBJECT);
+
+        verify(purge).eraseFrom("acme-hub", SUBJECT, NOW);
+        verifyNoMoreInteractions(purge);
+        verify(identityAccounts).deleteAccount(SUBJECT);
+    }
+
+    /** The identity provider still lists it, and the Organization keeps the rows. */
+    @Test
+    void anEndedMembershipNeverBlocksAndItsRowsStay() {
+
+        givenMemberships(hub("acme-hub"), enterprise("bigcorp"));
+        rights.ended.add("bigcorp");
+
+        assertThat(accountErasure.preflight(SUBJECT).permitted()).isTrue();
+        accountErasure.erase(SUBJECT);
+
+        verify(purge).eraseFrom("acme-hub", SUBJECT, NOW);
+        verifyNoMoreInteractions(purge);
+        verify(identityAccounts).deleteAccount(SUBJECT);
+    }
+
+    @Test
+    void theLastOwnerOfACompanyIsToldTheCompanyAndNoCommunity() {
+
+        givenMemberships(hub("northwind"));
+        when(roleBindings.isLastOwner("northwind", SUBJECT)).thenReturn(true);
+
+        assertThat(accountErasure.preflight(SUBJECT).blockers())
+                .containsExactly(new ErasureBlocker(BlockerKind.SOLE_OWNER, "northwind", "Name of northwind", null));
+    }
+
+    @Test
+    void theLastOwnerOfAHubWithoutItsCommunityIsToldTheHubsName() {
+
+        givenMemberships(hub("acme-hub"));
+        when(roleBindings.isLastOwner("acme-hub", SUBJECT)).thenReturn(true);
+        when(communities.countFixedAtFounding("acme-hub")).thenReturn(true);
+        when(communities.hubCommunityName("acme-hub")).thenReturn(Optional.empty());
+
+        assertThat(accountErasure.preflight(SUBJECT).blockers()).singleElement()
+                .extracting(ErasureBlocker::communityName).isEqualTo("Name of acme-hub");
+    }
+
+    @Test
+    void nothingIsErasedWhenOneMembershipRefuses() {
+
+        givenMemberships(hub("acme-hub"), hub("other-hub"), enterprise("bigcorp"));
+
+        assertThatThrownBy(() -> accountErasure.erase(SUBJECT)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Name of bigcorp");
+
+        verifyNoInteractions(owners, purge, identityAccounts);
+        assertThat(personEraser.calls).isZero();
+    }
+
+    @Test
+    void nothingIsErasedWhenACurrentOrganizationCannotBeDecided() {
+
+        givenMemberships(hub("acme-hub"), enterprise("bigcorp"));
+        rights.unreadable.add("bigcorp");
+
+        assertThatThrownBy(() -> accountErasure.erase(SUBJECT)).isInstanceOf(IllegalStateException.class);
+
+        verifyNoInteractions(owners, purge, identityAccounts);
+        assertThat(personEraser.calls).isZero();
+    }
+
+    @Test
+    void nothingIsErasedWhenAnOrganizationLeftBeforeCannotBeDecided() {
+
+        givenMemberships(hub("acme-hub"));
+        pastMemberships.add("bigcorp");
+        rights.unreadable.add("bigcorp");
+
+        assertThatThrownBy(() -> accountErasure.erase(SUBJECT)).isInstanceOf(IllegalStateException.class);
+
+        verifyNoInteractions(owners, purge, identityAccounts);
+        assertThat(personEraser.calls).isZero();
+    }
+
+    /** An answer that changes between two reads would delete the account and leave an Organization's rows behind. */
+    @Test
+    void eachOrganizationIsAskedOncePerErasure() {
+
+        givenMemberships(hub("acme-hub"));
+
+        accountErasure.erase(SUBJECT);
+
+        verify(policy).rightsOf(SUBJECT);
+        assertThat(rights.asked).containsExactly("acme-hub");
     }
 
     @Test
@@ -113,6 +219,7 @@ class AccountErasureTest {
         assertThat(preflight.permitted()).isFalse();
         assertThat(preflight.blockers()).singleElement().satisfies(b -> {
             assertThat(b.kind()).isEqualTo(BlockerKind.SOLE_OWNER);
+            assertThat(b.organizationName()).isEqualTo("Name of acme-hub");
             assertThat(b.communityName()).isEqualTo("Rust Practitioners");
         });
     }
@@ -130,7 +237,7 @@ class AccountErasureTest {
 
         // given
         givenMemberships(hub("acme-hub"));
-        exercisedByMembers.add("left-hub");
+        rights.exercised.add("left-hub");
         pastMemberships.addAll(List.of("left-hub", "acme-hub"));
 
         // when
@@ -173,7 +280,7 @@ class AccountErasureTest {
      * The refusal message reaches a log or a 409 error body verbatim. It still names the blocker's enum constant and
      * raw organization id - it is not user-facing copy - but it must not be {@code ErasureBlocker}'s record
      * {@code toString()}, which would leak a Java type name and field syntax on top of that, e.g.
-     * {@code [ErasureBlocker[kind=ENTERPRISE_MEMBERSHIP, organizationId=bigcorp, communityName=null]]}.
+     * {@code [ErasureBlocker[kind=ENTERPRISE_MEMBERSHIP, organizationId=bigcorp, ...]]}.
      */
     @Test
     void eraseMessageDescribesBlockersInsteadOfDumpingTheRecord() {
@@ -186,8 +293,8 @@ class AccountErasureTest {
     }
 
     /**
-     * Same fix, exercised on the other blocker kind so both branches of the description (with and without a community
-     * name) run under {@code erase}, not only under {@code preflight}.
+     * Same fix, exercised on the other blocker kind so both names (the community's and the Organization's) run under
+     * {@code erase}, not only under {@code preflight}.
      */
     @Test
     void eraseMessageNamesTheCommunityForASoleOwnerBlocker() {
@@ -303,20 +410,22 @@ class AccountErasureTest {
     /** An Organization whose members exercise their own data rights, as a Community Hub's do. */
     private OrganizationMembership hub(String id) {
 
-        exercisedByMembers.add(id);
+        rights.exercised.add(id);
         return enterprise(id);
     }
 
     /** An Organization that exercises its members' data rights itself: the Enterprise answer. */
     private OrganizationMembership enterprise(String id) {
 
-        when(organizations.organization(id)).thenReturn(Optional.of(Organization.builder().id(id).name(id).build()));
+        when(organizations.organization(id))
+                .thenReturn(Optional.of(Organization.builder().id(id).name("Name of " + id).build()));
         return new OrganizationMembership(id, id);
     }
 
     private void givenSoleOwnerOf(String hubId, String communityName) {
 
-        when(roleBindings.isSoleOwner(hubId, SUBJECT)).thenReturn(true);
+        when(roleBindings.isLastOwner(hubId, SUBJECT)).thenReturn(true);
+        when(communities.countFixedAtFounding(hubId)).thenReturn(true);
         when(communities.hubCommunityName(hubId)).thenReturn(Optional.of(communityName));
     }
 

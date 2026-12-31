@@ -14,6 +14,8 @@ import {
   useVerifySsoConnection,
 } from "@/cloud/features/sso/api/use-sso-mutations";
 import { ssoConnection } from "@/cloud/features/sso/domain/sso-connection.test-helpers";
+import { privacyKeys } from "@/features/privacy/api/query-keys";
+import { inQueryClient } from "@/test/query-client";
 
 vi.mock("@/cloud/features/sso/adapters/http-sso-gateway", () => ({
   httpSsoGateway: {
@@ -112,6 +114,27 @@ describe("useDeleteSsoConnection", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(gateway.deleteConnection.mock.calls[0]).toEqual([1]);
+  });
+
+  it("asks again what the person may do with their own data", async () => {
+    // given
+    gateway.deleteConnection.mockResolvedValue(undefined);
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(
+      () => useDeleteSsoConnection(),
+      inQueryClient(client),
+    );
+
+    // when
+    result.current.mutate(1);
+
+    // then
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: privacyKeys.dataRights(),
+      }),
+    );
   });
 });
 

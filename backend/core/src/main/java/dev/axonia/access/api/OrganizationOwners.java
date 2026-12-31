@@ -4,14 +4,9 @@ package dev.axonia.access.api;
 public interface OrganizationOwners {
 
     /**
-     * Whether {@code subject} is the sole Owner of this Organization. Ungated: the caller acts across an arbitrary
-     * Organization with no HTTP request and no permission of its own.
-     */
-    boolean isSoleOwner(String organizationId, String subject);
-
-    /**
      * Whether {@code subject} is the only person bound directly to the Owner role, so that the Organization would be
-     * left without an Owner if they went. Never true where ownership is anchored outside the product.
+     * left without an Owner if they went. Never true where ownership is anchored outside the product. Ungated: a caller
+     * may act across an arbitrary Organization with no HTTP request and no permission of its own.
      */
     boolean isLastOwner(String organizationId, String subject);
 

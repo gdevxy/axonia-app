@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import dev.axonia.RoleConnectedTestSupport;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.broker.application.port.out.MemberIdentityLinks;
+import dev.axonia.broker.application.port.out.PasswordCredentials;
 import dev.axonia.identity.api.spi.IdentityAccounts;
 import dev.axonia.identity.api.spi.OrganizationMembershipSource;
 import dev.axonia.shared.api.security.CurrentToken;
@@ -56,6 +58,12 @@ class CloudPersonPrivacyRlsTest extends RoleConnectedTestSupport {
 
     @MockitoBean
     private IdentityAccounts identityAccounts;
+
+    @MockitoBean
+    private MemberIdentityLinks identityLinks;
+
+    @MockitoBean
+    private PasswordCredentials passwords;
 
     @BeforeEach
     void seedAPersonWithNoOrganization() throws SQLException {

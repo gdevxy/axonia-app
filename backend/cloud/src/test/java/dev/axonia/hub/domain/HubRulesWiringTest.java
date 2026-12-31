@@ -120,9 +120,10 @@ class HubRulesWiringTest {
         var hub = hub("wiring-rights-hub");
         var enterprise = enterprise("wiring-rights-enterprise");
 
-        assertThat(OrganizationScope.runAs(hub, () -> memberDataRights.exercisedByMembers(hub))).isTrue();
-        assertThat(OrganizationScope.runAs(enterprise, () -> memberDataRights.exercisedByMembers(enterprise)))
-                .isFalse();
+        assertThat(OrganizationScope.runAs(hub, () -> memberDataRights.of("anybody").exercisedIn(hub))).isTrue();
+        assertThat(OrganizationScope.runAs(hub, () -> memberDataRights.exportedByTheOrganization(hub))).isFalse();
+        assertThat(OrganizationScope.runAs(enterprise, () -> memberDataRights.exportedByTheOrganization(enterprise)))
+                .isTrue();
     }
 
     @Test

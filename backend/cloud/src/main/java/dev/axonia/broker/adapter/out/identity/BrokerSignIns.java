@@ -2,6 +2,7 @@ package dev.axonia.broker.adapter.out.identity;
 
 import org.springframework.stereotype.Component;
 
+import dev.axonia.broker.api.AccountOwnership;
 import dev.axonia.broker.api.PlatformAccounts;
 import dev.axonia.broker.application.EntraTenantProof;
 import dev.axonia.broker.application.SuccessionRecorder;
@@ -29,15 +30,14 @@ import lombok.extern.slf4j.Slf4j;
  * {@link EntraTenantProof} is offered the two claims that carry it.
  *
  * <p>
- * On every sign-in, the caller's {@link PlatformAccounts} account is settled, which belongs to a person on axonia
- * outside any enterprise. A person who signs in and joins nothing is exactly who it exists for: without it they would
- * be recorded nowhere axonia can see. An enterprise's workforce is not: their data is the enterprise's and must leave
- * with it when the account is closed. So a sign-in into a Community Hub records the account, and one into an enterprise
- * records none. A token that names no Organization cannot tell the two apart, and every enterprise member's fresh
- * sign-in is one, so it is decided by the person's memberships as the identity provider holds them, read through
- * {@link WorkforceMemberships}: recorded unless every membership is an enterprise's. A failed read records nothing. A
- * sign-in into an enterprise also erases a stray account, one written before the person was known as its workforce,
- * when they hold nothing on axonia outside enterprises: no active hub membership. It is told after the profile is
+ * On every sign-in, the caller's {@link PlatformAccounts} account is settled. A person who owns their account, by the
+ * ways in that {@link AccountOwnership} reads, has it recorded wherever they sign in. Without it, somebody who joined
+ * nothing would be recorded nowhere axonia can see. For an account with no way in of the person's own, the memberships
+ * decide: an enterprise's workforce has none, because their data is the enterprise's and leaves with it. So a sign-in
+ * into a Community Hub records the account, and one into an enterprise erases a stray one when the person holds no
+ * active hub membership. A token that names no Organization is decided by the memberships the identity provider holds,
+ * read through {@link WorkforceMemberships}: recorded unless every membership is an enterprise's. Ownership is read
+ * only where it can change that outcome. A failed read neither records nor erases. It is told after the profile is
  * provisioned, so a first sign-in already counts the membership it has just written. An unknown Organization, which
  * {@code OrganizationLifecycleFilter} has already refused, settles nothing.
  *
@@ -65,6 +65,7 @@ public class BrokerSignIns implements SignInObserver {
     private final PlatformAccounts platformAccounts;
     private final OrganizationRegistry registry;
     private final WorkforceMemberships memberships;
+    private final AccountOwnership ownership;
 
     /**
      * The one thing before the upsert that can fail without the request being wrong, so it is caught.
@@ -131,7 +132,7 @@ public class BrokerSignIns implements SignInObserver {
     private void settleAccount(IdentityClaims claims) {
 
         if (claims.organizationId() == null) {
-            if (!memberships.isEnterpriseWorkforceOnly(claims.userId())) {
+            if (!memberships.isEnterpriseWorkforceOnly(claims.userId()) || ownership.ownedByPerson(claims.userId())) {
                 platformAccounts.recordSignIn(claims);
             }
             return;
@@ -140,6 +141,15 @@ public class BrokerSignIns implements SignInObserver {
         if (kind.filter(OrganizationKind.HUB::equals).isPresent()) {
             platformAccounts.recordSignIn(claims);
         } else if (kind.filter(OrganizationKind.ENTERPRISE::equals).isPresent()) {
+            settleEnterpriseSignIn(claims);
+        }
+    }
+
+    private void settleEnterpriseSignIn(IdentityClaims claims) {
+
+        if (ownership.ownedByPerson(claims.userId())) {
+            platformAccounts.recordSignIn(claims);
+        } else {
             platformAccounts.eraseIfEnterpriseWorkforceOnly(claims.userId());
         }
     }

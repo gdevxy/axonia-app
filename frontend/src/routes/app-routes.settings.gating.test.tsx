@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
 import { usePermissions } from "@/features/admin/api/use-permissions";
+import { useDataRights } from "@/features/privacy/api/use-data-rights";
+import type { DataRights } from "@/features/privacy/domain/data-rights";
 import { openSlots } from "@/open-slots";
 import { SettingsRoutes } from "@/routes/settings-routes";
 import { signInScopedToForEachTest } from "@/test/access-token";
@@ -26,6 +28,9 @@ vi.mock("@/features/agent/ui/ApiKeysView", () => ({
   ApiKeysView: () => <p>API keys page</p>,
 }));
 
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: vi.fn(),
+}));
 // SettingsShell always renders AccountMenu (mobile top bar), which needs auth + /me.
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
@@ -65,6 +70,11 @@ vi.mock("@/features/community/api/use-communities", () => ({
 
 const mockUseCurrentOrganization = vi.mocked(useCurrentOrganization);
 const mockUsePermissions = vi.mocked(usePermissions);
+const mockUseDataRights = vi.mocked(useDataRights);
+
+function holdRights(rights: DataRights) {
+  mockUseDataRights.mockReturnValue({ data: rights } as never);
+}
 
 signInScopedToForEachTest("org-1");
 
@@ -74,6 +84,7 @@ beforeEach(() => {
     data: { id: "org-1", name: "Default Org", kind: "ENTERPRISE" },
   } as never);
   mockUsePermissions.mockReturnValue(permissionState(() => true));
+  holdRights({ ownsAccount: false, canExport: false });
 });
 
 afterEach(restoreViewport);
@@ -89,62 +100,53 @@ function renderRoutes(base: string, path: string) {
 }
 
 describe("the account privacy destination", () => {
-  it("routes to it for a hub session with its own data rights", () => {
-    mockUseCurrentOrganization.mockReturnValue({
-      data: { id: "org-1", name: "Acme Hub", kind: "HUB" },
-    } as never);
+  it.each([
+    ["the top level", "", "/settings/account/privacy"],
+    [
+      "a hub nested under its community",
+      "/communities/:slug",
+      "/communities/acme-hub/settings/account/privacy",
+    ],
+  ])(
+    "opens at %s for whoever holds a right over their own data, and for nobody else",
+    (_label, base, path) => {
+      const { unmount } = renderRoutes(base, path);
+      expect(screen.queryByText("Privacy page")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Account" }),
+      ).toBeInTheDocument();
+      unmount();
+
+      holdRights({ ownsAccount: true, canExport: true });
+      renderRoutes(base, path);
+      expect(screen.getByText("Privacy page")).toBeInTheDocument();
+    },
+  );
+
+  it("opens for somebody who may export without owning the account", () => {
+    holdRights({ ownsAccount: false, canExport: true });
     renderRoutes("", "/settings/account/privacy");
     expect(screen.getByText("Privacy page")).toBeInTheDocument();
   });
 
-  it("is not reachable for an enterprise session", () => {
-    renderRoutes("", "/settings/account/privacy");
-    expect(screen.queryByText("Privacy page")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Account" }),
-    ).toBeInTheDocument();
-  });
-
-  it("routes to it for a hub member nested under their community", () => {
-    mockUseCurrentOrganization.mockReturnValue({
-      data: { id: "org-1", name: "Acme Hub", kind: "HUB" },
-    } as never);
-    renderRoutes(
-      "/communities/:slug",
-      "/communities/acme-hub/settings/account/privacy",
-    );
-    expect(screen.getByText("Privacy page")).toBeInTheDocument();
-  });
-
-  it("is not reachable for an enterprise member nested under their community", () => {
-    renderRoutes(
-      "/communities/:slug",
-      "/communities/acme-hub/settings/account/privacy",
-    );
-    expect(screen.queryByText("Privacy page")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Account" }),
-    ).toBeInTheDocument();
-  });
-
-  it("does not eject a hub member from privacy while the organization is still loading", () => {
-    mockUseCurrentOrganization.mockReturnValue({
+  it("ejects nobody while their rights are still loading", () => {
+    mockUseDataRights.mockReturnValue({
       data: undefined,
       isError: false,
       errorUpdateCount: 0,
     } as never);
     renderRoutes("", "/settings/account/privacy");
-    // Neither the page itself, the redirect's landing spot (the overview) nor a failure has
-    // rendered: a cold mount waits rather than reading "not loaded yet" as "not entitled" or
-    // as "could not load".
+    // A cold mount waits under the page's own heading, rather than reading "not loaded yet" as
+    // "not entitled" or as "could not load".
     expect(screen.queryByText("Privacy page")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Account" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "Privacy" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("heading", { level: 1, name: "Privacy" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 });
 

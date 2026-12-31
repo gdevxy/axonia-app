@@ -23,6 +23,7 @@ import dev.axonia.privacy.api.spi.MemberDataRightsPolicy;
 import static dev.axonia.privacy.application.ErasureSweepFixtures.authenticateAsInOrg;
 import static dev.axonia.privacy.application.ErasureSweepFixtures.scimIdOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -119,6 +120,7 @@ public class ErasureSweepTest {
     @MockitoBean
     private MemberDataRightsPolicy memberDataRights;
 
+    private final StubbedPersonRights rights = new StubbedPersonRights();
     private ErasureSweepFixtures fixtures;
 
     @BeforeEach
@@ -194,7 +196,8 @@ public class ErasureSweepTest {
 
     private String found(String organizationId, List<String> members) {
 
-        when(memberDataRights.exercisedByMembers(organizationId)).thenReturn(Optional.of(true));
+        rights.exercised.add(organizationId);
+        when(memberDataRights.rightsOf(any())).thenReturn(Optional.of(rights));
         fixtures.found(founder, organizationId, "Sweep Organization", members);
         return organizationId;
     }

@@ -21,6 +21,9 @@ vi.mock("@/features/communication/ui/NotificationPreferencesPage", () => ({
   NotificationPreferencesPage: () => <p>Notification preferences page</p>,
 }));
 const signinRedirect = vi.fn();
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: false, canExport: false } }),
+}));
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
     user: { profile: { preferred_username: "alice", sub: "sub-1" } },

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.privacy.api.spi.MemberDataRightsPolicy;
+import dev.axonia.privacy.api.spi.PersonRights;
 import dev.axonia.privacy.application.AccountErasure;
 import dev.axonia.privacy.application.ErasurePreflight;
 import dev.axonia.privacy.application.MemberDataRights;
@@ -36,6 +37,17 @@ public class PrivacyController {
     private final MemberDataRights memberDataRights;
     private final ExportDownload download;
 
+    /**
+     * Whether the caller owns their account, and whether {@link #exportMyData} would serve them. A policy that cannot
+     * tell fails the request rather than answering no.
+     */
+    @GetMapping("/me/data-rights")
+    DataRights dataRights() {
+
+        var rights = memberDataRights.of(CurrentToken.subject());
+        return new DataRights(rights.ownsAccount(), mayExport(rights));
+    }
+
     /** Every reason erasure would currently be refused, without erasing anything. */
     @GetMapping("/me/account/erasure-preflight")
     ErasurePreflight preflight() {
@@ -51,10 +63,9 @@ public class PrivacyController {
     }
 
     /**
-     * The caller's own data, as a ZIP. Inside an Organization it is available only where members exercise their own
-     * data rights (see {@link MemberDataRightsPolicy}), matching the erasure surface: an enterprise membership is
-     * governed by the tenant's administrator, not the member themselves, so it is refused here the same way
-     * {@link AccountErasure} refuses to erase one.
+     * The caller's own data, as a ZIP. Inside an Organization it is available only to a member who exercises their own
+     * data rights there (see {@link MemberDataRightsPolicy}), and is refused where {@link AccountErasure} would refuse
+     * to erase them for the same reason.
      *
      * <p>
      * A token that names no Organization is not refused. It belongs to somebody who signed in and joined nothing, or
@@ -72,21 +83,23 @@ public class PrivacyController {
 
     private ExportScope scopeFor(String subject) {
 
-        if (!CurrentToken.hasOrganization()) {
-            return new ExportScope.Person(subject);
-        }
-        var organization = CurrentToken.organization();
-        if (exercisedByTheOrganization(organization)) {
+        if (!mayExport(memberDataRights.of(subject))) {
             throw new ForbiddenException(
                     "Personal data export is only available where members export their own data themselves.");
         }
-        return new ExportScope.OneMember(organization, subject);
+        return CurrentToken.hasOrganization()
+                ? new ExportScope.OneMember(CurrentToken.organization(), subject)
+                : new ExportScope.Person(subject);
+    }
+
+    private boolean mayExport(PersonRights rights) {
+
+        return !CurrentToken.hasOrganization() || !exercisedByTheOrganization(CurrentToken.organization(), rights);
     }
 
     /** An Organization the registry does not hold exercises nothing, so it refuses nothing here. */
-    private boolean exercisedByTheOrganization(String organizationId) {
+    private boolean exercisedByTheOrganization(String organizationId, PersonRights rights) {
 
-        return organizations.organization(organizationId).isPresent()
-                && !memberDataRights.exercisedByMembers(organizationId);
+        return organizations.organization(organizationId).isPresent() && !rights.exercisedIn(organizationId);
     }
 }

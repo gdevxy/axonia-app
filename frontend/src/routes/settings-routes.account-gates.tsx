@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 
 import { useIsOrgless } from "@/auth/use-is-orgless";
+import { PageHeader } from "@/components/patterns/PageHeader";
 import { PageLoadFailed } from "@/components/patterns/PageLoadFailed";
 import { ACCOUNT_SETTINGS } from "@/components/patterns/settings-nav";
 import { PrivacySettingsPage } from "@/features/privacy/ui/PrivacySettingsPage";
@@ -16,24 +17,31 @@ function ToAccountOverview({ base }: Readonly<{ base: string }>) {
   return <Navigate to={`${resolvedBase}/${ACCOUNT_SETTINGS}`} replace />;
 }
 
-/** Privacy is a member's own data right, never the organization's: refused for
- *  an enterprise session regardless of permission - see
- *  PrivacySettingsPage's own doc comment. A hard refresh straight onto the route must never
- *  eject the caller before the organization has resolved, and a read that failed is said on the page. */
+/** Refused to an account that belongs to a company, regardless of permission. A hard refresh
+ *  straight onto the route must never eject the caller before their rights have resolved, and a
+ *  read that failed is said on the page. */
 export function AccountPrivacyRoute({ base }: Readonly<{ base: string }>) {
-  const { dataRights, isLoading, orgless, failure } = useOwnDataRights();
+  const { dataRights, canExport, isLoading, orgless, failure } =
+    useOwnDataRights();
   if (failure !== undefined) {
     return (
       <PageLoadFailed
         title="Privacy"
-        message="Could not load the organization."
+        message="Could not load the privacy settings."
         query={failure}
       />
     );
   }
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-10">
+        <PageHeader title="Privacy" />
+        <p className="text-muted-foreground text-sm">Loading…</p>
+      </div>
+    );
+  }
   if (!dataRights) return <ToAccountOverview base={base} />;
-  return <PrivacySettingsPage personal={orgless} />;
+  return <PrivacySettingsPage canExport={canExport} personal={orgless} />;
 }
 
 /** Profile, API keys and Notifications are held per organization: a session with none enters one first,

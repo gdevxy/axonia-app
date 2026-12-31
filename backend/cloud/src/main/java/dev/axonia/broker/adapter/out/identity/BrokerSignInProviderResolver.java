@@ -1,7 +1,5 @@
 package dev.axonia.broker.adapter.out.identity;
 
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -9,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.axonia.broker.application.port.out.SsoConnectionDomainStore;
 import dev.axonia.broker.application.port.out.SsoConnectionStore;
+import dev.axonia.broker.domain.SocialLogin;
 import dev.axonia.broker.domain.SsoConnectionRecord;
 import dev.axonia.identity.api.spi.SignInProviderResolver;
 import dev.axonia.shared.api.security.CurrentToken;
@@ -22,8 +21,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class BrokerSignInProviderResolver implements SignInProviderResolver {
 
-    private static final Map<String, String> SOCIAL = Map.of("google", "Google", "github", "GitHub");
-
     private final SsoConnectionStore ssoConnectionRepository;
     private final SsoConnectionDomainStore ssoConnectionDomainRepository;
 
@@ -35,14 +32,15 @@ class BrokerSignInProviderResolver implements SignInProviderResolver {
         if (alias == null || alias.isBlank()) {
             return null;
         }
-        var social = SOCIAL.get(alias.toLowerCase(Locale.ROOT));
-        if (social != null) {
-            return social;
-        }
-        if (organizationId == null) {
-            return null;
-        }
-        return connectionFor(organizationId, alias).map(BrokerSignInProviderResolver::label).orElse(null);
+        return SocialLogin.ofAlias(alias).map(SocialLogin::getLabel).or(() -> connectionLabel(organizationId, alias))
+                .orElse(null);
+    }
+
+    private Optional<String> connectionLabel(String organizationId, String alias) {
+
+        return organizationId == null
+                ? Optional.empty()
+                : connectionFor(organizationId, alias).map(BrokerSignInProviderResolver::label);
     }
 
     /**

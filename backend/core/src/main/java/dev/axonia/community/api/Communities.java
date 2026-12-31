@@ -20,6 +20,9 @@ public interface Communities {
      */
     Optional<String> hubCommunityName(String organizationId);
 
+    /** Whether the Organization was founded with its one community and never has another. */
+    boolean countFixedAtFounding(String organizationId);
+
     /** Org-explicit, for a caller with no request to read the Organization from. */
     CommunityIdentity identityById(String organizationId, Long id);
 

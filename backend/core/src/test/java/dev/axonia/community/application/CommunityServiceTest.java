@@ -317,6 +317,14 @@ class CommunityServiceTest {
     }
 
     @Test
+    void countFixedAtFounding_isWhatTheRuleSays() {
+
+        assertThat(sut.countFixedAtFounding("default")).isFalse();
+        countFixedHere = true;
+        assertThat(sut.countFixedAtFounding("default")).isTrue();
+    }
+
+    @Test
     void hubCommunityName_emptyWhenNoCommunityUnderThatSlug() {
 
         // given

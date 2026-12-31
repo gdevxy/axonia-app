@@ -140,54 +140,59 @@ describe("Cloud for a hub member whose memberships read fails", () => {
   });
 });
 
-describe("Cloud privacy with the organization read failing", () => {
-  const ORGANIZATION_FAILED = "Could not load the organization.";
+describe("Cloud privacy with the data rights read failing", () => {
+  const DATA_RIGHTS = "/me/data-rights";
+  const PRIVACY_FAILED = "Could not load the privacy settings.";
 
-  it("says the organization could not load under the Privacy heading, rather than leaving", async () => {
+  it("says the settings could not load under the Privacy heading, rather than leaving", async () => {
     // given
-    const fetch = backendUnreachable({ "/access/me": { permissions: [] } });
+    const fetch = backendUnreachable({
+      [CURRENT_ORGANIZATION]: currentOrganization(),
+      "/access/me": { permissions: [] },
+    });
 
     // when
     visit("/settings/account/privacy");
 
     // then
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      ORGANIZATION_FAILED,
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(PRIVACY_FAILED);
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy" }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(window.location.pathname).toBe("/settings/account/privacy");
-    const asked = callsTo(fetch, CURRENT_ORGANIZATION);
+    const asked = callsTo(fetch, DATA_RIGHTS);
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(callsTo(fetch, CURRENT_ORGANIZATION)).toBe(asked);
+    expect(callsTo(fetch, DATA_RIGHTS)).toBe(asked);
   });
 
-  it("opens privacy once the organization answers to Try again", async () => {
+  it("opens privacy once the data rights answer to Try again", async () => {
     // given
-    const fetch = backendUnreachable({ "/access/me": { permissions: [] } });
+    const fetch = backendUnreachable({
+      [CURRENT_ORGANIZATION]: currentOrganization(),
+      "/access/me": { permissions: [] },
+    });
     visit("/settings/account/privacy");
     await screen.findByRole("alert");
-    const asked = callsTo(fetch, CURRENT_ORGANIZATION);
-    const answer = holdNextCallTo(fetch, CURRENT_ORGANIZATION);
+    const asked = callsTo(fetch, DATA_RIGHTS);
+    const answer = holdNextCallTo(fetch, DATA_RIGHTS);
 
     // when
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     // then
     await waitFor(() => {
-      expect(callsTo(fetch, CURRENT_ORGANIZATION)).toBe(asked + 1);
+      expect(callsTo(fetch, DATA_RIGHTS)).toBe(asked + 1);
     });
     expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute(
       "data-pending",
       "true",
     );
-    answer(currentOrganization("HUB"));
+    answer({ ownsAccount: true, canExport: true });
     expect(
       await screen.findByRole("heading", { name: "Download my data" }),
     ).toBeVisible();
-    expect(screen.queryByText(ORGANIZATION_FAILED)).not.toBeInTheDocument();
+    expect(screen.queryByText(PRIVACY_FAILED)).not.toBeInTheDocument();
     expect(window.location.pathname).toBe("/settings/account/privacy");
   });
 });

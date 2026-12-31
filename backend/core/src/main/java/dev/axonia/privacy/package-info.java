@@ -1,7 +1,7 @@
 /**
  * The data-subject-rights bounded context: orchestrates a self-serve member's account erasure
- * ({@link dev.axonia.privacy.application.AccountErasure}), guarding it against enterprise membership and sole hub
- * ownership ({@link dev.axonia.privacy.application.ErasurePreflight},
+ * ({@link dev.axonia.privacy.application.AccountErasure}), guarding it against Organizations that exercise their
+ * members' data rights themselves and against sole ownership ({@link dev.axonia.privacy.application.ErasurePreflight},
  * {@link dev.axonia.privacy.application.ErasureBlocker}). Per Organization, the database half runs as one transaction
  * ({@link dev.axonia.privacy.application.MemberPurge}), minting the unlinkable surrogate an erasure leaves behind
  * ({@link dev.axonia.privacy.domain.SurrogateIds}) and recording the anonymous proof that it ran

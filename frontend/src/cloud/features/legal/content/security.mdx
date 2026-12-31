@@ -13,7 +13,7 @@ Everything listed as protection is in place today.
 - **Hosting.** The application, its database and its sign-in service run on Railway in Amsterdam, behind Cloudflare. A request that did not come through Cloudflare is refused. Uploaded files are kept in Cloudflare R2.
 - **Encryption.** Every connection uses HTTPS, and mail leaves over an encrypted connection.
 - **Separation.** The database itself keeps one organisation’s data apart from another’s, underneath the checks of the application, which cannot bypass it.
-- **Sign-in.** People sign in with Google or GitHub, or through their company’s own identity provider over OpenID Connect or SAML. A company can add and remove its people through SCIM 2.0.
+- **Sign-in.** People sign in with Google or GitHub, or through their company’s own identity provider over OpenID Connect or SAML. A company can add people to its organisation and remove them from it through SCIM 2.0. An account with a way in of its own, by Google, GitHub or a password, stays the person’s.
 - **Sessions and tokens.** The sign-in is kept in a sealed cookie the page cannot read. Access tokens for integrations are stored only as hashes and can be revoked at once.
 - **Permissions.** Roles count within one organisation. Nobody can grant or remove a permission they do not hold, and an organisation cannot lose its last owner.
 - **Browser.** Pages load code only from axonia itself. There are no analytics, advertising or session recording scripts.

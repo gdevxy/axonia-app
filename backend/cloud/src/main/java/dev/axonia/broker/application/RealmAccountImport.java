@@ -26,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
  * <li>a person with an enterprise identity, active or deprovisioned, and no active hub membership. They are, or were,
  * the enterprise's workforce, and their data leaves with the enterprise. A deprovisioned one is counted too because a
  * SCIM delete leaves their Keycloak user enabled and in the Organization, so the realm cannot tell them from a person
- * who signed up alone. The sign-in writer, reading the same Keycloak membership, records them only once Keycloak no
+ * who signed up alone. The sign-in writer records them later if they turn out to own their account, or once Keycloak no
  * longer lists them in the enterprise or lists them in a hub. {@link EnterpriseWorkforce} names them in one read for
  * the whole walk.</li>
  * </ul>

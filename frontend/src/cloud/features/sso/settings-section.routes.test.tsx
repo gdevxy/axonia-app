@@ -70,6 +70,9 @@ vi.mock("@/features/admin/api/use-current-organization", () => ({
 vi.mock("@/features/admin/ui/OrganizationSwitcher", () => ({
   OrganizationSwitcher: () => null,
 }));
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: { ownsAccount: false, canExport: false } }),
+}));
 vi.mock("@/auth/session", () => ({
   useAuth: () => ({
     user: { profile: { preferred_username: "alice", sub: "sub-1" } },

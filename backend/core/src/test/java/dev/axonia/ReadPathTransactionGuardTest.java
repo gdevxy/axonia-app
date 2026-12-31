@@ -135,7 +135,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * calls on {@code this} does, transitively within the same file - the exact rule the {@code runAs} exemption already
  * used, applied to the indictment as well as to the excuse, through the same fixed point (see {@link #methodsReaching}
  * and {@link #callsAnyOf}). Without it, {@code EventsPersonalDataExporter.export} (six round trips through private
- * helpers), {@code OrganizationOwnership.isSoleOwner} and its siblings (two each) and more all read as clean.
+ * helpers), {@code OrganizationOwnership.isLastOwner} and its siblings (two each) and more all read as clean.
  * {@code REPOSITORY_CALL} also tolerates whitespace around the receiver's dot, because the body is joined with newlines
  * and the formatter routinely breaks a fluent call between the receiver and its first {@code .}.
  *

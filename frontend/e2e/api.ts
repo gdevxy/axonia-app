@@ -69,6 +69,10 @@ export async function stubShell(
     "/axonia/organizations/current": () => data.currentOrganization,
     "/axonia/me/organizations": () => data.myOrganizations,
     "/axonia/access/me": () => ({ permissions: data.permissions }),
+    "/axonia/me/data-rights": () => ({
+      ownsAccount: data.currentOrganization.kind === "HUB",
+      canExport: data.currentOrganization.kind === "HUB",
+    }),
     "/axonia/me/notifications/unread-count": () => ({
       count: data.unreadCount,
     }),

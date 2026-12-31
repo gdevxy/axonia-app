@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notifyError } from "@/components/ui/notice-queue";
 import { useMe } from "@/features/identity/api/use-me";
+import { httpPrivacyGateway } from "@/features/privacy/adapters/http-privacy-gateway";
 import { useDownloadExport } from "@/features/privacy/api/use-download-export";
 import { PrivacySettingsPage } from "@/features/privacy/ui/PrivacySettingsPage";
 
@@ -72,7 +73,7 @@ afterEach(() => {
 
 describe("PrivacySettingsPage", () => {
   it("asks the hook to download", async () => {
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     await user.click(screen.getByRole("button", { name: "Download my data" }));
     expect(mutate).toHaveBeenCalledOnce();
   });
@@ -82,7 +83,7 @@ describe("PrivacySettingsPage", () => {
       isPending: true,
       mutate,
     } as unknown as ReturnType<typeof useDownloadExport>);
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     expect(screen.getByRole("button", { name: "Preparing…" })).toBeDisabled();
   });
 
@@ -90,13 +91,13 @@ describe("PrivacySettingsPage", () => {
     mutate.mockImplementation((_input, options) =>
       options?.onError?.(new Error("boom")),
     );
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     await user.click(screen.getByRole("button", { name: "Download my data" }));
     expect(notifyError).toHaveBeenCalledWith("Download failed.");
   });
 
   it("opens the deletion dialog rather than deleting on the spot", async () => {
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     await user.click(screen.getByRole("button", { name: "Delete my account" }));
     expect(
       await screen.findByRole("alertdialog", { name: /Delete this account/ }),
@@ -104,14 +105,41 @@ describe("PrivacySettingsPage", () => {
   });
 
   it("gives the delete button the danger affordance, not a neutral one", () => {
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     expect(
       screen.getByRole("button", { name: "Delete my account" }),
     ).toHaveClass("text-danger-ink");
   });
 
+  it("offers deletion without the export to somebody who owns the account while a company vouches", async () => {
+    // given
+    vi.mocked(httpPrivacyGateway.erasurePreflight).mockResolvedValue({
+      permitted: false,
+      blockers: [
+        {
+          kind: "ENTERPRISE_MEMBERSHIP",
+          organizationId: "northwind",
+          organizationName: "Northwind",
+          communityName: null,
+        },
+      ],
+    });
+
+    // when
+    render(<PrivacySettingsPage canExport={false} />, { wrapper });
+    await user.click(screen.getByRole("button", { name: "Delete my account" }));
+
+    // then
+    expect(
+      await screen.findByText(
+        "This account is still a member of Northwind. Once that membership ends, deletion works.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Download my data")).not.toBeInTheDocument();
+  });
+
   it("offers no privacy notice of its own", () => {
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     expect(
       screen.queryByRole("heading", { name: "Privacy notice" }),
     ).not.toBeInTheDocument();
@@ -133,7 +161,7 @@ describe("PrivacySettingsPage own-export path", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("zip-bytes", { status: 200 }));
 
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
     await user.click(screen.getByRole("button", { name: "Download my data" }));
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
@@ -147,7 +175,7 @@ describe("PrivacySettingsPage own-export path", () => {
 describe("PrivacySettingsPage for a person with no organization", () => {
   it("names what is held outside any community and keeps the anonymization clause", () => {
     // when
-    render(<PrivacySettingsPage personal />, { wrapper });
+    render(<PrivacySettingsPage canExport personal />, { wrapper });
 
     // then
     expect(
@@ -165,7 +193,7 @@ describe("PrivacySettingsPage for a person with no organization", () => {
 
   it("keeps the member copy for a hub member", () => {
     // when
-    render(<PrivacySettingsPage />, { wrapper });
+    render(<PrivacySettingsPage canExport />, { wrapper });
 
     // then
     expect(

@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.client.RestClientException;
 
+import dev.axonia.broker.api.AccountOwnership;
 import dev.axonia.broker.api.PlatformAccounts;
 import dev.axonia.broker.application.EntraTenantProof;
 import dev.axonia.broker.application.SuccessionRecorder;
@@ -29,8 +30,10 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @MockitoSettings
@@ -58,6 +61,9 @@ class BrokerSignInsTest {
 
     @Mock
     private WorkforceMemberships memberships;
+
+    @Mock
+    private AccountOwnership ownership;
 
     @InjectMocks
     private BrokerSignIns sut;
@@ -148,6 +154,61 @@ class BrokerSignInsTest {
 
         // then
         verify(platformAccounts).recordSignIn(NOMAD);
+        verifyNoInteractions(ownership);
+    }
+
+    @Test
+    void anOrganizationlessSignInOfWorkforceThatOwnsItsAccountRecordsIt() {
+
+        // given
+        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(true);
+        when(ownership.ownedByPerson("nomad-sub")).thenReturn(true);
+
+        // when
+        sut.signedIn(NOMAD);
+
+        // then
+        verify(platformAccounts).recordSignIn(NOMAD);
+    }
+
+    @Test
+    void anOwnedAccountSurvivesSeveralSignInsWhenACompanyIsTheOnlyMembership() {
+
+        // given
+        givenKind(OrganizationKind.ENTERPRISE);
+        when(ownership.ownedByPerson("alice-sub")).thenReturn(true);
+
+        // when
+        sut.signedIn(ALICE);
+        sut.signedIn(ALICE);
+
+        // then
+        verify(platformAccounts, times(2)).recordSignIn(ALICE);
+        verifyNoMoreInteractions(platformAccounts);
+    }
+
+    @Test
+    void nothingIsErasedWhenKeycloakDoesNotAnswer() {
+
+        // given
+        givenKind(OrganizationKind.ENTERPRISE);
+        when(ownership.ownedByPerson("alice-sub")).thenThrow(new RestClientException("Keycloak down"));
+
+        // when / then
+        assertThatCode(() -> sut.signedIn(ALICE)).doesNotThrowAnyException();
+        verifyNoInteractions(platformAccounts);
+    }
+
+    @Test
+    void nothingIsRecordedForWorkforceWhenKeycloakDoesNotAnswer() {
+
+        // given
+        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(true);
+        when(ownership.ownedByPerson("nomad-sub")).thenThrow(new RestClientException("Keycloak down"));
+
+        // when / then
+        assertThatCode(() -> sut.signedIn(NOMAD)).doesNotThrowAnyException();
+        verifyNoInteractions(platformAccounts);
     }
 
     /**
@@ -190,14 +251,12 @@ class BrokerSignInsTest {
 
         // then
         verify(platformAccounts).recordSignIn(ALICE);
+        verifyNoInteractions(ownership);
     }
 
-    /**
-     * An enterprise's workforce is its data and leaves with it when the account is closed, so a sign-in into an
-     * enterprise records no account, and erases a stray one written before the person was known as its workforce.
-     */
+    /** Somebody whose only way in is a company's is that company's workforce, and their data leaves with it. */
     @Test
-    void aSignInIntoAnEnterpriseRecordsNoAccountAndErasesAStrayOne() {
+    void aCompanyLoginOnlyAccountIsErasedAsToday() {
 
         // given
         givenKind(OrganizationKind.ENTERPRISE);

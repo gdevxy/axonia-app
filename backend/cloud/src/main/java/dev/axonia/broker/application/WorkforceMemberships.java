@@ -33,9 +33,10 @@ public class WorkforceMemberships {
 
     /**
      * At least one ENTERPRISE membership and no HUB one. Such a person is an enterprise's workforce, whose data leaves
-     * with the enterprise, so axonia keeps no account of its own for them. A membership that has ended does not count,
-     * although the identity provider may still list it, and a membership whose Organization is absent from the registry
-     * counts as neither.
+     * with the enterprise, so axonia keeps no account of its own for them unless they own it
+     * ({@link dev.axonia.broker.api.AccountOwnership}). A membership that has ended does not count, although the
+     * identity provider may still list it, and a membership whose Organization is absent from the registry counts as
+     * neither.
      */
     public boolean isEnterpriseWorkforceOnly(String subject) {
 
