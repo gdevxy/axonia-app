@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +76,19 @@ class SsoBrokerIntegrationTest {
         // JwtDecoder bean is required even though no JWT is decoded in this test.
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri",
                 () -> "http://%s:%d/realms/%s".formatted(KEYCLOAK.getHost(), KEYCLOAK.getMappedPort(8080), REALM));
+    }
+
+    @AfterEach
+    void leaveTheSharedRealmAsItWasFound() throws Exception {
+
+        brokerAdmin.removeConnection(ORGANIZATION, List.of(ALIAS));
+        var token = adminToken();
+        var organizations = "/admin/realms/" + REALM + "/organizations";
+        for (var organization : jsonMapper.readTree(adminGet(token, organizations + "?search=" + ORGANIZATION))) {
+            if (ORGANIZATION.equals(organization.get("name").asString())) {
+                adminDelete(token, organizations + "/" + organization.get("id").asString());
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -500,6 +514,13 @@ class SsoBrokerIntegrationTest {
                 .header("Authorization", "Bearer " + adminToken).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as("PUT %s: %s", path, response.body()).isEqualTo(200);
+    }
+
+    private void adminDelete(String adminToken, String path) throws Exception {
+        var response = http.send(HttpRequest.newBuilder(URI.create(kcBase() + path))
+                .header("Authorization", "Bearer " + adminToken).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("DELETE %s: %s", path, response.body()).isEqualTo(204);
     }
 
     /** GET an Admin-API resource and return the HTTP status code (no assertion). */

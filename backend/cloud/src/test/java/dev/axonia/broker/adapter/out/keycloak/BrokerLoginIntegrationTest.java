@@ -10,7 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.htmlunit.WebClient;
 import org.htmlunit.WebRequest;
@@ -22,6 +26,7 @@ import org.htmlunit.html.HtmlInput;
 import org.htmlunit.html.HtmlPage;
 import org.htmlunit.util.NameValuePair;
 import org.htmlunit.util.WebConnectionWrapper;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -110,6 +115,12 @@ public class BrokerLoginIntegrationTest {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private static final String PROVIDERS = "/admin/realms/axonia-dev/identity-provider/instances/";
+    private static final String ORGANIZATIONS = "/admin/realms/axonia-dev/organizations";
+
+    private static final Map<String, String> AS_FOUND = new LinkedHashMap<>();
+    private static final Set<String> FOUND = new HashSet<>();
+
     @BeforeAll
     static void repointBrokersToMappedPort() throws Exception {
 
@@ -118,10 +129,40 @@ public class BrokerLoginIntegrationTest {
         // exposes Keycloak on a random port, so every browser-facing URL that carries 8081 is repointed to it here. The
         // OIDC back-channel token/JWKS URLs stay on the container-internal 8080 and are left untouched.
         var admin = adminToken();
+        FOUND.addAll(additions(admin));
         repointClient(admin, "customer-acme", "axonia-broker");
         repointClient(admin, "customer-acme", COMPOSE_BASE + "/realms/axonia-dev");
         repointIdp(admin, OIDC_ALIAS);
         repointIdp(admin, SAML_ALIAS);
+    }
+
+    @AfterAll
+    static void leaveTheSharedLoginsAsTheyWereFound() throws Exception {
+
+        var admin = adminToken();
+        for (var path : additions(admin)) {
+            if (!FOUND.contains(path)) {
+                adminDelete(admin, path);
+            }
+        }
+        for (var found : AS_FOUND.entrySet()) {
+            adminPut(admin, found.getKey(), found.getValue());
+        }
+    }
+
+    /** Everything a test here can add to the realm beside the providers it changes. */
+    private static Set<String> additions(String admin) throws Exception {
+
+        var paths = new HashSet<String>();
+        for (var organization : JSON.readTree(adminGet(admin, ORGANIZATIONS + "?max=1000"))) {
+            paths.add(ORGANIZATIONS + "/" + organization.get("id").asString());
+        }
+        for (var alias : List.of(OIDC_ALIAS, SAML_ALIAS)) {
+            for (var mapper : JSON.readTree(adminGet(admin, PROVIDERS + alias + "/mappers"))) {
+                paths.add(PROVIDERS + alias + "/mappers/" + mapper.get("id").asString());
+            }
+        }
+        return paths;
     }
 
     @Test
@@ -418,15 +459,20 @@ public class BrokerLoginIntegrationTest {
 
     private static void repointIdp(String admin, String alias) throws Exception {
 
-        var path = "/admin/realms/axonia-dev/identity-provider/instances/" + alias;
-        adminPut(admin, path, repoint(adminGet(admin, path)));
+        repointPath(admin, PROVIDERS + alias);
     }
 
     private static void repointClient(String admin, String realm, String clientId) throws Exception {
 
         var found = JSON.readTree(adminGet(admin, "/admin/realms/" + realm + "/clients?clientId=" + enc(clientId)));
-        var path = "/admin/realms/" + realm + "/clients/" + found.get(0).get("id").asString();
-        adminPut(admin, path, repoint(adminGet(admin, path)));
+        repointPath(admin, "/admin/realms/" + realm + "/clients/" + found.get(0).get("id").asString());
+    }
+
+    private static void repointPath(String admin, String path) throws Exception {
+
+        var found = adminGet(admin, path);
+        AS_FOUND.put(path, found);
+        adminPut(admin, path, repoint(found));
     }
 
     /**
@@ -436,6 +482,13 @@ public class BrokerLoginIntegrationTest {
     private static String repoint(String representation) {
 
         return representation.replace("localhost:8081", KEYCLOAK.getHost() + ":" + KEYCLOAK.getMappedPort(8080));
+    }
+
+    private static void adminDelete(String admin, String path) throws Exception {
+
+        var response = HTTP.send(HttpRequest.newBuilder(URI.create(kcBase() + path))
+                .header("Authorization", "Bearer " + admin).DELETE().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("DELETE %s: %s", path, response.body()).isEqualTo(204);
     }
 
     private static void adminPut(String admin, String path, String json) throws Exception {
