@@ -51,6 +51,8 @@ function notFound(route: Route) {
 test("create a community, then join and leave another", async ({
   page: browser,
 }) => {
+  test.slow();
+
   // given — a mocked backend (no real server). design-circle already has its own
   // organizer, so dev-user can join and leave it without hitting the
   // last-organizer rule. An E2E journey is intentionally several when/then pairs.

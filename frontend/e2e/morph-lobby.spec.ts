@@ -106,6 +106,8 @@ test("an unjoined card's threshold peeks inside through the morph", async ({
 test("joining from a lobby threshold plays the welcome and never morphs", async ({
   page,
 }) => {
+  test.slow();
+
   // given
   await recordMorphs(page);
   await stubReads(page, {

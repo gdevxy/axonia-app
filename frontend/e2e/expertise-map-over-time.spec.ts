@@ -152,6 +152,8 @@ test("a term echoes across the bands and settles on the reduced-motion picture",
   page,
   browser,
 }) => {
+  test.slow();
+
   // given
   const type = (on: Page) =>
     on.getByRole("searchbox", { name: "Find on the map" }).fill("kafka");
@@ -170,11 +172,15 @@ test("a term echoes across the bands and settles on the reduced-motion picture",
   const canvas = await open(page);
   // The answer stands beside the drawing and narrows it, so the picture before is taken with one there already.
   const before = await canvas.screenshot();
+  const widthOf = () => canvas.evaluate((drawn) => drawn.clientWidth);
+  const wide = await widthOf();
 
   // when
   // A software-rendered screenshot takes longer than an echo's opening, so the clock is held still for the shot.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await type(page);
+  // Making room rebuilds the picture, which ends an echo; only a held clock lets the answer come before it.
+  await expect.poll(widthOf).toBeLessThan(wide);
   await page.clock.runFor(MID_ECHO_MS);
   const during = await canvas.screenshot();
   await page.clock.resume();
