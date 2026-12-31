@@ -208,7 +208,7 @@ class ExpertiseControllerTest extends ControllerTestSupport {
                 .label("Kafka at scale").communitySlug("platform-guild")
                 .occurredAt(Instant.parse("2026-05-01T00:00:00Z")).build();
         var payload = new MapContributions(List.of(new MapPerson("ana", "Ana Reis", "https://avatars/ana.png")),
-                List.of(new MapContribution(1L, "kafka", "ana", 42, evidence)), false);
+                List.of(new MapContribution(1L, "kafka", "ana", evidence)), false);
         when(expertiseMapService.contributions("platform-guild")).thenReturn(payload);
 
         // when
@@ -219,7 +219,6 @@ class ExpertiseControllerTest extends ControllerTestSupport {
         actual.assertThat().hasStatus2xxSuccessful().bodyJson().extractingPath("$.truncated").isEqualTo(false);
         actual.assertThat().bodyJson().extractingPath("$.people[0].displayName").isEqualTo("Ana Reis");
         actual.assertThat().bodyJson().extractingPath("$.items[0].canonicalTag").isEqualTo("kafka");
-        actual.assertThat().bodyJson().extractingPath("$.items[0].reach").isEqualTo(42);
         actual.assertThat().bodyJson().extractingPath("$.items[0].evidence.label").isEqualTo("Kafka at scale");
         verify(expertiseMapService).contributions("platform-guild");
     }

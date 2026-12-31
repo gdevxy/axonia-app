@@ -17,7 +17,6 @@ import dev.axonia.expertise.application.port.out.ExpertiseQueryRepository;
 import dev.axonia.expertise.application.port.out.NamedAreaRepository;
 import dev.axonia.expertise.application.port.out.OrganizationContext;
 import dev.axonia.expertise.application.port.out.PersonDirectory;
-import dev.axonia.expertise.application.port.out.SourceReachResolver;
 import dev.axonia.expertise.application.port.out.TagAliasRepository;
 import dev.axonia.expertise.domain.Declaration;
 import dev.axonia.expertise.domain.EvidenceItem;
@@ -26,7 +25,6 @@ import dev.axonia.expertise.domain.ExpertiseSignalMother;
 import dev.axonia.expertise.domain.NamedArea;
 import dev.axonia.expertise.domain.Person;
 import dev.axonia.expertise.domain.SignalType;
-import dev.axonia.expertise.domain.SourceRef;
 import dev.axonia.expertise.domain.SourceType;
 import dev.axonia.expertise.domain.TopicNode;
 import dev.axonia.expertise.domain.UserTagAggregate;
@@ -61,8 +59,6 @@ class ExpertiseMapServiceTest {
     @Mock
     private EvidenceEnricher evidenceEnricher;
     @Mock
-    private SourceReachResolver sourceReachResolver;
-    @Mock
     private NamedAreaRepository namedAreaRepository;
 
     private ExpertiseMapService sut;
@@ -71,7 +67,7 @@ class ExpertiseMapServiceTest {
     void setUp() {
 
         sut = new ExpertiseMapService(organizationContext, communityAccess, personDirectory, expertiseQueryRepository,
-                tagAliasRepository, declarationRepository, evidenceEnricher, sourceReachResolver, namedAreaRepository);
+                tagAliasRepository, declarationRepository, evidenceEnricher, namedAreaRepository);
         when(organizationContext.organizationId()).thenReturn("org-1");
         when(communityAccess.communityIdForSlug(SLUG)).thenReturn(1L);
         when(tagAliasRepository.aliasMap("org-1", 1L)).thenReturn(Map.of());
@@ -80,7 +76,6 @@ class ExpertiseMapServiceTest {
         when(expertiseQueryRepository.userTagAggregates("org-1", 1L)).thenReturn(List.of());
         when(expertiseQueryRepository.visibleSignals(eq("org-1"), eq(1L), anyInt())).thenReturn(List.of());
         when(evidenceEnricher.enrichItems(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(sourceReachResolver.reachFor(any())).thenReturn(Map.of());
         when(namedAreaRepository.findAll("org-1", 1L)).thenReturn(List.of());
     }
 
@@ -117,34 +112,6 @@ class ExpertiseMapServiceTest {
         givenVisibleSignals(signal(1L, "alice", "apache-kafka", SourceType.SLOT, 10L));
 
         assertThat(sut.contributions(SLUG).items()).extracting(MapContribution::canonicalTag).containsExactly("kafka");
-    }
-
-    @Test
-    void contributions_attachesReachToASlot() {
-
-        givenVisibleSignals(signal(1L, "alice", "kafka", SourceType.SLOT, 10L));
-        givenReach(Map.of(new SourceRef(SourceType.SLOT, 10L), 42));
-
-        assertThat(sut.contributions(SLUG).items()).extracting(MapContribution::reach).containsExactly(42);
-    }
-
-    @Test
-    void contributions_asksTheResolverForEachSourceOnce() {
-
-        givenVisibleSignals(signal(1L, "alice", "kafka", SourceType.SLOT, 10L),
-                signal(2L, "bruno", "kafka", SourceType.SLOT, 10L));
-
-        sut.contributions(SLUG);
-
-        verify(sourceReachResolver).reachFor(List.of(new SourceRef(SourceType.SLOT, 10L)));
-    }
-
-    @Test
-    void contributions_leavesReachNullWhenUnknown() {
-
-        givenVisibleSignals(signal(1L, "alice", "kafka", SourceType.ARTIFACT, 20L));
-
-        assertThat(sut.contributions(SLUG).items()).extracting(MapContribution::reach).containsOnlyNulls();
     }
 
     @Test
@@ -333,11 +300,6 @@ class ExpertiseMapServiceTest {
     private void givenAliases(Map<String, String> aliasMap) {
 
         when(tagAliasRepository.aliasMap("org-1", 1L)).thenReturn(aliasMap);
-    }
-
-    private void givenReach(Map<SourceRef, Integer> reach) {
-
-        when(sourceReachResolver.reachFor(any())).thenReturn(reach);
     }
 
     private void givenDirectory(Map<String, Person> people) {

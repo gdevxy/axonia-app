@@ -13,13 +13,11 @@ import dev.axonia.expertise.application.port.out.ExpertiseQueryRepository;
 import dev.axonia.expertise.application.port.out.NamedAreaRepository;
 import dev.axonia.expertise.application.port.out.OrganizationContext;
 import dev.axonia.expertise.application.port.out.PersonDirectory;
-import dev.axonia.expertise.application.port.out.SourceReachResolver;
 import dev.axonia.expertise.application.port.out.TagAliasRepository;
 import dev.axonia.expertise.domain.AliasResolver;
 import dev.axonia.expertise.domain.EvidenceItem;
 import dev.axonia.expertise.domain.ExpertiseSignal;
 import dev.axonia.expertise.domain.Person;
-import dev.axonia.expertise.domain.SourceRef;
 import dev.axonia.expertise.domain.TopicMap;
 import dev.axonia.expertise.domain.TopicMapAssembler;
 import dev.axonia.expertise.domain.UserTagAggregate;
@@ -46,7 +44,6 @@ public class ExpertiseMapService {
     private final TagAliasRepository tagAliasRepository;
     private final DeclarationRepository declarationRepository;
     private final EvidenceEnricher evidenceEnricher;
-    private final SourceReachResolver sourceReachResolver;
     private final NamedAreaRepository namedAreaRepository;
 
     /** The community's areas, the links between them and its named areas. Read-only; writes nothing. */
@@ -69,7 +66,7 @@ public class ExpertiseMapService {
                 .nameOf(userId -> people.getOrDefault(userId, Person.unresolved(userId)).displayName()).build());
     }
 
-    /** Every contribution the map draws, capped, with its authors and each presented slot's reach. */
+    /** Every contribution the map draws, capped, with its authors. */
     @Transactional(readOnly = true)
     public MapContributions contributions(String slug) {
 
@@ -83,14 +80,12 @@ public class ExpertiseMapService {
 
         var aliasMap = tagAliasRepository.aliasMap(org, community);
         var enriched = evidenceEnricher.enrichItems(itemsOf(signals), signals);
-        var reach = sourceReachResolver.reachFor(refsOf(signals));
 
         var items = new ArrayList<MapContribution>(signals.size());
         for (var i = 0; i < signals.size(); i++) {
             var signal = signals.get(i);
-            items.add(
-                    new MapContribution(signal.id(), AliasResolver.canonicalOf(signal.tag(), aliasMap), signal.userId(),
-                            reach.get(new SourceRef(signal.sourceType(), signal.sourceId())), enriched.get(i)));
+            items.add(new MapContribution(signal.id(), AliasResolver.canonicalOf(signal.tag(), aliasMap),
+                    signal.userId(), enriched.get(i)));
         }
 
         return new MapContributions(peopleOf(signals), List.copyOf(items), truncated);
@@ -100,11 +95,6 @@ public class ExpertiseMapService {
 
         return signals.stream().map(s -> EvidenceItem.builder().signalType(s.signalType()).sourceType(s.sourceType())
                 .sourceId(s.sourceId()).occurredAt(s.occurredAt()).build()).toList();
-    }
-
-    private static List<SourceRef> refsOf(List<ExpertiseSignal> signals) {
-
-        return signals.stream().map(s -> new SourceRef(s.sourceType(), s.sourceId())).distinct().toList();
     }
 
     private List<MapPerson> peopleOf(List<ExpertiseSignal> signals) {
