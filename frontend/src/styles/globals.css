@@ -93,28 +93,16 @@
   --ring-steel-b: #8fc0f5;
   --ring-fern-a: #2f8f5b;
   --ring-fern-b: #87d9a5;
-  /* The expertise map's ground. WebGL reads no cascade, so `ground-palette.ts` resolves these once per layer it
-     builds. The two themes run the ramp in opposite directions: here the sea is pale, an area's coast is the
-     palest cast of its own colour and its summit the deepest, because on a near-white page a dark ocean reads as
-     a hole cut in the paper rather than as water. */
-  --map-sea-deep: #9dc0da;
-  --map-sea-mid: #97bbd6;
-  --map-sea-shallow: #6f9cc6;
-  --map-land-low: #cfc6b4;
-  --map-land-mid: #a89c88;
-  --map-land-high: #776b5c;
-  --map-shore: #e3d6c0;
+  /* What the map over time is drawn in beside its bands. WebGL reads no cascade, so `map-palette.ts` resolves these
+     once per layer it builds. */
   --map-summit: #2b2135;
   --map-muted: #a79ead;
-  --map-ring: #5b3fa0;
-  /* A name over the drawing has no background to sit on: an area's colour, a summit and open water all pass under
+  /* A name over the drawing has no background to sit on: any band's colour passes under
      it, so it is painted in ink with a halo of the page behind rather than given a plate to sit on. */
   --map-ink: #1b1420;
   --map-halo: rgb(251 248 246 / 0.95);
-  /* A mark stands on its own area's ground, which carries that area's colour, so a mark given the same colour is
-     invisible. It is ink with a rim in the opposite value, the same answer the names over the drawing already use,
-     and it is ONE pair for the whole map: picked per mark or per area, it inverts between two areas standing on
-     ground the reader cannot tell apart, which reads as a fault rather than as a choice. */
+  /* A mark stands on its own band, so in that band's colour it would be invisible. It is ink with a rim in the
+     opposite value, one pair for the whole map. */
   --map-glyph: #fbf8f6;
   --map-glyph-rim: #17121c;
 
@@ -209,16 +197,8 @@
   --ring-fern-a: #47bf80;
   --ring-fern-b: #a8edc0;
   /* See the light theme's note: there the ramp runs the other way up. */
-  --map-sea-deep: #121b3c;
-  --map-sea-mid: #1b2b60;
-  --map-sea-shallow: #263e84;
-  --map-land-low: #221a3a;
-  --map-land-mid: #484e68;
-  --map-land-high: #969cb0;
-  --map-shore: #221a3a;
   --map-summit: #ffffff;
   --map-muted: #605a74;
-  --map-ring: #9b7ce8;
   --map-ink: #ffffff;
   --map-halo: rgb(8 5 14 / 0.95);
   --map-glyph: #f4f1fb;
@@ -384,33 +364,9 @@
     box-shadow: 0 0 0 0 transparent;
   }
 }
-/* The freshly-merged alias then lands as a new chip inside the survivor: it pops
-   in tinted in the accent colour before cooling to the normal muted chip — the
-   moment you actually watch the dragged tag become an alias. */
-@keyframes chip-land {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-    background: color-mix(in srgb, var(--primary) 24%, var(--surface));
-    color: var(--primary-ink-strong);
-  }
-  45% {
-    transform: scale(1.12);
-    opacity: 1;
-    background: color-mix(in srgb, var(--primary) 24%, var(--surface));
-    color: var(--primary-ink-strong);
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .animate-merge-pulse {
     animation: merge-pulse 0.56s ease-out;
-  }
-  .animate-chip-land {
-    animation: chip-land 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
 @keyframes pane-in {
@@ -708,7 +664,7 @@ html {
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-/* ── Who knows rows, rising in once the echo has crossed the map ── */
+/* ── Who knows rows, rising in one after the other ── */
 @keyframes who-knows-in {
   from {
     opacity: 0;

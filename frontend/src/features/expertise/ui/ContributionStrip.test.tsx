@@ -8,7 +8,6 @@ const contribution = {
   signalId: 1,
   canonicalTag: "kafka",
   userId: "u1",
-  reach: 42,
   evidence: {
     signalType: "PRESENTED" as const,
     sourceType: "SLOT" as const,

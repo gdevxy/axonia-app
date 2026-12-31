@@ -6,7 +6,6 @@ import type {
 } from "@/features/expertise/domain/expertise";
 import type { NamedArea } from "@/features/expertise/domain/named-area";
 import {
-  type DrawnGroup,
   groupNames,
   groupsFor,
 } from "@/features/expertise/ui/named-area-grouping";
@@ -50,47 +49,75 @@ function named(name: string, tags: string[], id = 1): NamedArea {
   return { id, name, tags };
 }
 
-test("with no named areas the map groups exactly as detection always has", () => {
+test("with no subject named, every detected group has a colour of its own", () => {
+  // given
   const detected = detectNeighbourhoods(TOPICS, LINKS);
 
-  expect(groupsFor(TOPICS, LINKS, [])).toStrictEqual(
-    detected.map((n, slot) => ({
+  // when
+  const actual = groupsFor(TOPICS, LINKS, []);
+
+  // then
+  expect(detected).toHaveLength(3);
+  expect(actual).toStrictEqual(
+    detected.map((n, index) => ({
       ...n,
+      id: null,
       name: neighbourhoodNames(n).list,
       kind: "neighbourhood",
-      slot,
+      strand: { index, count: 3 },
     })),
   );
-  expect(detected).toHaveLength(3);
 });
 
-test("a named area follows the detected neighbourhoods and says it was named", () => {
-  const groups = groupsFor(TOPICS, LINKS, [named("Streaming", A)]);
+test("a named subject comes first, and what is detected beside it stays quiet", () => {
+  // when
+  const actual = groupsFor(TOPICS, LINKS, [named("Streaming", A, 7)]);
 
-  expect(groups.map((g) => g.kind)).toStrictEqual([
-    "neighbourhood",
-    "neighbourhood",
-    "named",
+  // then
+  expect(actual.map((g) => [g.kind, g.id, g.strand])).toStrictEqual([
+    ["named", 7, { index: 0, count: 1 }],
+    ["neighbourhood", null, null],
+    ["neighbourhood", null, null],
   ]);
-  expect(groups[2]).toMatchObject({ name: "Streaming", tags: A });
+  expect(actual[0]).toMatchObject({ name: "Streaming", tags: A });
 });
 
-/** A group's slot is its colour and its ground, so this is what keeps a map the reader has learnt from repainting. */
-test("giving loose tags a named area leaves every neighbourhood the slot, and so the colour, it had", () => {
-  const loose = ["rust", "zig"];
-  const topics = nodes([...A, ...B, ...C, ...loose]);
-  const slotsOf = (groups: DrawnGroup[]) =>
-    new Map(groups.map((g) => [`${g.kind}:${g.anchor}`, g.slot]));
+/** The place in the community's own list is what colours a subject on every other page. */
+test("a subject keeps its colour when one before it has no tag on the map", () => {
+  // when
+  const [actual] = groupsFor(TOPICS, LINKS, [
+    named("Gone", ["rust"], 1),
+    named("Streaming", A, 2),
+  ]);
 
-  const before = slotsOf(groupsFor(topics, LINKS, []));
-  const after = slotsOf(groupsFor(topics, LINKS, [named("Systems", loose)]));
+  // then
+  expect(actual!.strand).toStrictEqual({ index: 1, count: 2 });
+});
 
-  const kept = [...after].filter(([key]) => key.startsWith("neighbourhood:"));
-  expect(kept).toHaveLength(3);
-  for (const [key, slot] of kept) {
-    expect(slot).toBe(before.get(key));
-  }
-  expect(after.get("named:rust")).toBe(before.get("neighbourhood:rust"));
+/** The floor is the community's vocabulary, not what naming leaves of it. */
+test("naming the largest group keeps every other one, even when what is left is under the vocabulary floor", () => {
+  // given
+  const small = C.slice(0, 5);
+  const topics = nodes([...A, ...B, ...small]);
+  const links = [A, B, small].flatMap(clique);
+
+  // when
+  const actual = groupsFor(topics, links, [named("Streaming", A)]);
+
+  // then
+  expect(actual.map((g) => g.anchor)).toStrictEqual(["a1", "b1", "c1"]);
+});
+
+test("a community under the vocabulary floor draws its subjects and detects nothing", () => {
+  // given
+  const topics = nodes([...A, ...B.slice(0, 5)]);
+  const links = clique(A);
+
+  // when
+  const actual = groupsFor(topics, links, [named("Named", A.slice(0, 2))]);
+
+  // then
+  expect(actual.map((g) => g.name)).toStrictEqual(["Named"]);
 });
 
 test("detection runs over the remainder, so no tag sits in two groups", () => {
@@ -109,7 +136,7 @@ test("a link into a named area does not pull the remainder together", () => {
 
   const groups = groupsFor(topics, links, [named("Platform", hub)]);
 
-  expect(groups.map((g) => g.tags.length)).toStrictEqual([6, 6, 1]);
+  expect(groups.map((g) => g.tags.length)).toStrictEqual([1, 6, 6]);
 });
 
 test("a named area of one tag is still drawn, where a neighbourhood of one is not", () => {
@@ -142,7 +169,14 @@ test("a named area keeps only the tags the map draws, and goes when it has none"
   ]);
 
   expect(groups.filter((g) => g.kind === "named")).toStrictEqual([
-    { tags: ["a1"], anchor: "a1", name: "Partly", kind: "named", slot: 3 },
+    {
+      id: 2,
+      tags: ["a1"],
+      anchor: "a1",
+      name: "Partly",
+      kind: "named",
+      strand: { index: 1, count: 2 },
+    },
   ]);
 });
 
@@ -165,26 +199,37 @@ test("a named area is called by its own name at every length", () => {
     anchor: "kafka",
     name: "Data in Motion",
     kind: "named",
+    id: 1,
   });
 
   expect(names).toStrictEqual({
     short: "Data in Motion",
     list: "Data in Motion",
-    accessible: "Data in Motion, named area with 3 areas",
+    accessible: "Data in Motion, subject with 3 tags",
   });
 });
 
 test("a named area of one agrees its count", () => {
   expect(
-    groupNames({ tags: ["kafka"], anchor: "kafka", name: "Q", kind: "named" })
-      .accessible,
-  ).toBe("Q, named area with 1 area");
+    groupNames({
+      id: 1,
+      tags: ["kafka"],
+      anchor: "kafka",
+      name: "Q",
+      kind: "named",
+    }).accessible,
+  ).toBe("Q, subject with 1 tag");
 });
 
 test("a neighbourhood keeps the names detection gives it", () => {
   const group = { tags: ["kafka", "flink"], anchor: "kafka" };
 
   expect(
-    groupNames({ ...group, name: "around kafka", kind: "neighbourhood" }),
+    groupNames({
+      ...group,
+      id: null,
+      name: "around kafka",
+      kind: "neighbourhood",
+    }),
   ).toStrictEqual(neighbourhoodNames(group));
 });

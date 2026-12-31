@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import { paintNow } from "@/features/expertise/ui/echo-blend";
-import { groundPalette } from "@/features/expertise/ui/ground-palette";
+import { type Rgb } from "@/features/expertise/ui/map-colour";
 import {
   type MapHighlight,
   WHOLE_MAP,
 } from "@/features/expertise/ui/map-highlight";
+import { mapPalette } from "@/features/expertise/ui/map-palette";
 import {
   ATLAS_ORDER,
   ATLAS_TILE,
@@ -17,15 +18,8 @@ import {
 } from "@/features/expertise/ui/mark-atlas";
 import { markInk, setBack } from "@/features/expertise/ui/mark-ink";
 import { detailFor, LOD_ICON_PX } from "@/features/expertise/ui/mark-lod";
-import {
-  MARK_LIFT,
-  markPoints,
-  type Place,
-} from "@/features/expertise/ui/mark-sprites";
-import { ZOOM_MAX, ZOOM_MIN } from "@/features/expertise/ui/terrain-aim";
-import { type TerrainView } from "@/features/expertise/ui/terrain-camera";
-import { markPxAt } from "@/features/expertise/ui/terrain-mark-size";
-import { type Rgb } from "@/features/expertise/ui/terrain-shading";
+import { markPxFor } from "@/features/expertise/ui/mark-size";
+import { markPoints, type Place } from "@/features/expertise/ui/mark-sprites";
 
 describe("the glyph atlas", () => {
   it("holds an icon and a fallback shape for every kind", () => {
@@ -135,11 +129,7 @@ describe("buildAtlas", () => {
  * They were once the same number, which made a mark grow as the camera approached instead of gaining its icon.
  */
 describe("markPoints", () => {
-  const view = (zoom: number): TerrainView => ({
-    zoom,
-    size: { width: 800, height: 500 },
-    projection: "flat",
-  });
+  const size = { width: 800, height: 500 };
 
   const marks: PlacedContribution[] = [
     {
@@ -151,7 +141,6 @@ describe("markPoints", () => {
       sourceType: "SLOT",
       userId: "u1",
       occurredAt: 0,
-      reach: null,
     },
   ];
 
@@ -160,7 +149,7 @@ describe("markPoints", () => {
 
   function layerAt(zoom: number, pixelRatio = 1) {
     const atlas = new THREE.CanvasTexture(document.createElement("canvas"));
-    const markPx = markPxAt(view(zoom));
+    const markPx = markPxFor(size, zoom);
     const layer = markPoints(marks, place, {
       atlas,
       detail: detailFor(markPx),
@@ -212,7 +201,7 @@ describe("markPoints", () => {
    * against that ground it came back at about 1.2 to 1. The ground alone says which area a mark belongs to.
    */
   it("draws a mark in ink picked for contrast against the ground under it", () => {
-    expectColour(colourOf(), markInk(groundPalette()).ink);
+    expectColour(colourOf(), markInk(mapPalette()).ink);
   });
 
   /** Picked against the ground, the pair inverted between two areas the reader cannot tell apart. */
@@ -235,7 +224,7 @@ describe("markPoints", () => {
   });
 
   it("sets back a mark the reading is not about, without erasing it", () => {
-    const palette = groundPalette();
+    const palette = mapPalette();
 
     expectColour(colourOf(NO_MARK), setBack(markInk(palette).ink, palette));
     expect(colourOf(NO_MARK)).not.toStrictEqual(colourOf(WHOLE_MAP));
@@ -246,8 +235,8 @@ describe("markPoints", () => {
    * screen - and a level of detail stated in pixels silently stops meaning pixels.
    */
   it("sizes a mark in device pixels, so it draws the size it was asked for", () => {
-    expect(layerAt(1, 1).size).toBe(markPxAt(view(1)));
-    expect(layerAt(1, 2).size).toBe(markPxAt(view(1)) * 2);
+    expect(layerAt(1, 1).size).toBe(markPxFor(size, 1));
+    expect(layerAt(1, 2).size).toBe(markPxFor(size, 1) * 2);
   });
 
   /** Attenuated, a mark far from the camera would draw smaller than the near one beside it and mean the same thing. */
@@ -256,10 +245,6 @@ describe("markPoints", () => {
   });
 
   it("changes the glyph it draws as the apparent size crosses the threshold", () => {
-    expect(layerAt(ZOOM_MIN).offset).not.toBe(layerAt(ZOOM_MAX).offset);
-  });
-
-  it("lifts a mark clear of the ground it stands on", () => {
-    expect(MARK_LIFT).toBeGreaterThan(0);
+    expect(layerAt(0.5).offset).not.toBe(layerAt(8).offset);
   });
 });

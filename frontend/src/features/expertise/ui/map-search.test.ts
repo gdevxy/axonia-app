@@ -37,7 +37,6 @@ function contribution(
     signalId,
     canonicalTag,
     userId,
-    reach: null,
     evidence: {
       signalType: "PRESENTED",
       sourceType: "SLOT",
@@ -127,14 +126,14 @@ describe("matchSummary", () => {
     lit: new Set<number>(),
   });
 
-  it("counts the areas and the contributions apart", () => {
-    expect(matchSummary(found(1, 1))).toBe("1 area, 1 contribution");
-    expect(matchSummary(found(3, 2))).toBe("3 areas, 2 contributions");
+  it("counts the tags and the contributions apart", () => {
+    expect(matchSummary(found(1, 1))).toBe("1 tag, 1 contribution");
+    expect(matchSummary(found(3, 2))).toBe("3 tags, 2 contributions");
   });
 
   /** "0 contributions" is a word about something a reader did not ask about; the half that answered is the answer. */
   it("says only the half that found anything", () => {
-    expect(matchSummary(found(3, 0))).toBe("3 areas");
+    expect(matchSummary(found(3, 0))).toBe("3 tags");
     expect(matchSummary(found(0, 2))).toBe("2 contributions");
   });
 

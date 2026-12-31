@@ -9,6 +9,7 @@ import { type Stacked, xOf } from "@/features/expertise/ui/stream-layout";
 import {
   type BandShades,
   bandShades,
+  type ColourOf,
 } from "@/features/expertise/ui/stream-paint";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 
@@ -109,14 +110,18 @@ function bandTint(
  * Every band and its edge, built once per layout, size and theme. What a highlight changes is only their paint, so
  * they are built white and opaque and every colour and opacity lives in the vertices, where a tint can reach it.
  */
-export function ribbons(stacked: Stacked[], size: GraphSize): RibbonLayer {
+export function ribbons(
+  stacked: Stacked[],
+  size: GraphSize,
+  colourOf: ColourOf,
+): RibbonLayer {
   const objects: THREE.Object3D[] = [];
   const fills: THREE.Mesh[] = [];
   const tints: Tinted[] = [];
   const spent: { dispose: () => void }[] = [];
 
   for (const band of stacked) {
-    const shades = bandShades(band);
+    const shades = bandShades(colourOf(band.slot));
     const geometry = ribbonGeometry(band, size);
     const material = new THREE.MeshBasicMaterial({
       vertexColors: true,

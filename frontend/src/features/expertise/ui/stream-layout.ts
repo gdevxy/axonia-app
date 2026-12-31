@@ -2,13 +2,18 @@ import {
   hash,
   type PlacedContribution,
 } from "@/features/expertise/ui/contribution-placement";
+import type { Pan } from "@/features/expertise/ui/map/use-stream-pan";
 import {
   buildStream,
   type StreamLayout,
 } from "@/features/expertise/ui/stream-bins";
-import type { Pan } from "@/features/expertise/ui/terrain-aim";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
+
+/** A place in the box, as shares of its width and height. */
+export interface Spot {
+  readonly left: number;
+  readonly top: number;
+}
 
 /**
  * A bin narrower than this holds a handful of contributions, and the difference between three and four of them
@@ -76,9 +81,8 @@ export function stack(layout: StreamLayout, size: GraphSize): Stacked[] {
 
 /**
  * The same contributions, re-seated in stream coordinates: time along x, somewhere across their own band's thickness
- * along y. They carry their own glyph and accent from `markPoints`, so a mark means here what it means on the
- * terrain. Scattered across the thickness rather than piled on the band's middle, because a community with one
- * neighbourhood would otherwise land every mark it has on a single line and draw them as a bar.
+ * along y. Scattered across the thickness rather than piled on the band's middle, because a community with one group
+ * would otherwise land every mark it has on a single line and draw them as a bar.
  */
 export function reseat(
   marks: PlacedContribution[],

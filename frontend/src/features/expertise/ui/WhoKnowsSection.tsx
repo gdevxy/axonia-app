@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 import { MemberAvatar } from "@/components/patterns/MemberAvatar";
 import { useExpertiseSearch } from "@/features/expertise/api/use-expertise-search";
 import type { Practitioner } from "@/features/expertise/domain/expertise";
@@ -13,10 +11,6 @@ import { useNow } from "@/lib/use-wake-at";
 import { userHue } from "@/lib/user-hue";
 
 const MAX_ROWS = 4;
-
-function msUntilCue(mountedAt: number, cueMs: number): number {
-  return Math.max(0, cueMs - (performance.now() - mountedAt));
-}
 
 function PersonRow({
   practitioner,
@@ -54,40 +48,21 @@ function PersonRow({
   );
 }
 
-/**
- * A short preview of the people Search would list for one area; it stays out of sight until it has an answer.
- * `cueMs` is how long after mounting the rows may appear: the echo's crossing time when a term is echoing on the map,
- * and nothing anywhere else.
- */
+/** A short preview of the people Search would list for one tag; it stays out of sight until it has an answer. */
 export function WhoKnowsSection({
   slug,
   tag,
   onOpenSearch,
-  cueMs = 0,
 }: Readonly<{
   slug: string;
   tag: string;
   onOpenSearch?: (tag: string) => void;
-  cueMs?: number;
 }>) {
-  const [mountedAt] = useState(() => performance.now());
-  const [revealed, setRevealed] = useState(false);
   const { data } = useExpertiseSearch(slug, {
     term: tag,
     demonstratedOnly: false,
   });
-  const answered = data !== undefined && data.length > 0;
-  // The reveal is a timer armed when the first answer lands, so a refetch never rewrites a wait already running.
-  useEffect(() => {
-    if (!answered) return;
-    const timer = setTimeout(
-      () => setRevealed(true),
-      msUntilCue(mountedAt, cueMs),
-    );
-    return () => clearTimeout(timer);
-  }, [answered, mountedAt, cueMs]);
-
-  if (!answered || !revealed) return null;
+  if (data === undefined || data.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-2.5">

@@ -2,13 +2,14 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { FIRST_MARK, SLUG, stubbedMap } from "./expertise-map-data";
-import { paintedColours } from "./painted-colours";
+import { overflowing } from "./overflow";
 
 // A phone, emulated as one: a desktop window stops near 500px, and touch-action only means anything to real touch.
 test.use({
   viewport: { width: 412, height: 892 },
   isMobile: true,
   hasTouch: true,
+  contextOptions: { reducedMotion: "reduce" },
 });
 
 type Fingers = { x: number; y: number }[];
@@ -39,166 +40,139 @@ async function touch(page: Page, frames: Fingers[]) {
   await send("touchEnd", []);
 }
 
-/**
- * Waits for the drawing to stop matching `before`, and hands back the picture it became. The map moves only when a
- * gesture moves it, with no easing to settle, so the frame that differs is the one to compare the next gesture with.
- */
-async function changedFrom(canvas: Locator, before: Buffer): Promise<Buffer> {
-  let now = before;
-  await expect
-    .poll(async () => {
-      now = await canvas.screenshot();
-      return now.equals(before);
-    })
-    .toBe(false);
-  return now;
+const MAP = `/communities/${SLUG}/expertise?view=map`;
+const picture = (page: Page) => page.getByTestId("map-picture");
+const knot = (page: Page, tag: string) =>
+  page.getByRole("button", { name: `${tag}, 4 people, takes questions` });
+const scrolled = (page: Page) =>
+  page.locator("main").evaluate((main) => main.scrollTop);
+
+async function middleOf(element: Locator) {
+  const box = (await element.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
+
+/** The picture held where a thumb has it: all of it between the bar above and the tabs below. */
+async function open(page: Page, reading: "Ball" | "Flat" | "Over time") {
+  await page.goto(MAP);
+  await page.getByRole("radio", { name: reading }).click();
+  await expect(picture(page).locator("canvas")).toBeVisible();
+  await picture(page).evaluate((element) =>
+    element.scrollIntoView({ block: "center" }),
+  );
+}
+
+const spreadOf = async (page: Page) => {
+  const [a, b] = [
+    await middleOf(knot(page, "kafka")),
+    await middleOf(knot(page, "scaling")),
+  ];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
 
 test.beforeEach(stubbedMap);
 
-test("the map is drawn under the readings, and nothing overflows", async ({
+test("a tap picks a tag, and what it is comes into sight under the picture", async ({
   page,
 }) => {
-  await page.goto(`/communities/${SLUG}/expertise?view=map`);
+  // given
+  await open(page, "Flat");
+  const { x, y } = await middleOf(knot(page, "rust"));
 
-  const canvas = page.locator("main canvas").first();
-  await canvas.scrollIntoViewIfNeeded();
-  await expect(canvas).toBeVisible();
-  await expect
-    .poll(async () => paintedColours(await canvas.screenshot(), page), {
-      timeout: 15_000,
-    })
-    .toBeGreaterThan(1);
+  // when
+  await page.touchscreen.tap(x, y);
 
-  const panel = (await page
-    .getByRole("complementary", { name: "Subject readings" })
-    .boundingBox())!;
-  const drawing = (await canvas.boundingBox())!;
-  expect(drawing.y).toBeGreaterThanOrEqual(panel.y + panel.height);
-
-  const overflow = await page.evaluate(() => {
-    const main = document.querySelector("main");
-    return main === null ? 0 : main.scrollWidth - main.clientWidth;
-  });
-  expect(overflow).toBeLessThanOrEqual(0);
+  // then
+  const panel = page.getByRole("complementary", { name: "Picked on the map" });
+  await expect(
+    panel.getByRole("heading", { name: "rust", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  expect((await panel.boundingBox())!.y).toBeGreaterThan(
+    (await picture(page).boundingBox())!.y,
+  );
+  expect(await overflowing(page)).toEqual([]);
 });
 
-test("a tap on the drawing opens the mark under it", async ({ page }) => {
-  await page.goto(`/communities/${SLUG}/expertise?view=map`);
-  const canvas = page.locator("main canvas").first();
-  await canvas.scrollIntoViewIfNeeded();
-  await expect(canvas).toBeVisible();
+test("a tap on the picture over time opens the mark under it", async ({
+  page,
+}) => {
+  // given
+  await open(page, "Over time");
+  const { x, y } = await middleOf(
+    page.getByRole("button", { name: FIRST_MARK }).first(),
+  );
 
-  const target = page.getByRole("button", { name: FIRST_MARK }).first();
-  const at = (await target.boundingBox())!;
-  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  // when
+  await page.touchscreen.tap(x, y);
 
+  // then
   const strip = page.getByTestId("contribution-strip");
-  await expect(strip).toBeVisible();
   await expect(strip.getByText("Ada Lovelace")).toBeVisible();
 });
 
 /** A picture with nowhere to go hands a vertical swipe back to the page, or half a phone screen scrolls nothing. */
-test("a swipe on the flat reading at rest scrolls the page", async ({
-  page,
-}) => {
-  await page.goto(`/communities/${SLUG}/expertise?view=map`);
-  await page.getByRole("radio", { name: "Flat" }).click();
-  const canvas = page.locator("main canvas").first();
-  await expect(canvas).toBeVisible();
-  const main = page.locator("main");
-  // The title and the readings stand above the drawing, so it is brought up first, with page left to scroll.
-  await canvas.evaluate((drawing) =>
-    drawing.scrollIntoView({ block: "center" }),
-  );
-  await main.evaluate((m) => m.scrollBy(0, -120));
-  const before = await main.evaluate((m) => m.scrollTop);
+for (const reading of ["Ball", "Flat"] as const) {
+  test(`a swipe up over ${reading} at rest scrolls the page`, async ({
+    page,
+  }) => {
+    // given
+    await open(page, reading);
+    await page.locator("main").evaluate((main) => main.scrollBy(0, -120));
+    const before = await scrolled(page);
+    const { x, y } = await middleOf(picture(page));
 
-  // Kept inside the part of the canvas that is on screen: the tab bar is fixed over the bottom of the page.
-  const box = (await canvas.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = Math.max(box.y, 80) + 60;
-  await touch(page, [[{ x, y: y + 160 }], [{ x, y }]]);
+    // when
+    await touch(page, [[{ x, y: y + 80 }], [{ x, y: y - 80 }]]);
 
+    // then
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(before);
+  });
+}
+
+test("a finger drawn across turns the ball", async ({ page }) => {
+  // given
+  await open(page, "Ball");
+  const before = await middleOf(knot(page, "postgres"));
+  const { x, y } = await middleOf(picture(page));
+
+  // when
+  await touch(page, [[{ x: x - 60, y }], [{ x: x + 60, y }]]);
+
+  // then
   await expect
-    .poll(() => main.evaluate((m) => m.scrollTop))
-    .toBeGreaterThan(before);
+    .poll(async () =>
+      Math.abs((await middleOf(knot(page, "postgres"))).x - before.x),
+    )
+    .toBeGreaterThan(20);
 });
 
-test("two fingers pinch the picture in, and a finger on the globe turns it", async ({
+/** The fingers drift upwards as real ones do, so a browser that scrolled on their midpoint would cancel the pinch. */
+test("a pinch zooms the picture rather than scrolling the page", async ({
   page,
 }) => {
-  await page.goto(`/communities/${SLUG}/expertise?view=map`);
-  const canvas = page.locator("main canvas").first();
-  await expect(canvas).toBeVisible();
-  // The screenshot scrolls the canvas into view itself, so the page is where the gestures leave it from here on.
-  await expect
-    .poll(async () => paintedColours(await canvas.screenshot(), page), {
-      timeout: 15_000,
-    })
-    .toBeGreaterThan(1);
-  const main = page.locator("main");
-  const scrolled = await main.evaluate((m) => m.scrollTop);
-  const box = (await canvas.boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  // given
+  await open(page, "Flat");
+  const at = await scrolled(page);
+  const before = await spreadOf(page);
+  const { x, y } = await middleOf(picture(page));
 
-  const atRest = await canvas.screenshot();
-  // One stretch of the fingers, not several: every touch event waits on a frame of software WebGL, and a pinch is
-  // the ratio of the spreads however many moves it took to get there.
+  // when
   await touch(page, [
     [
-      { x: cx - 20, y: cy },
-      { x: cx + 20, y: cy },
+      { x: x - 20, y },
+      { x: x + 20, y },
     ],
     [
-      { x: cx - 120, y: cy },
-      { x: cx + 120, y: cy },
-    ],
-  ]);
-  const pinched = await changedFrom(canvas, atRest);
-
-  await touch(page, [[{ x: cx, y: cy + 60 }], [{ x: cx, y: cy - 60 }]]);
-  await changedFrom(canvas, pinched);
-  expect(await main.evaluate((m) => m.scrollTop)).toBe(scrolled);
-});
-
-/**
- * At rest the flat reading hands a vertical swipe to the page, and a pinch is the only touch way out of that state.
- * The fingers drift upwards as real ones do, so a browser that scrolled on their midpoint would cancel the pinch.
- */
-test("a pinch on the flat reading at rest zooms it rather than scrolling the page", async ({
-  page,
-}) => {
-  await page.goto(`/communities/${SLUG}/expertise?view=map`);
-  await page.getByRole("radio", { name: "Flat" }).click();
-  const canvas = page.locator("main canvas").first();
-  await expect(canvas).toBeVisible();
-  const main = page.locator("main");
-  // Taken first, because a screenshot scrolls the canvas into view and the page must be still before the pinch.
-  const atRest = await canvas.screenshot();
-  const scrolled = await main.evaluate((m) => m.scrollTop);
-
-  const box = (await canvas.boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + 120;
-  await touch(page, [
-    [
-      { x: cx - 20, y: cy },
-      { x: cx + 20, y: cy },
+      { x: x - 70, y: y - 25 },
+      { x: x + 70, y: y - 15 },
     ],
     [
-      { x: cx - 70, y: cy - 25 },
-      { x: cx + 70, y: cy - 15 },
-    ],
-    [
-      { x: cx - 130, y: cy - 50 },
-      { x: cx + 130, y: cy - 30 },
+      { x: x - 130, y: y - 50 },
+      { x: x + 130, y: y - 30 },
     ],
   ]);
 
-  await expect
-    .poll(async () => (await canvas.screenshot()).equals(atRest))
-    .toBe(false);
-  expect(await main.evaluate((m) => m.scrollTop)).toBe(scrolled);
+  // then
+  await expect.poll(() => spreadOf(page)).toBeGreaterThan(before * 1.5);
+  expect(await scrolled(page)).toBe(at);
 });

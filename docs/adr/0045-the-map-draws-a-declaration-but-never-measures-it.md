@@ -5,6 +5,7 @@
 - **Scope:** Repository-wide (the `expertise` bounded context)
 - **Amends:** [[docs/adr/0043-a-declaration-is-not-evidence.md]] · [[docs/adr/0044-a-declaration-is-part-of-the-vocabulary.md]]
 - **Amended by:** [[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution.md]], which keeps this rule and changes only the shape an offer takes, because the map no longer has nodes to mark
+- **Amended by:** [[docs/adr/0069-the-map-is-a-ball-of-threads-and-contributions-lie-over-time.md]], which draws an offer as a dashed ring round a tag's knot
 
 ## Decision
 

@@ -67,13 +67,3 @@ it("puts the nerve to sleep only while the map draws", () => {
   // then
   expect(rest).toHaveBeenLastCalledWith(false);
 });
-
-it("lets the map fill the page, so its left edge stays under the row of places", () => {
-  // when
-  renderPage("?view=map");
-
-  // then
-  expect(
-    screen.getByText("map view").closest("section")?.className,
-  ).not.toMatch(/max-w-|mx-auto/);
-});

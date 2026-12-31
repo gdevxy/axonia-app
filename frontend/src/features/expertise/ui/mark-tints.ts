@@ -2,11 +2,11 @@ import * as THREE from "three";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import type { Tinted } from "@/features/expertise/ui/echo-blend";
+import type { Rgb } from "@/features/expertise/ui/map-colour";
 import {
   type MapHighlight,
   markLit,
 } from "@/features/expertise/ui/map-highlight";
-import type { Rgb } from "@/features/expertise/ui/terrain-shading";
 
 /** One colour in the renderer's working space, as an attribute holds it. */
 export type Linear = readonly [number, number, number];

@@ -79,7 +79,7 @@ export function searchMap(
  */
 export function matchSummary({ tags, hits }: MapSearch): string {
   const counted = [
-    ...(tags.size === 0 ? [] : [plural(tags.size, "area")]),
+    ...(tags.size === 0 ? [] : [plural(tags.size, "tag")]),
     ...(hits.size === 0 ? [] : [plural(hits.size, "contribution")]),
   ];
   return counted.length === 0 ? "No matches" : counted.join(", ");

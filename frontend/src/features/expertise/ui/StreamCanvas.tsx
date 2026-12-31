@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import {
+  stampGround,
+  standOnGround,
+} from "@/features/expertise/ui/band-stencil";
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import { drawOnDemand } from "@/features/expertise/ui/draw-on-demand";
 import { MAX_DROPS } from "@/features/expertise/ui/echo-drops";
@@ -10,6 +14,7 @@ import type { DrawnHighlight } from "@/features/expertise/ui/echo-transition";
 import { twinkleLayer } from "@/features/expertise/ui/echo-twinkles";
 import { buildAtlas } from "@/features/expertise/ui/mark-atlas";
 import { detailFor } from "@/features/expertise/ui/mark-lod";
+import { markPxFor } from "@/features/expertise/ui/mark-size";
 import { markPoints } from "@/features/expertise/ui/mark-sprites";
 import { buildStream } from "@/features/expertise/ui/stream-bins";
 import {
@@ -20,13 +25,9 @@ import {
   streamFrustum,
   visibleSpan,
 } from "@/features/expertise/ui/stream-layout";
+import type { ColourOf } from "@/features/expertise/ui/stream-paint";
 import { ribbons } from "@/features/expertise/ui/stream-ribbons";
 import { StreamAxis } from "@/features/expertise/ui/StreamAxis";
-import { markPxFor } from "@/features/expertise/ui/terrain-mark-size";
-import {
-  stampGround,
-  standOnGround,
-} from "@/features/expertise/ui/terrain-stencil";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 import {
   type EchoGpu,
@@ -46,6 +47,8 @@ interface Props {
   drawn: DrawnHighlight;
   /** The mark the strip below the drawing is describing, or null while nothing is chosen. */
   chosen: number | null;
+  /** A band's colour; keep it the same function while the colours are the same. */
+  colourOf: ColourOf;
 }
 
 const MARK_LIFT = 1;
@@ -61,6 +64,7 @@ const TWINKLES_ORDER = 1.5;
 function streamGround(
   size: GraphSize,
   seated: readonly PlacedContribution[],
+  colourOf: ColourOf,
 ): EchoGround {
   return {
     bounds: {
@@ -74,6 +78,7 @@ function streamGround(
       const rings = ringLayer({
         place: (x, y) => new THREE.Vector3(x, y, RING_LIFT),
         capacity: ECHO.ringLagsMs.length * MAX_DROPS,
+        colourOf,
       });
       standOnGround(rings.objects);
       return rings;
@@ -84,6 +89,7 @@ function streamGround(
         place: (x, y) => new THREE.Vector3(x, y, MARK_LIFT),
         markPx,
         pixelRatio: rendererPixelRatio(),
+        colourOf,
       });
       made.object.renderOrder = TWINKLES_ORDER;
       return made;
@@ -92,9 +98,8 @@ function streamGround(
 }
 
 /**
- * The second reading: the same contributions as the terrain, stacked as density bands with time along the horizontal
- * axis. Adjacency is lost here and survives only as colour, which is the trade this reading makes to show a practice
- * as a history rather than a state.
+ * The contributions stacked as density bands, with time along the horizontal axis: a practice as a history rather
+ * than a state.
  */
 export function StreamCanvas({
   marks,
@@ -102,6 +107,7 @@ export function StreamCanvas({
   camera,
   drawn,
   chosen,
+  colourOf,
 }: Readonly<Props>) {
   const hostRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
@@ -126,7 +132,10 @@ export function StreamCanvas({
     () => reseat(marks, layout, stacked, size),
     [marks, layout, stacked, size],
   );
-  const ground = useMemo(() => streamGround(size, seated), [size, seated]);
+  const ground = useMemo(
+    () => streamGround(size, seated, colourOf),
+    [size, seated, colourOf],
+  );
 
   // The renderer and its context, taken once per box. See the same split in `TerrainCanvas`: a context per rebuild
   // spends the browser's whole budget of them within a few wheel clicks.
@@ -178,7 +187,7 @@ export function StreamCanvas({
     const gpu = gpuRef.current;
     if (gpu === null) return undefined;
 
-    const bands = ribbons(stacked, size);
+    const bands = ribbons(stacked, size, colourOf);
     stampGround(bands.fills);
     for (const object of bands.objects) gpu.scene.add(object);
     const release = holdLive(tintsRef.current, bands.tints, drawnRef.current);
@@ -189,7 +198,7 @@ export function StreamCanvas({
       release();
       bands.dispose();
     };
-  }, [stacked, size, supported, painted]);
+  }, [stacked, size, colourOf, supported, painted]);
 
   /** The contributions themselves, seated on their bands, and the one of them the strip below is describing. */
   useEffect(() => {
@@ -223,7 +232,7 @@ export function StreamCanvas({
       atlas.dispose();
     };
     // `markPx` is the size the layer starts at; the effect below keeps it current without rebuilding, so a wheel
-    // click neither rebuilds five thousand marks nor ends an echo, as on the terrain.
+    // click neither rebuilds five thousand marks nor ends an echo.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [seated, detail, chosen, supported, painted]);
 
@@ -268,7 +277,7 @@ export function StreamCanvas({
       <div
         ref={hostRef}
         aria-hidden="true"
-        className="bg-surface-sunken block"
+        className="block"
         style={{ width: size.width, height: size.height }}
       />
       <StreamAxis {...visibleSpan(layout, size, camera)} />

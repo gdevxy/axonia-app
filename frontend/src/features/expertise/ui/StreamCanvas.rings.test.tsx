@@ -58,7 +58,6 @@ const mark = (
   slot: tag === "kafka" ? 0 : 1,
   userId: "u-1",
   occurredAt,
-  reach: null,
 });
 
 // Kafka at both ends of the history and rust filling the middle, so the kafka band is a wide U and the centre of its
@@ -80,7 +79,10 @@ const kafka: DrawnHighlight = {
   transition: "echo",
 };
 
+const colourOf = (slot: number) => ["#2bc4bf", "#5b8def"][slot] ?? "#888888";
+
 const props: ComponentProps<typeof StreamCanvas> = {
+  colourOf,
   marks,
   size,
   camera: RESTING_CAMERA,

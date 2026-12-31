@@ -26,7 +26,6 @@ function given(
     canonicalTag,
     userId,
     signalId: 1,
-    reach: 1,
     evidence: {
       signalType: "PRESENTED",
       sourceType: "SLOT",

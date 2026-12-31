@@ -53,7 +53,6 @@ const mark = (
   slot,
   userId: "u-1",
   occurredAt,
-  reach: null,
 });
 
 const marks = [
@@ -73,7 +72,10 @@ const echoing: DrawnHighlight = {
   transition: "echo",
 };
 
+const colourOf = (slot: number) => ["#2bc4bf", "#5b8def"][slot] ?? "#888888";
+
 const props: ComponentProps<typeof StreamCanvas> = {
+  colourOf,
   marks,
   size: { width: 800, height: 500 },
   camera: RESTING_CAMERA,

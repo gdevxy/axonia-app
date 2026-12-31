@@ -56,7 +56,10 @@ const START = Date.UTC(2026, 0, 15, 12);
 
 const size = { width: 800, height: 500 };
 
+const colourOf = (slot: number) => ["#2bc4bf", "#5b8def"][slot] ?? "#888888";
+
 const props: Props = {
+  colourOf,
   marks: [],
   size,
   camera: RESTING_CAMERA,
@@ -78,7 +81,6 @@ function mark(
     sourceType: "SLOT",
     userId: "u-1",
     occurredAt,
-    reach: null,
     ...about,
   };
 }

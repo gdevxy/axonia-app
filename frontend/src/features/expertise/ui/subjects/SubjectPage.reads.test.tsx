@@ -28,7 +28,6 @@ const evidence = (sourceType: string, sourceId: number, label: string) => ({
   signalId: sourceId,
   canonicalTag: "kafka",
   userId: "a",
-  reach: null,
   evidence: {
     signalType: sourceType === "SLOT" ? "PRESENTED" : "CONTRIBUTED",
     sourceType,

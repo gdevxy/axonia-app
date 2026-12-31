@@ -5,6 +5,9 @@ import { echoInk } from "@/features/expertise/ui/echo-rings";
 import { ECHO } from "@/features/expertise/ui/echo-timeline";
 import { twinkleLayer } from "@/features/expertise/ui/echo-twinkles";
 
+const COLOURS = ["#2bc4bf", "#5b8def", "#d9a441", "#c24cb0"];
+const colourOf = (slot: number) => COLOURS[slot]!;
+
 const layer = () =>
   twinkleLayer({
     points: [
@@ -13,6 +16,7 @@ const layer = () =>
     ],
     place: (x, y) => new THREE.Vector3(x, 0, y),
     markPx: 6,
+    colourOf,
     pixelRatio: 2,
   });
 
@@ -42,11 +46,11 @@ describe("twinkleLayer", () => {
     expect(uniformsOf(twinkles.object)["uPx"]!.value).toBe(16);
   });
   /** A twinkle on a graphql mark in kafka's ink would say the answer was somewhere it is not. */
-  it("draws each twinkle in its own area's ink", () => {
+  it("draws each twinkle in its own band's ink", () => {
     const colour = layer().object.geometry.getAttribute("aColour");
     const inkAt = (i: number) =>
       new THREE.Color().fromBufferAttribute(colour, i).getHexString();
-    expect(inkAt(0)).toBe(echoInk(0).getHexString());
-    expect(inkAt(1)).toBe(echoInk(3).getHexString());
+    expect(inkAt(0)).toBe(echoInk(colourOf(0)).getHexString());
+    expect(inkAt(1)).toBe(echoInk(colourOf(3)).getHexString());
   });
 });

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { echoInk } from "@/features/expertise/ui/echo-rings";
 import { ECHO } from "@/features/expertise/ui/echo-timeline";
 import type { Place } from "@/features/expertise/ui/mark-sprites";
+import type { ColourOf } from "@/features/expertise/ui/stream-paint";
 
 export interface TwinklePoint {
   x: number;
@@ -57,11 +58,13 @@ export function twinkleLayer({
   place,
   markPx,
   pixelRatio,
+  colourOf,
 }: Readonly<{
   points: readonly TwinklePoint[];
   place: Place;
   markPx: number;
   pixelRatio: number;
+  colourOf: ColourOf;
 }>): TwinkleLayer {
   const positions = new Float32Array(points.length * 3);
   const reached = new Float32Array(points.length);
@@ -71,7 +74,7 @@ export function twinkleLayer({
     const at = place(point.x, point.y);
     positions.set([at.x, at.y, at.z], index * 3);
     reached[index] = point.reachedAtMs;
-    const ink = inks.get(point.slot) ?? echoInk(point.slot);
+    const ink = inks.get(point.slot) ?? echoInk(colourOf(point.slot));
     inks.set(point.slot, ink);
     colours.set([ink.r, ink.g, ink.b], index * 3);
   });

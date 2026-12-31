@@ -1,240 +1,155 @@
 import { describe, expect, it } from "vitest";
 
-import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import {
-  streamLabels,
-  terrainLabels,
-} from "@/features/expertise/ui/map-labels";
+import { streamLabels } from "@/features/expertise/ui/map-labels";
 import { placeLabels } from "@/features/expertise/ui/map-labels-placement";
 import type { DrawnGroup } from "@/features/expertise/ui/named-area-grouping";
-import { stack, streamPointOf } from "@/features/expertise/ui/stream-layout";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
-import type { PlacedTopic } from "@/features/expertise/ui/topic-graph-layout";
+import {
+  type Spot,
+  stack,
+  streamPointOf,
+} from "@/features/expertise/ui/stream-layout";
 
 const size = { width: 800, height: 600 };
 
-function topic(tag: string, x: number, y: number): PlacedTopic {
-  return { tag, x, y, r: 10, declarations: 0, practised: true };
-}
+const around = (...tags: string[]): DrawnGroup => ({
+  id: null,
+  tags,
+  anchor: tags[0]!,
+  name: `around ${tags[0]!}`,
+  kind: "neighbourhood",
+  strand: null,
+});
 
-function mark(tag: string, slot: number, signalId: number): PlacedContribution {
-  return {
-    signalId,
-    tag,
-    x: 0,
-    y: 0,
-    slot,
-    sourceType: "SLOT",
-    userId: "u1",
-    occurredAt: signalId,
-    reach: null,
-  };
-}
+const subject = (name: string, ...tags: string[]): DrawnGroup => ({
+  ...around(...tags),
+  id: 1,
+  name,
+  kind: "named",
+});
 
-/** Three areas, "kafka" the anchor of the pair and "rust" a neighbourhood of one. */
-const TOPICS = [
-  topic("kafka", 100, 100),
-  topic("flink", 300, 100),
-  topic("rust", 500, 100),
-];
-const GROUPS: DrawnGroup[] = [
-  {
-    tags: ["kafka", "flink"],
-    anchor: "kafka",
-    name: "around kafka",
-    kind: "neighbourhood",
-    slot: 0,
-  },
-  {
-    tags: ["rust"],
-    anchor: "rust",
-    name: "around rust",
-    kind: "neighbourhood",
-    slot: 1,
-  },
-];
-const MARKS = [
-  mark("kafka", 0, 1),
-  mark("kafka", 0, 2),
-  mark("flink", 0, 3),
-  mark("rust", 1, 4),
-];
+type Band = [tag: string, slot: number, values: number[]];
 
-/** The identity camera: a layout point is its own spot, scaled into box fractions. */
-function straight(x: number, y: number): Spot {
-  return { left: x / size.width, top: y / size.height };
-}
+const stackOf = (...bands: Band[]) =>
+  stack(
+    {
+      bins: 3,
+      from: 1,
+      to: 5,
+      bands: bands.map(([tag, slot, values]) => ({ tag, slot, values })),
+    },
+    size,
+  );
 
-function textsOf(labels: ReturnType<typeof placeLabels>): string[] {
-  return labels.map((placed) => placed.label.text);
-}
+const KAFKA: Band = ["kafka", 0, [3, 2, 1]];
+const FLINK: Band = ["flink", 0, [1, 2, 3]];
+const RUST: Band = ["rust", 1, [2, 2, 2]];
+const GROUPS = [around("kafka", "flink"), around("rust")];
 
-describe("terrainLabels", () => {
-  it("names every area something has landed in", () => {
-    const names = terrainLabels(TOPICS, GROUPS, MARKS).map((l) => l.text);
+const textsOf = (labels: readonly { text: string }[]) =>
+  labels.map(({ text }) => text);
 
-    expect(names).toContain("flink");
-    expect(names).toContain("rust");
+describe("streamLabels", () => {
+  it("names each band and headlines the run they share", () => {
+    // when
+    const actual = streamLabels(stackOf(KAFKA, FLINK), GROUPS, size);
+
+    // then
+    expect(textsOf(actual)).toStrictEqual(["AROUND KAFKA", "flink", "kafka"]);
+    expect(actual[0]!.at[0]!.tags).toStrictEqual(["kafka", "flink"]);
   });
 
-  // An area carried only by declarations is open water with a dashed ring over it, and an unnamed ring around
-  // nothing is a circle a reader cannot account for.
-  it("names an area nothing has landed in too, and ranks it last", () => {
-    const named = terrainLabels(
-      [...TOPICS, topic("offered-only", 700, 100)],
-      GROUPS,
-      MARKS,
-    );
+  /** Its headline would only repeat the name under it. */
+  it("does not headline a detected group of one", () => {
+    // when
+    const actual = streamLabels(stackOf(KAFKA, FLINK, RUST), GROUPS, size);
 
-    expect(named.map((l) => l.text)).toContain("offered-only");
-    expect(named.at(-1)!.text).toBe("offered-only");
+    // then
+    expect(textsOf(actual)).toContain("rust");
+    expect(textsOf(actual)).not.toContain("AROUND RUST");
   });
 
-  /** A neighbourhood's name belongs on its region, and a region is the ground the marks made. */
-  it("never seats a headline on an area nothing has landed in", () => {
-    const seats = terrainLabels(
-      [...TOPICS, topic("offered-only", 700, 100)],
-      [{ ...GROUPS[0]!, tags: ["kafka", "flink", "offered-only"] }],
-      MARKS,
-    ).find((l) => l.kind === "neighbourhood")!.at;
+  it("headlines a subject by its own name, even over one band", () => {
+    // given
+    const groups = [
+      subject("Data in Motion", "kafka", "flink"),
+      subject("Systems", "rust"),
+    ];
 
-    expect(seats.flatMap((seat) => seat.tags)).not.toContain("offered-only");
-  });
+    // when
+    const actual = streamLabels(stackOf(KAFKA, FLINK, RUST), groups, size);
 
-  it("gives a neighbourhood a headline of its own", () => {
-    expect(terrainLabels(TOPICS, GROUPS, MARKS).map((l) => l.text)).toContain(
-      "AROUND KAFKA",
-    );
-  });
-
-  /** A neighbourhood of one is its own area, and its headline would only repeat the name under it. */
-  it("does not headline a neighbourhood of one", () => {
+    // then
     expect(
-      terrainLabels(TOPICS, GROUPS, MARKS).map((l) => l.text),
-    ).not.toContain("AROUND RUST");
+      textsOf(actual.filter(({ kind }) => kind === "named")).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toStrictEqual(["Data in Motion", "Systems"]);
   });
 
-  it("stands a headline on its anchor first of all", () => {
-    const headline = terrainLabels(TOPICS, GROUPS, MARKS).find(
-      (l) => l.kind === "neighbourhood",
-    )!;
+  it("ranks a subject before a detected group however much thicker, and both before a tag", () => {
+    // given
+    const groups = [around("kafka", "flink"), subject("Systems", "rust")];
 
-    expect(headline.at[0]).toStrictEqual({ x: 100, y: 100, tags: ["kafka"] });
-  });
+    // when
+    const actual = streamLabels(stackOf(KAFKA, FLINK, RUST), groups, size);
 
-  // The anchor turns round the back of the globe like anything else, and a region with no headline on it is the
-  // very thing the names were added to fix.
-  it("offers a headline the rest of its neighbourhood to fall back on", () => {
-    const headline = terrainLabels(TOPICS, GROUPS, MARKS).find(
-      (l) => l.kind === "neighbourhood",
-    )!;
-
-    expect(headline.at.map((seat) => seat.tags)).toStrictEqual([
-      ["kafka"],
-      ["flink"],
+    // then
+    expect(actual.map(({ kind }) => kind)).toStrictEqual([
+      "named",
+      "neighbourhood",
+      "area",
+      "area",
+      "area",
     ]);
   });
 
-  it("ranks headlines above areas, and the busiest area above the rest", () => {
-    const ranked = terrainLabels(TOPICS, GROUPS, MARKS);
+  it("headlines no band that belongs to no group", () => {
+    // when
+    const actual = streamLabels(stackOf(["css", 2, [2, 2, 2]]), GROUPS, size);
 
-    expect(ranked[0]!.kind).toBe("neighbourhood");
-    expect(ranked[1]!.text).toBe("kafka");
-  });
-});
-
-describe("streamLabels", () => {
-  const history = [
-    mark("kafka", 0, 1),
-    mark("kafka", 0, 2),
-    mark("kafka", 0, 3),
-    mark("flink", 0, 4),
-    mark("flink", 0, 5),
-  ];
-  const layout = {
-    bins: 3,
-    from: 1,
-    to: 5,
-    bands: [
-      { tag: "kafka", slot: 0, values: [3, 2, 1] },
-      { tag: "flink", slot: 0, values: [1, 2, 3] },
-    ],
-  };
-  const stacked = stack(layout, size);
-
-  it("names each band and headlines the run they share", () => {
-    expect(
-      streamLabels(stacked, GROUPS, size).map((l) => l.text),
-    ).toStrictEqual(["AROUND KAFKA", "flink", "kafka"]);
+    // then
+    expect(textsOf(actual)).toStrictEqual(["css"]);
   });
 
-  it("stands a headline across every band of its neighbourhood", () => {
-    const headline = streamLabels(stacked, GROUPS, size)[0]!;
-
-    expect(headline.at[0]!.tags).toStrictEqual(["kafka", "flink"]);
-  });
-
-  /** A band with no thickness has no room to hold a word, and a name over it names nothing a reader can see. */
   it("leaves a band too thin to hold a word unnamed", () => {
-    const thin = stack(
-      {
-        ...layout,
-        bands: [...layout.bands, { tag: "css", slot: 1, values: [0, 0, 0] }],
-      },
+    // when
+    const actual = streamLabels(
+      stackOf(KAFKA, FLINK, ["css", 1, [0, 0, 0]]),
+      GROUPS,
       size,
     );
 
-    expect(streamLabels(thin, GROUPS, size).map((l) => l.text)).not.toContain(
-      "css",
-    );
+    // then
+    expect(textsOf(actual)).not.toContain("css");
+  });
+
+  it("has nothing to name when nothing has been shared", () => {
+    expect(streamLabels([], GROUPS, size)).toStrictEqual([]);
   });
 
   /** A history is often thickest at its newest edge, where a word centred on it runs out of the box. */
   it("falls back to the next thickest point when the thickest has no room for the name", () => {
-    const rising = stack(
-      {
-        ...layout,
-        bands: [
-          { tag: "kafka", slot: 0, values: [1, 20, 40] },
-          { tag: "flink", slot: 0, values: [1, 20, 40] },
-        ],
-      },
-      size,
+    // given
+    const rising = stackOf(
+      ["kafka", 0, [1, 20, 40]],
+      ["flink", 0, [1, 20, 40]],
     );
 
-    const placed = placeLabels(
+    // when
+    const actual = placeLabels(
       streamLabels(rising, GROUPS, size),
       streamPointOf(size, { zoom: 1, pan: { x: 0, y: 0 } }),
       size,
     );
 
-    expect(placed.map((p) => p.label.text)).toContain("AROUND KAFKA");
-  });
-
-  it("has nothing to name when nothing has been shared", () => {
-    expect(streamLabels([], GROUPS, size)).toStrictEqual([]);
-    expect(history).toHaveLength(5);
+    // then
+    expect(textsOf(actual.map(({ label }) => label))).toContain("AROUND KAFKA");
   });
 });
 
 describe("placeLabels", () => {
-  const labels = terrainLabels(TOPICS, GROUPS, MARKS);
-
-  it("places a name through the very camera the drawing was painted with", () => {
-    const [first] = placeLabels(labels, straight, size);
-
-    expect(first!.x).toBe(100);
-    expect(first!.label.text).toBe("AROUND KAFKA");
-  });
-
-  /** An area's name stands clear of the marks piled on the area itself. */
-  it("lifts an area's name off the ground it names", () => {
-    const flink = placeLabels(labels, straight, size).find(
-      (placed) => placed.label.text === "flink",
-    )!;
-
-    expect(flink.y).toBeLessThan(100);
-  });
+  const labels = streamLabels(stackOf(KAFKA, FLINK), GROUPS, size);
+  const middle: Spot = { left: 0.5, top: 0.5 };
 
   it("drops a name the camera is not pointed at", () => {
     expect(placeLabels(labels, () => null, size)).toStrictEqual([]);
@@ -246,20 +161,39 @@ describe("placeLabels", () => {
     ).toStrictEqual([]);
   });
 
-  // A map that crams every word in is unreadable, and a name nudged off the thing it names is worse than no name.
   it("drops a name that has nowhere clear to stand, rather than moving it", () => {
-    const stacked = placeLabels(labels, () => ({ left: 0.5, top: 0.5 }), size);
+    // when
+    const actual = placeLabels(labels, () => middle, size);
 
-    expect(stacked).toHaveLength(1);
-    expect(stacked[0]!.label.kind).toBe("neighbourhood");
+    // then
+    expect(actual.map(({ label }) => label.kind)).toStrictEqual([
+      "neighbourhood",
+    ]);
   });
 
-  it("takes the next seat a headline offered when the first is taken", () => {
-    const onlyFlink = (x: number, y: number) =>
-      x === 300 && y === 100 ? straight(x, y) : null;
-    const headline = placeLabels(labels, onlyFlink, size)[0]!;
+  it("takes the next seat a headline offered when the first is out of the frame", () => {
+    // given
+    const [headline] = labels;
+    const [first, second] = headline!.at;
+    const pointOf = (x: number) => (x === first!.x ? null : middle);
 
-    expect(textsOf([headline])).toStrictEqual(["AROUND KAFKA"]);
-    expect(headline.seat.tags).toStrictEqual(["flink"]);
+    // when
+    const [actual] = placeLabels([headline!], pointOf, size);
+
+    // then
+    expect(actual!.seat).toBe(second);
+  });
+
+  /** A tag's name stands clear of the marks piled on the band itself. */
+  it("lifts a tag's name off the band it names", () => {
+    // when
+    const [actual] = placeLabels(
+      labels.filter(({ kind }) => kind === "area"),
+      () => middle,
+      size,
+    );
+
+    // then
+    expect(actual!.y).toBeLessThan(300);
   });
 });

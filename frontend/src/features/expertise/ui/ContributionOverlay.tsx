@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import type { MapContribution } from "@/features/expertise/domain/expertise";
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
+import type { Spot } from "@/features/expertise/ui/stream-layout";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 
 /** WCAG 2.2 SC 2.5.8's 24px floor, as a radius. A mark is often smaller than its target, and the target is what a
@@ -118,10 +118,6 @@ const TARGET =
  * mark to where it was aimed; a 24px button would steal that click and hand back whichever of two superposed marks
  * happened to get the button, which is exactly the thing a reader zooms in to stop happening.
  *
- * It takes the projection as a callback rather than a surface and a camera, so the terrain and the stream reach
- * their marks through the one overlay: each reading hands over the function that places its own marks, and nothing
- * here knows which one drew them.
- *
  * Which mark is chosen is said here only in `aria-current`. A ring drawn around it used to be the one cue on the
  * drawing, and a crowded area never got it: a target is given only where a whole undisturbed one fits, so a click
  * on the very areas dense enough to want a selection showed nothing at all. The drawing paints the chosen mark
@@ -142,7 +138,7 @@ export function ContributionOverlay({
   selectedId: number | null;
   onSelect: (signalId: number) => void;
 }>) {
-  // Dragging the globe re-renders this on every pointer event, and the budget is a filter and a sort over every
+  // Dragging the picture re-renders this on every pointer event, and the budget is a filter and a sort over every
   // mark the payload carried - up to five thousand of them - while what it answers changes only when they do.
   const budget = useMemo(() => withinBudget(marks), [marks]);
   const visible = reachable(budget, spotOf, size);

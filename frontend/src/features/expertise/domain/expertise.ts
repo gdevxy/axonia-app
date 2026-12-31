@@ -106,8 +106,6 @@ const mapContributionSchema = z.object({
   signalId: z.number(),
   canonicalTag: z.string(),
   userId: z.string(),
-  /** People the contribution reached. Null means unknown, never zero: only a presented slot has an answer. */
-  reach: z.number().nullable(),
   evidence: evidenceItemSchema,
 });
 

@@ -4,6 +4,7 @@
 - **Date:** 2026-09-21
 - **Scope:** Repository-wide (the `expertise` bounded context)
 - **Amends:** [[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it.md]]
+- **Amended by:** [[docs/adr/0069-the-map-is-a-ball-of-threads-and-contributions-lie-over-time.md]], which draws tags as knots, keeps contributions on the picture over time and withdraws the face
 
 ## Decision
 

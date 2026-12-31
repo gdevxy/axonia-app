@@ -1,4 +1,3 @@
-import { ECHO } from "@/features/expertise/ui/echo-timeline";
 import { MatchedAreasLine } from "@/features/expertise/ui/MatchedAreasLine";
 import { WhoKnowsSection } from "@/features/expertise/ui/WhoKnowsSection";
 
@@ -8,14 +7,11 @@ export function TermAnswer({
   matchedAreas,
   onSeeWhoKnows,
   onChooseMatchedArea,
-  echoing,
 }: Readonly<{
   slug: string;
   matchedAreas: readonly string[];
   onSeeWhoKnows: (tag: string) => void;
   onChooseMatchedArea: (tag: string) => void;
-  /** True while the map plays an echo for the term, which the people listed wait for. */
-  echoing: boolean;
 }>) {
   if (matchedAreas.length === 1) {
     return (
@@ -24,7 +20,6 @@ export function TermAnswer({
         slug={slug}
         tag={matchedAreas[0]!}
         onOpenSearch={onSeeWhoKnows}
-        cueMs={echoing ? ECHO.panelCueMs : 0}
       />
     );
   }

@@ -170,7 +170,7 @@ export function neighbourhoodNames(n: Neighbourhood): {
   const accessible =
     others === 0
       ? `${n.anchor}, with nothing else beside it`
-      : `${n.anchor}, and ${plural(others, "area")} alongside it`;
+      : `${n.anchor}, and ${plural(others, "tag")} alongside it`;
   return {
     short: `AROUND ${n.anchor.toUpperCase()}`,
     list: `around ${n.anchor}`,

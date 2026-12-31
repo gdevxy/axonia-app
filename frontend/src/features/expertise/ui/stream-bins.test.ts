@@ -20,7 +20,6 @@ function mark(
     sourceType: "SLOT",
     userId: "u1",
     occurredAt,
-    reach: null,
   };
 }
 

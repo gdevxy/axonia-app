@@ -139,7 +139,7 @@ test("the three name forms all read from the anchor and the size", () => {
 
   expect(names.short).toBe("AROUND KAFKA");
   expect(names.list).toBe("around kafka");
-  expect(names.accessible).toBe("kafka, and 2 areas alongside it");
+  expect(names.accessible).toBe("kafka, and 2 tags alongside it");
 });
 
 test("the accessible name uses the singular topic for exactly one companion", () => {
@@ -148,7 +148,7 @@ test("the accessible name uses the singular topic for exactly one companion", ()
     tags: ["kafka", "debezium"],
   });
 
-  expect(names.accessible).toBe("kafka, and 1 area alongside it");
+  expect(names.accessible).toBe("kafka, and 1 tag alongside it");
 });
 
 test("a lone neighbourhood's accessible name does not claim companions", () => {

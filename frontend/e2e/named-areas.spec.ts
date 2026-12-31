@@ -159,22 +159,22 @@ test("a subject a leader creates and fills is drawn under its own name", async (
   expect(backend.namedAreas).toEqual([{ id: 1, name: NAME, tags: PLACED }]);
 
   await page.goto(`/communities/${SLUG}/expertise?view=map`);
-  await expect(page.locator("main canvas").first()).toBeVisible();
-  // At this box size the globe opens with the named area on its limb, where no name is drawn by design; the flat
-  // reading holds the whole map.
-  await page.getByRole("radio", { name: "Flat" }).click();
-
-  const named = page.locator('[data-testid="map-label"][data-kind="named"]');
-  await expect(named).toHaveCount(1);
-  await expect(named).toHaveText(NAME);
-
-  const neighbourhoods = page.locator(
-    '[data-testid="map-label"][data-kind="neighbourhood"]',
-  );
-  await expect(neighbourhoods.first()).toBeVisible();
-  const headlines = await neighbourhoods.allTextContents();
+  const knots = page.getByRole("list", {
+    name: "Subjects and tags on the map",
+  });
+  const subject = knots.getByRole("button", {
+    name: `${NAME}, subject with ${PLACED.length} tags`,
+  });
+  await expect(subject).toBeVisible();
+  // A knot of the ball never stands still for the pointer, so it is picked the way a keyboard does.
+  await subject.focus();
+  await subject.press("Enter");
+  const panel = page.getByRole("complementary", { name: "Picked on the map" });
+  await expect(panel.getByRole("heading", { name: NAME })).toBeVisible();
   for (const tag of PLACED) {
-    expect(headlines.join(" ").toLowerCase()).not.toContain(`around ${tag}`);
+    await expect(
+      panel.getByRole("button", { name: tag, exact: true }),
+    ).toBeVisible();
   }
 
   expect(unanswered).toEqual([]);

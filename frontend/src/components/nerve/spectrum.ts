@@ -34,3 +34,13 @@ export function strandColor(
   );
   return `rgb(${red} ${green} ${blue})`;
 }
+
+/** For what reads no `rgb()`, such as a WebGL scene. */
+export function strandHex(index: number, count: number, dark: boolean): string {
+  const channels = strandRgb(index, count, dark).map((value) =>
+    Math.round(value * 255)
+      .toString(16)
+      .padStart(2, "0"),
+  );
+  return `#${channels.join("")}`;
+}

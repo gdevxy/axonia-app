@@ -75,10 +75,10 @@ const SHAPES: Record<ReadingId, Shape> = {
     statement: (picked) => {
       const alone = picked.filter((t) => t.practitionerCount === 1).length;
       if (alone === 0) {
-        return `The most concentrated area is ${pct(picked[0]!.topHolderShare)}% one person's work.`;
+        return `The most concentrated tag is ${pct(picked[0]!.topHolderShare)}% one person's work.`;
       }
       const verb = alone === 1 ? "rests" : "rest";
-      return `${alone} of ${plural(picked.length, "area")} ${verb} on a single person.`;
+      return `${alone} of ${plural(picked.length, "tag")} ${verb} on a single person.`;
     },
     badge: (t) => `${pct(t.topHolderShare)}%`,
   },
@@ -109,9 +109,9 @@ const SHAPES: Record<ReadingId, Shape> = {
     statement: (picked, all) => {
       if (withActivity(all).length === 0) return "Nothing to read here yet.";
       if (picked.length === 0)
-        return "Every area with activity has been presented.";
+        return "Every tag with activity has been presented.";
       const verb = picked.length === 1 ? "has" : "have";
-      return `${plural(picked.length, "area")} ${verb} not been presented yet.`;
+      return `${plural(picked.length, "tag")} ${verb} not been presented yet.`;
     },
     badge: (t) => String(t.contributedCount + t.offeredCount),
   },

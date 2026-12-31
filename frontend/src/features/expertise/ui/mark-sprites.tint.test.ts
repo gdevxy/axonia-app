@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import { paintNow } from "@/features/expertise/ui/echo-blend";
-import { groundPalette } from "@/features/expertise/ui/ground-palette";
+import type { Rgb } from "@/features/expertise/ui/map-colour";
 import type { MapHighlight } from "@/features/expertise/ui/map-highlight";
+import { mapPalette } from "@/features/expertise/ui/map-palette";
 import { markInk, setBack } from "@/features/expertise/ui/mark-ink";
 import {
   type MarkLayer,
   markPoints,
 } from "@/features/expertise/ui/mark-sprites";
-import type { Rgb } from "@/features/expertise/ui/terrain-shading";
 
 const mark = (
   signalId: number,
@@ -25,7 +25,6 @@ const mark = (
   sourceType: "SLOT",
   userId: "u1",
   occurredAt: 0,
-  reach: null,
 });
 
 const marks = [mark(1, "kafka", 10), mark(2, "rust", 30)];
@@ -57,7 +56,7 @@ function linear(...colours: Rgb[]): Float32Array {
 }
 
 describe("the marks' tints", () => {
-  const palette = groundPalette();
+  const palette = mapPalette();
   const { ink, halo } = markInk(palette);
 
   it("sets back the glyph of a mark the highlight is not about", () => {

@@ -1,5 +1,5 @@
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
+import type { Spot } from "@/features/expertise/ui/stream-layout";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 
 /**

@@ -36,7 +36,7 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   Where they do have evidence, it is a marker beside their evidence tier instead.
   Like every tier it is derived, never stored.
   Inside a tier, the people open on the area are listed first; across tiers, nothing moves.
-  The topic map draws the same fact as a dashed outline over the area's region, and never as a mark, because nothing happened at a time and there is nothing to open ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]] as amended by [[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution]]).
+  The topic map draws the same fact as a dashed ring round the tag's knot, and never as a contribution, because nothing happened at a time and there is nothing to open ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
 - **Open on an area** - holding a declaration on the area, under any spelling the community reads as it, while not paused, not opted out and not hiding the area.
   Evidence alone does not make a person open; a practitioner who also declared is.
 - **Open ring** - the sign a person open on the area being shown wears around their face: a dashed ring, since a dashed line already means "declared, not proven" here, with a small speech bubble at larger sizes.
@@ -58,33 +58,14 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   Only a standalone tag can be renamed or deleted; a merged one must be split first.
 - **Fold** - what a rename does when the new name already exists: the two tags become one on the content, permanently.
 - **Opt-out / hidden area / dismissed signal** - the controls a Member has over how they appear: leaving the graph entirely, hiding a specific area, or rejecting a single signal as not really about that topic.
-- **Topic map** - the community's practice seen as a shape rather than a list.
-  Its unit is a **contribution**, not an area: one mark is one signal, with an author, a date, a title and a page to open ([[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution]]).
-  Areas are the regions those marks land in, laid out so two areas the same people carry sit near each other.
-  An area nobody has practised is on it too, as soon as someone declares it: it is a dashed outline over open water, with no marks inside it, and it never fills in to look practised ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
-  No person is ever a mark on it.
-- **Terrain and stream** - the two readings of that one set of contributions.
-  The *terrain* reads space as adjacency and turns contribution density into landform, as a globe or flat; the *stream* reads space as time, one band per area, painted in that area's neighbourhood accent.
-  The terrain's ground is entirely colour: the neighbourhood's accent is the hue and the density is the value, so a region says which neighbourhood it belongs to and how deeply it has been practised at once.
-  A neighbourhood settles as one region rather than a scatter: its areas are spaced by the marks they draw and pulled towards their group's own centre, and the flat reading is framed on the land rather than on the plane around it.
-  The ground is not displaced by its own height, and the globe is a round world with coastlines rather than a relief model.
-  Below the coastline the ground is open water; above it the land climbs from one cast of the region's own colour, through that colour, to another at the summit.
-  Which way that climb runs is the theme's: on a dark page the sea is near-black and a summit bleaches towards white, and on a light page both run the other way up, because a near-black ocean on near-white paper reads as a hole cut in it rather than as water.
-  The flat reading is drawn unlit and clears to its own deepest water, so its colour is exactly what the ramp says and the plane has no visible edge; the globe keeps a light, which is what makes a sphere read as a sphere, and that light is set so the face turned towards it is the ramp's own colour rather than a fraction of it.
-  Switching the page between light and dark repaints the map where it stands, because a reader who changes theme and sees the old map has been told the drawing is not part of the page.
-  A mark is ink over that ground rather than more of it: the ground already says which area a mark belongs to, and a mark given its area's own colour is the colour of the thing it stands on.
-  Every mark carries a rim in the opposite value, the way every name on the drawing already does, and that rim rather than the choice of ink is what makes it legible: one pair for the whole map, because picked against the ground it inverts between two areas a reader cannot tell apart.
-  The coastline is a fixed height rather than a share of the busiest spot, so a given amount of practice draws the same ground whatever else the community has been doing: one contribution is a small island and two together are a hill.
-  Neighbouring neighbourhoods are given accents as far apart on the wheel as the palette has to offer, because a reader has to be able to tell a community's regions apart at a glance rather than by a shift of a few degrees of hue.
-  Both draw the same marks from the same placement, so they cannot disagree.
-- **Name on the drawing** - the words the map carries: a neighbourhood's headline (*AROUND KAFKA*) over its own region, and the name of each area inside it.
-  Colour alone says a region exists and cannot say what it is about, so a map with no words on it asks the reader to take the picture on trust.
-  Every area is named, including one carried only by declarations: that area is open water with a dashed ring over it, and an unnamed ring around nothing is a circle the reader cannot account for.
-  A headline is seated only on ground the marks made, never on such an area.
-  A name is dropped rather than moved, shrunk or elided where there is no clear room for it, and headlines take the space first; what a dense picture leaves out comes back as the reader zooms in.
-  The names repeat what the panel beside the map already lists in full, so they are drawn for the eye only and are not in the reading order.
-- **Face** - the author's picture on a mark, shown only on a presented slot whose attendance was above zero and reached the top quarter of this community's own.
-  It belongs to that one contribution, the way a byline does; nothing on the map is sized by, or ordered by, a person's output.
+- **Topic map** - the community's practice seen as a shape rather than a list: a ball of threads, or the same threads laid flat ([[docs/adr/0069-the-map-is-a-ball-of-threads-and-contributions-lie-over-time]]).
+  Its unit is a **knot**: one tag, or one subject a leader named.
+  Knots the same people know are tied by **threads** and lie close together; nearness means shared people and nothing else.
+  A tag nobody has practised is on it too, as soon as someone declares it ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
+  No person is ever on it, and nothing is sized or ordered by a person's output.
+  A tag's name is left out where there is no clear room for it, and comes back as the reader turns the ball or zooms in.
+- **Over time** - the same community drawn by date: one band per tag in the colour of its subject, and one mark per **contribution**, with an author, a date, a title and a page to open ([[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution]]).
+  A mark is ink with a rim in the opposite value rather than its subject's colour, because it stands on a band of that colour.
 - **Link** - the claim that two areas are carried by the same people, whether practised or declared, weighted by how many.
   It says the two sit near each other in this community; it does not say either is *about* the other.
 - **Neighbourhood** - a cluster of areas the same people move between, named after its **anchor** and referred to as *around kafka*.
@@ -158,49 +139,36 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
 - A Member can **pause taking questions** from the same pages, and switch back at any time.
   Paused, the ring disappears from their face everywhere, the preview says so, and every declaration stays where it was.
 - A Member who does not yet have the word can **read the community's expertise as a map instead of a search box**.
-  The Expertise page flips whole between two views: Search, which answers "who knows X?" and remains what a member lands on, and Map, which draws the areas and the links between them so what sits next to what is visible without knowing a term first.
+  The Expertise page flips whole between two views: Search, which answers "who knows X?" and remains what a member lands on, and Map, which draws the tags and what ties them so what sits next to what is visible without knowing a term first.
   The choice sticks, so a member who prefers one view keeps it.
-  The map draws the community's contributions rather than a summary of them, so it is as dense as the practice is, and any mark can be opened to the talk, artifact, topic or action item it records.
-  It offers two readings: a terrain, toggled between a globe and a flat plane, and a stream over time that names the two ends of the window it covers.
-  It draws every area the community knows, not only the ones it has practised: an area carried only by declarations is a dashed outline over empty ground, and an area with people open to questions on it carries that outline whether or not it is also practised ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
-  A well-attended talk carries its presenter's face; nothing else does, and the face belongs to its mark: when the mark is set back, so is the face.
-  Zoom carries a mark back over the size at which its real icon survives, on the wheel and on two buttons, and every reading zooms, the stream included.
-  The globe turns under a drag, so the hemisphere it hides is somewhere to go and look rather than a limitation to explain; the flat reading and the stream have no far side, and a drag carries the frame across what the zoom has left outside it.
-  Changing the reading or the projection puts the camera back at rest, because where a reader turned or carried the frame to is a fact about the picture they just left.
-  A mark is picked by aiming near it rather than by hitting it, so two marks a few pixels apart are both reachable; the keyboard still reaches whichever of them a whole undisturbed target fits over.
-  Whatever the panel beside the map is pointing at is picked out on the drawing itself: the areas a coverage reading listed, or the one area a reader chose, keep their colour while the rest of the map is set back.
-  Set back, not erased - the reader still has to see that there is ground there, only that it is not what the panel is about - and when the panel is pointing at nothing in particular the whole map is at full strength.
-  A term typed into the map's own box picks things out the same way, and it is the one question the panel beside the map cannot answer: an area whose name matches lights its whole ground, and a contribution whose title or author matches lights that one mark even where the ground it stands on stays dim.
-  The answer arrives as an **echo**: from wherever the answers are, rings spread across the ground, the rest of the map is set back behind them, and each matching mark flares once as the first ring reaches it.
-  Every echo starts where an answer is - a matched area drops one from its lit mark nearest its centre, and contributions matched by title or author drop one per area they stand on - so a single area echoes across the whole map, and scattered matches fall like rain, the area with the most matches first.
-  A drop is always a mark, so on the stream an echo starts on its band, and its rings are drawn only where the bands are.
-  The echo is only the path into the answer, never a different answer: once it settles the map is exactly the picked-out picture, and it plays the same on the globe, the flat plane and the stream.
-  It plays on a settled term, never per keystroke; a refined term starts from the picture already on screen; clearing the term, or a reader who prefers reduced motion, gets a short fade with no rings; and changing the reading, the projection or the theme mid-echo draws the settled answer at once.
-  A term answers instead of the reading rather than alongside it, because intersected the two go empty the moment a reader searches inside a reading of three areas, and the map they were reading blanks under them.
-  What it found is counted beside the box, areas and contributions apart, and a term that matched nothing leaves the map exactly as it was and says so in words: a drawing dimmed end to end cannot say "nothing matched", it can only look broken.
-  The drawing takes a share of the viewport's height and the width the readings panel leaves, rather than a fixed box: a map of a few thousand marks is a territory only if it is given room to be one.
-  Past 5,000 contributions the map draws the most recent ones and says so: it is then a window on recent history rather than the whole record, and the counts beside it still cover everything.
-  The readings stand beside the map only on a screen wide enough to give the drawing real room; narrower, the map comes first with the readings under it, and on a phone the readings come first and the map follows under them, a shorter box the width of the screen: the answer is on screen on arrival, and the picture is one scroll away rather than out of reach.
-  While the two are stacked, what a term answers is listed under the drawing, below the box it was typed in, and the readings never move while a term is typed.
-  A mark opens on a tap, two fingers pinch the picture in and out, and one finger turns the globe or carries a zoomed map.
-  Where the picture has nowhere to go, the flat reading or the stream at rest, a vertical swipe on it scrolls the page instead.
-  The map needs WebGL. Without it the readings stand alone, and they carry every fact it shows.
-- On the map a Member can **see the community's neighbourhoods**, each named after its anchor and sized, or **re-read the same areas through a coverage reading**: which areas rest on one person, which have material but were never presented, and which are most recently active.
-  Either way the drawing answers: a neighbourhood's headline stands over its own region, and choosing a reading or an area picks that ground out of the rest.
-  Where a curator named areas, those claim their tags first and are drawn under their own names, and detection groups only what they left unclaimed; the panel states the split, *4 named areas, 3 detected*, and a named area's headline sits on a pill while a neighbourhood's stays in tracked capitals on the ground, so a leader's name never passes for a derived one; naming an area leaves every other group its colour.
-  Every reading counts only activity, so an area carried only by declarations never occupies a row or carries a reading badge; its dashed ring still shows on the map regardless, since the ring and the reading answer different questions.
-  The panel says so in as many words, because unsaid, a ringed area's absence from every reading reads as missing data rather than as the rule, and a ring with nothing inside it reads as a drawing fault.
-  Having chosen an area, the reader can go back: the area's page carries one way out, to the neighbourhood summary, and choosing any reading clears the selection with it.
-  Every reading opens with a statement of what it measured and lists the areas with the value it ordered by, so the reader judges rather than the product.
-- Selecting a mark on the map draws that mark in the community's own accent and opens the contribution in a strip below: what it was, who made it, when, which area it belongs to, and a link to the thing itself, the same link the evidence list uses.
-  The cue is the mark itself rather than a ring around it, because a ring is drawn over a target and a crowded area is given no target to draw it over: a click on the very ground dense enough to want a selection showed nothing at all.
-  It keeps the rim every other mark wears against the ground, chosen against the accent rather than copied from the theme, since an accent is one hue for both themes and most of the palette is dark.
-- Selecting an area on the map shows how many practise it and how many are open to questions on it, **what it sits alongside** - each neighbouring area with the number of people who carry both - and which neighbourhood it sits in, and offers the one bridge back to Search: *See who knows kafka*, which flips the page with the term already filled in.
-- Beside the map, **"Who knows kafka"** previews the people Search would list for one area: at most four, in Search's own order and with Search's own tier and evidence line, the people open on it wearing the ring, then *Open in Search* for the full list.
-  It appears for a chosen area, and for a term that matched exactly one area, where it asks about that area's own tag rather than the typed text, so it answers the question the map shows; it arrives once the echo has crossed about half the map, and at once for an area with nothing drawn, which fades rather than echoes.
-  A term that matched several areas lists no people: it names the matched areas, the first eight and then how many more, and choosing one sets the map and the preview on it, so nobody is ranked across areas and no merged list exists.
+  The map opens as a **ball of threads**: every subject a leader named and every tag the community knows is a knot, and threads tie the knots whose people overlap, so tags known by the same people lie close together.
+  *Flat* lays the same knots out on one plane, and *Over time* draws everything held and shared as bands of its subjects, from the first day to the last.
+  Every subject keeps the colour it has everywhere else, on all three pictures, and a tag in no subject stays quiet beside them.
+  It draws every tag the community knows, not only the ones it has practised, and a dashed ring round a knot says that somebody takes questions on it, whether or not it is also practised ([[docs/adr/0045-the-map-draws-a-declaration-but-never-measures-it]]).
+  Neither the ball nor the plane draws a person or a face: a knot says how many tags a subject holds, and who knows a tag is read beside the picture ([[docs/adr/0069-the-map-is-a-ball-of-threads-and-contributions-lie-over-time]]).
+  The ball turns slowly on its own and by hand, and every picture zooms, on the wheel, by two fingers and on two buttons.
+  A knot is picked by a click, a tap or the keyboard, where the arrow keys go from one knot to the nearest in that direction.
+  A reader who prefers reduced motion gets a ball that stands still until it is turned.
+  Names never run into each other or under a knot: subjects are named first, then whatever is nearest, and the rest are named as they come round or as the picture is zoomed.
+- What is picked keeps its light while the rest of the map steps back, never away, and a panel beside the picture says what it is; on a screen too narrow for both, the panel comes under the picture and into sight.
+  A **tag** shows who knows it, the tags known by the same people, the subject it is in, and *See who knows kafka*, which flips the page to Who knows with the term filled in.
+  A **subject** shows its tags and the way to its own page.
+  Clicking the empty picture, or closing the panel, puts it away.
+- A Member can **re-read the same map through a coverage reading**: which tags rest on one person, which have material but were never presented, and which are most recently active.
+  Choosing one picks its tags out of the picture, and the panel says what was measured and lists the tags with the value it ordered by, so the reader judges rather than the product.
+  Every reading counts only activity, so a tag carried only by declarations is never listed in one.
+- Where a curator named subjects, those claim their tags first; detection groups only what they left unclaimed, and a detected neighbourhood is listed as *around* its anchor in a quiet colour, so a leader's name never passes for a derived one.
+- A term typed into the map's own box picks out the tags it names and the tags of the contributions whose title or author it matches.
+  What it found is counted beside the box, tags and contributions apart, and a term that matched nothing leaves the picture as it was and says so in words.
+  A term that names exactly one tag shows **who knows it**: at most four people, in the order and with the evidence line of Who knows, those open on it wearing the ring, then the way to the full list.
+  A term that names several tags lists no people: it names the tags, the first eight and then how many more, and choosing one sets the map on it, so nobody is ranked across tags and no merged list exists.
   A term that matched only contributions, a failed lookup or an empty answer shows no preview; the map's own answer stands without it.
-  The drawing itself never shows a person: it lights contributions, and the people stay in the panel ([[docs/adr/0046-the-map-draws-contributions-and-a-face-belongs-to-the-contribution]]).
+- **Over time**, every mark is one contribution: a talk, artifact, idea or action item, on the band of its subject and the day it happened.
+  A mark is picked by aiming near it, by a tap or by the keyboard; it is then drawn in the community's own accent, and a strip below says what it was, who made it, when, which tag it belongs to, and links to the thing itself.
+  A term answers there as an **echo**: rings spread over the bands from the marks that match, and the rest is set back behind them.
+  It plays on a settled term, never per keystroke, and a reader who prefers reduced motion gets a short fade instead.
+  Past 5,000 contributions it draws the most recent ones and says so; the counts beside it still cover everything.
+- Where no graphics card draws, the ball and the plane still show every knot and all it says, without the threads.
 - A Leader planning a session gets **suggested practitioners for a topic's tags**, surfaced on a request that still has no speaker.
   A suggestion is never applied on its own: one click by the Leader makes that person the topic's speaker, which turns the request into an offer in [[docs/product/events]].
 - Any tag field in a community can **ask which tags already exist** as the text is typed, and is told which existing tags match and whether the text names one.
@@ -280,7 +248,7 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   Willingness never lifts anybody across a tier, and speaker suggestions ignore it entirely, since a suggestion puts somebody in front of a room ([[docs/adr/0059-willingness-is-shown-and-never-ranked-as-evidence]]).
   Nothing ranks people by willingness or popularity on its own: the shelf orders areas, and nothing counts how often anybody was asked.
 - **A paused member is absent everywhere but their own pages.**
-  Search, the shelf, the narrowing, the map's outlines and declared-only areas, the "can be asked" counts, curation's counts, the learning list and the agent's reads all treat their declarations as absent, so no two numbers on one screen can disagree.
+  Search, the shelf, the narrowing, the map's dashed rings and declared-only areas, the "can be asked" counts, curation's counts, the learning list and the agent's reads all treat their declarations as absent, so no two numbers on one screen can disagree.
   A person whose only claim is a declaration drops out of search while paused, and an area carried only by paused declarations leaves the map until they return.
   The rule is applied once, in the read every one of those surfaces shares, rather than surface by surface.
   A pause is the member's across every community of the organization, and like opt-out it is personal data, exported, erased and purged with them.
@@ -349,7 +317,7 @@ The honest value is faster expert-finding and a wider speaker pool, with the peo
   That minimum counts a declared area exactly as it counts a practised one, so a community can turn its map on entirely from willingness, before any practice is recorded.
 - **A named area groups, it does not invent practice.**
   Link weights stay the count of people who practise both, the ground stays the contributions, and the coverage readings stay evidence; a curator reorganises the picture and never edits the facts it is drawn from.
-  A named area holds canonical tags, so a merge performed after a tag was placed still lands on the canonical the map draws, and a tag with nothing on the map is shown in the panel but has no ground to stand on.
+  A named area holds canonical tags, so a merge performed after a tag was placed still lands on the canonical the map draws, and a tag with nothing on the map is shown in curation but has no knot.
 - **A talk runs through exactly one subject strand.**
   It is the named area that matches most of the talk's tags, and the earlier area on a tie; a talk matching none is on Everything else.
   Tags fold onto their canonicals first, and a tag belongs to the same named area here as on the map.

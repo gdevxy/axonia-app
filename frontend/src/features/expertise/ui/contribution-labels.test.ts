@@ -17,7 +17,6 @@ function contribution(
     signalId: 1,
     canonicalTag: "kafka",
     userId: "u-1",
-    reach: null,
     ...overrides,
     evidence: {
       signalType: "PRESENTED",

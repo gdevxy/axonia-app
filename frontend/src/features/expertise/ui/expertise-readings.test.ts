@@ -20,7 +20,7 @@ function topic(over: Partial<TopicNode> & { canonicalTag: string }): TopicNode {
   };
 }
 
-/** An area carried only by declarations: no holder, no activity, and nothing for a reading to measure. */
+/** An tag carried only by declarations: no holder, no activity, and nothing for a reading to measure. */
 function declarationOnly(
   canonicalTag: string,
   openToQuestionsCount = 1,
@@ -37,7 +37,7 @@ function declarationOnly(
   });
 }
 
-test("concentration states how many areas rest on one person", () => {
+test("concentration states how many tags rest on one person", () => {
   const topics = [
     topic({ canonicalTag: "flink", signalCount: 2 }),
     topic({
@@ -50,7 +50,7 @@ test("concentration states how many areas rest on one person", () => {
 
   const r = buildReading("concentrated", topics, NOW);
 
-  expect(r.statement).toBe("1 of 2 areas rests on a single person.");
+  expect(r.statement).toBe("1 of 2 tags rests on a single person.");
   expect(r.rows.map((x) => x.tag)).toEqual(["flink", "kafka"]);
   expect(r.rows[0]?.value).toBe("100% of 2 · Dana Krupa");
   expect(r.badgeOf("kafka")).toBe("50%");
@@ -87,11 +87,11 @@ test("concentration falls back to the leading share when nothing rests on one pe
   ];
 
   expect(buildReading("concentrated", topics, NOW).statement).toBe(
-    "The most concentrated area is 63% one person's work.",
+    "The most concentrated tag is 63% one person's work.",
   );
 });
 
-test("concentration renders a share with no dangling separator when the area has no top holder", () => {
+test("concentration renders a share with no dangling separator when the tag has no top holder", () => {
   const topics = [
     topic({
       canonicalTag: "kafka",
@@ -151,7 +151,7 @@ test("not yet presented calls an OFFERED signal a proposal, never an offer", () 
 
   const r = buildReading("unpresented", topics, NOW);
 
-  expect(r.statement).toBe("1 area has not been presented yet.");
+  expect(r.statement).toBe("1 tag has not been presented yet.");
   expect(r.rows[0]?.value).toBe("2 artifacts, 1 proposal, no talk");
 });
 
@@ -191,7 +191,7 @@ test("not yet presented orders by total unused material, artifacts and proposals
   ).toEqual(["mixed", "single"]);
 });
 
-test("the unpresented badge sums both buckets when an area has artifacts and proposals, not just one of them", () => {
+test("the unpresented badge sums both buckets when an tag has artifacts and proposals, not just one of them", () => {
   const topics = [
     topic({
       canonicalTag: "mixed",
@@ -209,12 +209,12 @@ test("not yet presented inverts when everything with activity has been presented
   expect(
     buildReading("unpresented", [topic({ canonicalTag: "kafka" })], NOW)
       .statement,
-  ).toBe("Every area with activity has been presented.");
+  ).toBe("Every tag with activity has been presented.");
 });
 
 // The map draws a declaration, and no reading measures one.
 test.each(["concentrated", "unpresented", "recent"] as const)(
-  "%s gives a declaration-only area no row and no badge",
+  "%s gives a declaration-only tag no row and no badge",
   (reading) => {
     const topics = [
       topic({ canonicalTag: "kafka", lastActivityAt: "2026-08-20T00:00:00Z" }),

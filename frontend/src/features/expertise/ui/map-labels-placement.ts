@@ -1,6 +1,5 @@
 import type { LabelSeat, MapLabel } from "@/features/expertise/ui/map-labels";
-import type { Disc } from "@/features/expertise/ui/terrain-camera";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
+import type { Spot } from "@/features/expertise/ui/stream-layout";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 
 /**
@@ -61,32 +60,15 @@ function inside(box: Box, size: GraphSize): boolean {
   );
 }
 
-/** Every corner, since a box can leave a disc at a corner while each of its edges' midpoints is still inside it. */
-function onDisc(box: Box, disc: Disc): boolean {
-  return [-1, 1].every((sx) =>
-    [-1, 1].every(
-      (sy) =>
-        Math.hypot(
-          box.x + sx * box.hw - disc.x,
-          box.y + sy * box.hh - disc.y,
-        ) <= disc.r,
-    ),
-  );
-}
-
 /**
  * The names that actually fit, in the order they were ranked. A name is dropped rather than moved, shrunk or elided:
  * a map that crams every word in is unreadable, and a name nudged off the thing it names is worse than no name. What
  * a dense picture drops comes back as the reader zooms, because zooming spreads the very spots this measures.
- *
- * On the globe a name must also stay on the planet: past the limb it would stand on the page, over nothing it names.
- * Its seat facing the camera is not enough, because the word is wider than the point it stands on.
  */
 export function placeLabels(
   labels: MapLabel[],
   pointOf: (x: number, y: number) => Spot | null,
   size: GraphSize,
-  disc: Disc | null = null,
 ): PlacedLabel[] {
   const taken: Box[] = [];
   const placed: PlacedLabel[] = [];
@@ -97,8 +79,8 @@ export function placeLabels(
       if (spot === null) continue;
 
       const box = boxOf(label, spot, size);
-      const fits = inside(box, size) && (disc === null || onDisc(box, disc));
-      if (!fits || taken.some((other) => overlaps(other, box))) continue;
+      if (!inside(box, size) || taken.some((other) => overlaps(other, box)))
+        continue;
       taken.push(box);
       placed.push({ label, seat, x: box.x, y: box.y });
       break;

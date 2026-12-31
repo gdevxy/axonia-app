@@ -13,7 +13,6 @@ test("mapContributions parses the payload and calls the community-scoped path", 
         signalId: 1,
         canonicalTag: "kafka",
         userId: "u1",
-        reach: 42,
         evidence: {
           signalType: "PRESENTED",
           sourceType: "SLOT",
@@ -40,11 +39,10 @@ test("mapContributions parses the payload and calls the community-scoped path", 
   const headers = new Headers(spy.mock.calls[0]?.[1]?.headers);
   expect(headers.get("content-type")).toBe("application/json");
   expect(result.people[0]?.displayName).toBe("Ada Lovelace");
-  expect(result.items[0]?.reach).toBe(42);
   expect(result.items[0]?.evidence.sessionId).toBe(5);
 });
 
-test("mapContributions accepts a contribution whose reach is unknown", async () => {
+test("mapContributions accepts a contribution without a session or a label", async () => {
   stubFetchJson({
     people: [],
     items: [
@@ -52,7 +50,6 @@ test("mapContributions accepts a contribution whose reach is unknown", async () 
         signalId: 2,
         canonicalTag: "kafka",
         userId: "u1",
-        reach: null,
         evidence: {
           signalType: "CONTRIBUTED",
           sourceType: "ARTIFACT",
@@ -68,7 +65,6 @@ test("mapContributions accepts a contribution whose reach is unknown", async () 
 
   const result = await httpExpertiseGateway.mapContributions("backend-guild");
 
-  expect(result.items[0]?.reach).toBeNull();
   expect(result.items[0]?.evidence.sessionId).toBeNull();
   expect(result.truncated).toBe(true);
 });

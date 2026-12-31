@@ -3,10 +3,8 @@
  */
 import * as THREE from "three";
 
-import { groundPalette } from "@/features/expertise/ui/ground-palette";
-import { accentHexOf } from "@/features/expertise/ui/group-accents";
-import type { Stacked } from "@/features/expertise/ui/stream-layout";
-import { dimAccent } from "@/features/expertise/ui/terrain-shading";
+import { dimAccent } from "@/features/expertise/ui/map-colour";
+import { mapPalette } from "@/features/expertise/ui/map-palette";
 
 export const BAND_OPACITY = 0.52;
 export const EDGE_OPACITY = 0.85;
@@ -14,10 +12,12 @@ export const EDGE_OPACITY = 0.85;
 /** A band a reading is not about keeps its shape - the history is still the history - and gives up its weight. */
 export const DIM_OPACITY = 0.3;
 
-export function bandColour(band: Stacked, lit: boolean): THREE.Color {
-  const hex = accentHexOf(band.slot);
+/** The colour a group is drawn in, by its place in the list, as `#rrggbb`. */
+export type ColourOf = (slot: number) => string;
+
+export function bandColour(hex: string, lit: boolean): THREE.Color {
   if (lit) return new THREE.Color(hex);
-  const { r, g, b } = dimAccent(hex, groundPalette());
+  const { r, g, b } = dimAccent(hex, mapPalette());
   return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 }
 
@@ -38,12 +38,12 @@ const rgbaOf = (colour: THREE.Color, alpha: number): Rgba => [
 ];
 
 /** Both the band's fill and its edge, resolved out of the theme once, when the band is built. */
-export function bandShades(band: Stacked): {
+export function bandShades(hex: string): {
   fill: BandShades;
   edge: BandShades;
 } {
-  const accent = bandColour(band, true);
-  const dim = bandColour(band, false);
+  const accent = bandColour(hex, true);
+  const dim = bandColour(hex, false);
   return {
     fill: { lit: rgbaOf(accent, BAND_OPACITY), back: rgbaOf(dim, DIM_OPACITY) },
     edge: { lit: rgbaOf(accent, EDGE_OPACITY), back: rgbaOf(dim, DIM_OPACITY) },

@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import { ATLAS_ORDER, tileFor } from "@/features/expertise/ui/mark-atlas";
 import { detailFor } from "@/features/expertise/ui/mark-lod";
+import { markPxFor } from "@/features/expertise/ui/mark-size";
 import { PAD_X, RESTING_CAMERA } from "@/features/expertise/ui/stream-layout";
 import { StreamCanvas } from "@/features/expertise/ui/StreamCanvas";
-import { markPxFor } from "@/features/expertise/ui/terrain-mark-size";
 import * as webgl from "@/lib/webgl-support";
 
 const gpu = vi.hoisted(() => ({
@@ -53,7 +53,10 @@ type Props = ComponentProps<typeof StreamCanvas>;
 const DAY = 86_400_000;
 const size = { width: 800, height: 500 };
 
+const colourOf = (slot: number) => ["#2bc4bf", "#5b8def"][slot] ?? "#888888";
+
 const props: Props = {
+  colourOf,
   marks: [],
   size,
   camera: RESTING_CAMERA,
@@ -75,7 +78,6 @@ function mark(
     sourceType: "SLOT",
     userId: "u-1",
     occurredAt,
-    reach: null,
     ...about,
   };
 }

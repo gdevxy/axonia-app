@@ -72,7 +72,6 @@ export function contributions(count: number) {
       userId: i % 2 === 0 ? "u1" : "u2",
       // A spread of attendance, so the face gate has a real distribution to take a percentile of
       // rather than one number repeated.
-      reach: i % 4 === 0 ? 10 + (i % 90) : null,
       evidence: {
         signalType: SIGNALS[i % 4],
         sourceType: KINDS[i % 4],

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import { groundPalette } from "@/features/expertise/ui/ground-palette";
+import { mapPalette } from "@/features/expertise/ui/map-palette";
 import { chosenInk } from "@/features/expertise/ui/mark-ink";
 import { markPoints, type Place } from "@/features/expertise/ui/mark-sprites";
 
@@ -23,7 +23,6 @@ describe("the chosen mark", () => {
     sourceType: "SLOT",
     userId: "u1",
     occurredAt: 0,
-    reach: null,
   });
 
   function layer(chosen?: number) {
@@ -50,9 +49,9 @@ describe("the chosen mark", () => {
   it("paints it in the chosen ink", () => {
     const colour = layer(1).chosen!.glyph.geometry.getAttribute("color");
     const wanted = new THREE.Color().setRGB(
-      chosenInk(groundPalette()).ink.r,
-      chosenInk(groundPalette()).ink.g,
-      chosenInk(groundPalette()).ink.b,
+      chosenInk(mapPalette()).ink.r,
+      chosenInk(mapPalette()).ink.g,
+      chosenInk(mapPalette()).ink.b,
       THREE.SRGBColorSpace,
     );
 

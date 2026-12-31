@@ -5,7 +5,7 @@ import {
   reachFor,
 } from "@/features/expertise/ui/contribution-picking";
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import type { Spot } from "@/features/expertise/ui/terrain-projection";
+import type { Spot } from "@/features/expertise/ui/stream-layout";
 
 const size = { width: 800, height: 500 };
 const reach = reachFor(10);
@@ -20,7 +20,6 @@ function mark(signalId: number): PlacedContribution {
     sourceType: "SLOT",
     userId: "u-1",
     occurredAt: 0,
-    reach: null,
   };
 }
 

@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import type { Tinted } from "@/features/expertise/ui/echo-blend";
-import { groundPalette } from "@/features/expertise/ui/ground-palette";
+import { mapPalette } from "@/features/expertise/ui/map-palette";
 import {
   ATLAS_ORDER,
   type AtlasTile,
@@ -17,10 +17,6 @@ import {
   markTint,
   type Shades,
 } from "@/features/expertise/ui/mark-tints";
-
-/** Re-exported so the renderer reads a mark's world geometry from one place: `MARK_LIFT` sits beside the camera's
- *  other world constants, which the overlay can read without pulling three.js into the entry chunk. */
-export { MARK_LIFT } from "@/features/expertise/ui/terrain-camera";
 
 /** Where a plane coordinate sits on the drawn surface. The renderer owns elevation; this module owns what is drawn. */
 export type Place = (x: number, y: number) => THREE.Vector3;
@@ -135,7 +131,7 @@ export function markPoints(
   look: Look,
 ): MarkLayer {
   const { atlas, detail, markPx, pixelRatio } = look;
-  const palette = groundPalette();
+  const palette = mapPalette();
   const { ink, halo: rim } = markInk(palette);
   const points: MarkLayer["points"] = [];
   const halos: MarkLayer["points"] = [];

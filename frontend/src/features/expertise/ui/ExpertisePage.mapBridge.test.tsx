@@ -12,28 +12,13 @@ beforeEach(() => {
   user = userEvent.setup({ delay: null });
 });
 
-// Unlike ExpertisePage.bridge.test.tsx, ExpertiseMapView itself is NOT mocked here: the real
-// ReadingPanel selects an area and activates the real ExpertiseMapView.seeWhoKnows, so this test
-// is the one that actually exercises the line joining the two views. Only the network-backed
-// leaves on either side, and the WebGL drawing, are stood in for.
-//
-// Two clusters of six, because detectNeighbourhoods draws nothing under MIN_VOCABULARY and nothing
-// for a degenerate partition: without a neighbourhood chip there is no area to select at all.
-const clusters = [
-  ["alpha1", "alpha2", "alpha3", "alpha4", "alpha5", "alpha6"],
-  ["beta1", "beta2", "beta3", "beta4", "beta5", "beta6"],
-];
-
-function pairs(tags: string[]) {
-  return tags.flatMap((a, index) =>
-    tags.slice(index + 1).map((b) => ({ a, b, weight: 1 })),
-  );
-}
-
+// Unlike ExpertisePage.bridge.test.tsx, ExpertiseMapView itself is NOT mocked here: a tag is picked on the real map
+// and its panel activates the real ExpertiseMapView.seeWhoKnows, so this test is the one that actually exercises the
+// line joining the two views. Only the network-backed leaves on either side are stood in for.
 vi.mock("@/features/expertise/api/use-expertise-map", () => ({
   useExpertiseMap: () => ({
     data: {
-      topics: clusters.flat().map((canonicalTag) => ({
+      topics: ["kafka", "flink"].map((canonicalTag) => ({
         canonicalTag,
         practitionerCount: 1,
         signalCount: 2,
@@ -45,7 +30,7 @@ vi.mock("@/features/expertise/api/use-expertise-map", () => ({
         lastActivityAt: "2026-08-01T00:00:00Z",
         openToQuestionsCount: 0,
       })),
-      links: clusters.flatMap(pairs),
+      links: [{ a: "flink", b: "kafka", weight: 1 }],
       namedAreas: [],
     },
     isLoading: false,
@@ -56,12 +41,6 @@ vi.mock("@/features/expertise/api/use-map-contributions", () => ({
   useMapContributions: () => ({
     data: { people: [], items: [], truncated: false },
   }),
-}));
-vi.mock("@/features/expertise/ui/TerrainCanvas", () => ({
-  TerrainCanvas: () => <div data-testid="terrain-canvas" aria-hidden="true" />,
-}));
-vi.mock("@/features/expertise/ui/StreamCanvas", () => ({
-  StreamCanvas: () => <div data-testid="stream-canvas" aria-hidden="true" />,
 }));
 vi.mock("@/features/expertise/api/use-expertise-search", () => ({
   useExpertiseSearch: () => ({ data: [], isLoading: false, isError: false }),
@@ -105,23 +84,20 @@ function renderPage(search: string) {
   );
 }
 
-test("selecting an area on the real map view and activating the bridge lands on the search view with the term seeded and every other param kept", async () => {
+test("picking a tag on the real map view and activating the bridge lands on the search view with the term seeded and every other param kept", async () => {
   renderPage("?view=map&foo=bar");
 
-  await user.click(screen.getAllByRole("button", { name: /alongside it/ })[0]!);
-  const bridge = screen.getByRole("button", { name: /^See who knows / });
-  const tag = bridge.textContent.replace("See who knows ", "");
-
-  await user.click(bridge);
+  await user.click(screen.getByRole("button", { name: "kafka, 1 person" }));
+  await user.click(screen.getByRole("button", { name: "See who knows kafka" }));
 
   expect(screen.getByRole("searchbox", { name: /who knows/i })).toHaveValue(
-    tag,
+    "kafka",
   );
 
   const params = new URLSearchParams(
     screen.getByTestId("location-search").textContent ?? "",
   );
   expect(params.get("view")).toBe("search");
-  expect(params.get("term")).toBe(tag);
+  expect(params.get("term")).toBe("kafka");
   expect(params.get("foo")).toBe("bar");
 });

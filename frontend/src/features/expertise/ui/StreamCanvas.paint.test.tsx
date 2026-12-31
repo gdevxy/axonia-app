@@ -4,10 +4,7 @@ import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
-import {
-  RESTING_CAMERA,
-  type Stacked,
-} from "@/features/expertise/ui/stream-layout";
+import { RESTING_CAMERA } from "@/features/expertise/ui/stream-layout";
 import {
   BAND_OPACITY,
   bandColour,
@@ -46,7 +43,15 @@ type Props = ComponentProps<typeof StreamCanvas>;
 
 const DAY = 86_400_000;
 
+/** Slot nought in a colour the page can repaint, the rest in one of their own. */
+const slotColour = (slot: number) =>
+  slot === 0
+    ? getComputedStyle(document.documentElement).getPropertyValue("--first") ||
+      "#2bc4bf"
+    : "#5b8def";
+
 const props: Props = {
+  colourOf: slotColour,
   marks: [],
   size: { width: 800, height: 500 },
   camera: RESTING_CAMERA,
@@ -73,7 +78,6 @@ function mark(
     sourceType: "SLOT",
     userId: "u-1",
     occurredAt,
-    reach: null,
     ...about,
   };
 }
@@ -124,8 +128,6 @@ const shade = (colour: THREE.Color, alpha: number): [string, number] => [
   Math.fround(alpha),
 ];
 
-const slotOf = (slot: number) => ({ slot }) as Stacked;
-
 describe("how StreamCanvas paints its bands", () => {
   beforeEach(() => {
     Object.assign(gpu, { frame: null, scene: null });
@@ -133,13 +135,13 @@ describe("how StreamCanvas paints its bands", () => {
   });
 
   afterEach(() => {
-    document.documentElement.style.removeProperty("--ring-teal-a");
+    document.documentElement.style.removeProperty("--first");
     document.documentElement.className = "";
     vi.restoreAllMocks();
   });
 
-  it("paints each neighbourhood in the accent the theme gives it", () => {
-    document.documentElement.style.setProperty("--ring-teal-a", "#0f8f8f");
+  it("paints each group in its own colour", () => {
+    document.documentElement.style.setProperty("--first", "#0f8f8f");
 
     draw({
       marks: [
@@ -150,16 +152,16 @@ describe("how StreamCanvas paints its bands", () => {
     const [teal, other] = ribbonsOf(frame()).map(colourOf);
 
     expect(teal).toBe("0f8f8f");
-    expect(other).not.toBe("0f8f8f");
+    expect(other).toBe("5b8def");
   });
 
-  /** The stream resolves its accents out of the cascade too, so it goes stale on a theme switch the same way. */
+  /** The colours come out of the cascade, which moves under a canvas without telling it. */
   it("repaints when the theme is switched under it", async () => {
-    document.documentElement.style.setProperty("--ring-teal-a", "#0f8f8f");
+    document.documentElement.style.setProperty("--first", "#0f8f8f");
     draw({ marks: [mark(1, 0, { tag: "kafka" })] });
     expect(colourOf(ribbonsOf(frame())[0]!)).toBe("0f8f8f");
 
-    document.documentElement.style.setProperty("--ring-teal-a", "#2bc4bf");
+    document.documentElement.style.setProperty("--first", "#2bc4bf");
     await switchTheme("theme-dark");
 
     expect(colourOf(ribbonsOf(frame())[0]!)).toBe("2bc4bf");
@@ -185,10 +187,10 @@ describe("how StreamCanvas paints its bands", () => {
       expect(new Set(shadesOf(object).map(String))).toStrictEqual(
         new Set([String(expected)]),
       );
-    every(lit!, shade(bandColour(slotOf(0), true), BAND_OPACITY));
-    every(dim!, shade(bandColour(slotOf(1), false), DIM_OPACITY));
-    every(litEdge!, shade(bandColour(slotOf(0), true), EDGE_OPACITY));
-    every(dimEdge!, shade(bandColour(slotOf(1), false), DIM_OPACITY));
+    every(lit!, shade(bandColour(slotColour(0), true), BAND_OPACITY));
+    every(dim!, shade(bandColour(slotColour(1), false), DIM_OPACITY));
+    every(litEdge!, shade(bandColour(slotColour(0), true), EDGE_OPACITY));
+    every(dimEdge!, shade(bandColour(slotColour(1), false), DIM_OPACITY));
     expect(verticalsOf(dim!)).not.toHaveLength(0);
   });
 

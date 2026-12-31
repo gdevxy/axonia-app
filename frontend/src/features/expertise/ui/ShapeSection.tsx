@@ -27,12 +27,12 @@ interface Props {
   lensId: number;
 }
 
-function shapeGroupOf(group: DrawnGroup): ShapeGroup {
+function shapeGroupOf(group: DrawnGroup, slot: number): ShapeGroup {
   const names = groupNames(group);
   return {
     tags: group.tags,
     kind: group.kind,
-    slot: group.slot,
+    slot,
     label: names.short,
     spoken: names.list,
     anchor: group.anchor,

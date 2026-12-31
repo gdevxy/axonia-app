@@ -1,25 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { chosenInk, markInk, setBack } from "@/features/expertise/ui/mark-ink";
 import {
   cast,
-  type GroundPalette,
+  type MapPalette,
   toRgb,
-} from "@/features/expertise/ui/terrain-shading";
+} from "@/features/expertise/ui/map-colour";
+import { chosenInk, markInk, setBack } from "@/features/expertise/ui/mark-ink";
 
 /** The two themes run the same ramp in opposite directions, so which way round the pair goes is the theme's. */
-const DARK: GroundPalette = {
-  sea: ["#121b3c", "#1b2b60", "#263e84"],
-  unclaimed: ["#221a3a", "#484e68", "#969cb0"],
-  shore: "#221a3a",
+const DARK: MapPalette = {
   summit: "#ffffff",
   muted: "#605a74",
-  ring: "#9b7ce8",
   glyph: ["#f4f1fb", "#0b0812"],
   chosen: "#ff5c97",
 };
 
-const LIGHT: GroundPalette = {
+const LIGHT: MapPalette = {
   ...DARK,
   muted: "#a79ead",
   glyph: ["#fbf8f6", "#17121c"],

@@ -36,7 +36,7 @@ function person(
   };
 }
 
-function renderSection(onOpenSearch?: (tag: string) => void, cueMs?: number) {
+function renderSection(onOpenSearch?: (tag: string) => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -46,7 +46,6 @@ function renderSection(onOpenSearch?: (tag: string) => void, cueMs?: number) {
         slug="acme"
         tag="kafka"
         {...(onOpenSearch ? { onOpenSearch } : {})}
-        {...(cueMs === undefined ? {} : { cueMs })}
       />
     </QueryClientProvider>,
   );
@@ -136,18 +135,6 @@ test("the rows follow the heading by one step each", async () => {
   expect(
     screen.getAllByRole("listitem").map((row) => row.style.animationDelay),
   ).toEqual(["90ms", "180ms"]);
-});
-
-test("with a cue the section stays out of sight until the echo has crossed the map", async () => {
-  gateway.search.mockResolvedValue([person("ana")]);
-
-  const { client } = renderSection(undefined, 300);
-
-  await waitFor(() => expect(settledStatus(client)).toBe("success"));
-  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-  expect(
-    await screen.findByRole("heading", { name: "Who knows kafka" }),
-  ).toBeInTheDocument();
 });
 
 test("openPeopleWearTheRingWithoutTheDot", async () => {

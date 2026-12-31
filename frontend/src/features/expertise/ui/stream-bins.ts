@@ -45,7 +45,7 @@ function smooth(values: number[]): number[] {
  * into a picture of a practice. Three neighbourhoods give three bands, every one of them peaking on the same dates
  * because they are the dates the community was active, so the drawing is three copies of one silhouette. A band per
  * topic puts each thing the community works on in its own layer, and the neighbourhood survives as the colour the
- * layer is painted in, which is the same trade the terrain makes.
+ * layer is painted in.
  */
 export function buildStream(
   all: PlacedContribution[],

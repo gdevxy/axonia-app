@@ -2,14 +2,7 @@ import { render } from "@testing-library/react";
 
 import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import { ContributionOverlay } from "@/features/expertise/ui/ContributionOverlay";
-import type { Projection } from "@/features/expertise/ui/globe-projection";
-import {
-  terrainSpotOf,
-  type TerrainView,
-} from "@/features/expertise/ui/terrain-camera";
-import { buildHeightfield } from "@/features/expertise/ui/terrain-heightfield";
-import { type Spot } from "@/features/expertise/ui/terrain-projection";
-import type { Surface } from "@/features/expertise/ui/terrain-surface";
+import type { Spot } from "@/features/expertise/ui/stream-layout";
 
 const size = { width: 800, height: 500 };
 
@@ -28,20 +21,14 @@ export function mark(
     sourceType,
     userId: "u1",
     occurredAt: 0,
-    reach: null,
   };
 }
 
-export function scene(
-  marks: PlacedContribution[],
-  projection: Projection,
-  zoom = 1,
-): { surface: Surface; view: TerrainView } {
-  return {
-    surface: { field: buildHeightfield(marks, size), size, projection },
-    view: { zoom, size, projection },
-  };
-}
+/** The camera at rest: a mark is seen where it lies in the box. */
+const straight = ({ x, y }: PlacedContribution): Spot => ({
+  left: x / size.width,
+  top: y / size.height,
+});
 
 /**
  * Places each mark in its own cell of a coarse grid across the whole box, so no two targets can disturb each
@@ -65,23 +52,20 @@ export function inOwnCell(marks: PlacedContribution[]) {
   return (m: PlacedContribution) => at.get(m.signalId) ?? null;
 }
 
-export const labels = new Map([[1, "Scaling Kafka, a talk by Ada Lovelace"]]);
+const labels = new Map([[1, "Scaling Kafka, a talk by Ada Lovelace"]]);
 
 export function draw(
   marks: PlacedContribution[],
   overrides: Partial<{
-    projection: Projection;
     spotOf: (mark: PlacedContribution) => Spot | null;
     labels: ReadonlyMap<number, string>;
     selectedId: number | null;
     onSelect: (signalId: number) => void;
   }> = {},
 ) {
-  const projection = overrides.projection ?? "flat";
-  const { surface, view } = scene(marks, projection);
   return render(
     <ContributionOverlay
-      spotOf={overrides.spotOf ?? terrainSpotOf(surface, view)}
+      spotOf={overrides.spotOf ?? straight}
       size={size}
       marks={marks}
       labels={overrides.labels ?? labels}

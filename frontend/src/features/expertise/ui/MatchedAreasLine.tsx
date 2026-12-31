@@ -9,9 +9,7 @@ export function MatchedAreasLine({
   const rest = tags.length - MAX_CHIPS;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-sm">
-      <span className="text-muted-foreground">
-        Matches {tags.length} areas:
-      </span>
+      <span className="text-muted-foreground">Matches {tags.length} tags:</span>
       {tags.slice(0, MAX_CHIPS).map((tag) => (
         <button
           key={tag}

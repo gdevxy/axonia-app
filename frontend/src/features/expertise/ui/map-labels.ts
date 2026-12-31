@@ -1,10 +1,8 @@
-import type { PlacedContribution } from "@/features/expertise/ui/contribution-placement";
 import {
   type DrawnGroup,
   groupNames,
 } from "@/features/expertise/ui/named-area-grouping";
 import { type Stacked, xOf } from "@/features/expertise/ui/stream-layout";
-import type { PlacedTopic } from "@/features/expertise/ui/topic-graph-layout";
 import type { GraphSize } from "@/features/expertise/ui/use-graph-size";
 
 /**
@@ -29,9 +27,7 @@ export interface MapLabel {
   /** How much practice stands behind the name: names that cannot both fit are decided on it. */
   weight: number;
   /**
-   * Where the name would stand, best first. A headline wants its anchor and will take the next busiest area of its
-   * neighbourhood when the anchor has turned round the back of the globe, because a region with no headline on it is
-   * the very thing the names were added to fix.
+   * Where the name would stand, best first: it takes the next seat when one is taken or out of the frame.
    */
   at: readonly LabelSeat[];
 }
@@ -68,81 +64,6 @@ function byRank(labels: MapLabel[]): MapLabel[] {
     (a, b) =>
       rank(a) - rank(b) || b.weight - a.weight || a.key.localeCompare(b.key),
   );
-}
-
-function countByTag(marks: PlacedContribution[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const mark of marks) {
-    counts.set(mark.tag, (counts.get(mark.tag) ?? 0) + 1);
-  }
-  return counts;
-}
-
-/**
- * A neighbourhood is named over its anchor rather than over the middle of its members, because the middle of a
- * scattered group is open water and a headline floating on the sea names nothing a reader can see. Standing it on
- * the anchor costs that area its own name, which costs nothing: the headline already says it.
- */
-function headline(
-  group: DrawnGroup,
-  placed: PlacedTopic[],
-  counts: Map<string, number>,
-): MapLabel | null {
-  const inside = placed.filter((topic) => group.tags.includes(topic.tag));
-  if (inside.length < minimumOf(group)) return null;
-
-  const anchor = inside.filter((topic) => topic.tag === group.anchor);
-  const rest = inside
-    .filter((topic) => topic.tag !== group.anchor)
-    .sort(
-      (a, b) =>
-        counts.get(b.tag)! - counts.get(a.tag)! || a.tag.localeCompare(b.tag),
-    );
-
-  return {
-    key: headlineKey(group),
-    text: groupNames(group).short,
-    kind: group.kind,
-    weight: inside.reduce((sum, t) => sum + counts.get(t.tag)!, 0),
-    at: [...anchor, ...rest].map(({ x, y, tag }) => ({
-      x,
-      y,
-      tags: [tag],
-    })),
-  };
-}
-
-/**
- * The names the terrain carries: one headline per neighbourhood, and the name of every area it draws.
- *
- * Every area, including one carried only by declarations. That area is open water with a dashed ring over it, and
- * an unnamed ring around nothing is a circle a reader cannot account for. It is named last, because it has no
- * practice behind it, so a practised area always takes the space first.
- *
- * Headlines are seated only on areas something has landed in: a neighbourhood's name belongs on its region, and a
- * region is the ground the marks made.
- */
-export function terrainLabels(
-  topics: PlacedTopic[],
-  groups: DrawnGroup[],
-  marks: PlacedContribution[],
-): MapLabel[] {
-  const counts = countByTag(marks);
-
-  const areas = topics.map<MapLabel>((topic) => ({
-    key: `area:${topic.tag}`,
-    text: topic.tag,
-    kind: "area",
-    weight: counts.get(topic.tag) ?? 0,
-    at: [{ x: topic.x, y: topic.y, tags: [topic.tag] }],
-  }));
-  const practised = topics.filter((topic) => counts.has(topic.tag));
-  const headlines = groups.flatMap((group) => {
-    const label = headline(group, practised, counts);
-    return label === null ? [] : [label];
-  });
-
-  return byRank([...headlines, ...areas]);
 }
 
 interface Seat {
@@ -197,7 +118,7 @@ function seated(
 /** The names the stream carries. Neighbours are stacked together, so a headline spans a contiguous run of bands. */
 export function streamLabels(
   stacked: Stacked[],
-  groups: DrawnGroup[],
+  groups: readonly DrawnGroup[],
   size: GraphSize,
 ): MapLabel[] {
   const bins = stacked[0]?.lower.length ?? 0;
@@ -211,7 +132,7 @@ export function streamLabels(
   );
   const headlines = [...new Set(stacked.map((band) => band.slot))].flatMap(
     (slot) => {
-      const group = groups.find((candidate) => candidate.slot === slot);
+      const group = groups[slot];
       const bands = stacked.filter((band) => band.slot === slot);
       if (group === undefined || bands.length < minimumOf(group)) return [];
       return seated(bands, bins, size, {
