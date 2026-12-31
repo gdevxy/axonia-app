@@ -18,7 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A Mailpit of the tests' own, never the developer's on 1025. Each variant is one container, started the first time it
- * is asked for and shared by the JVM after that; Ryuk or the JVM's exit stops it.
+ * is asked for and shared by the JVM after that; Ryuk or the JVM's exit stops it. None looks up its client's name,
+ * which can hold the SMTP greeting past the sender's timeout.
  */
 public final class Mailpit {
 
@@ -40,8 +41,8 @@ public final class Mailpit {
     private Mailpit(Map<String, String> environment) {
 
         container = new GenericContainer<>(IMAGE).withExposedPorts(SMTP_PORT, API_PORT).withEnv(environment)
-                .waitingFor(Wait.forHttp("/api/v1/info").forPort(API_PORT).forStatusCode(OK)
-                        .withStartupTimeout(Duration.ofMinutes(2)));
+                .withEnv("MP_SMTP_DISABLE_RDNS", "true").waitingFor(Wait.forHttp("/api/v1/info").forPort(API_PORT)
+                        .forStatusCode(OK).withStartupTimeout(Duration.ofMinutes(2)));
         container.start();
     }
 
