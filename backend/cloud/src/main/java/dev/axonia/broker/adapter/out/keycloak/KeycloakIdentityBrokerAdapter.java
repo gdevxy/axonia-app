@@ -19,9 +19,9 @@ import dev.axonia.broker.application.OrganizationRouting;
 import dev.axonia.broker.application.port.out.IdentityBrokerAdmin;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
 import dev.axonia.broker.domain.BrokerVerificationException;
+import dev.axonia.broker.domain.DomainSettlement;
 import dev.axonia.broker.domain.SsoAliases;
 import dev.axonia.broker.domain.SsoProtocol;
-import dev.axonia.shared.api.error.ConflictException;
 
 /**
  * Keycloak-backed {@link IdentityBrokerAdmin}.
@@ -122,12 +122,13 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
         try {
             for (var write : writes) {
                 var exists = existedBefore.get(write.alias());
-                created.write(write.alias(), exists, () -> upsertIdp(spec, write, exists));
+                created.write(write.alias(), exists, () -> writeProvider(spec, write, exists));
                 mappers.reconcile(write.alias(), spec.protocol(), spec.provider());
                 organizations.linkIdentityProvider(orgId, write.alias());
             }
             organizations.route(orgId, routingOf(spec, existedBefore.keySet()));
-            requireHealthy(verifyRoutes(checkSpecOf(spec)));
+            requireHealthy(verifyRoutes(checkSpecOf(spec), false));
+            writes.stream().filter(write -> !existedBefore.get(write.alias())).forEach(write -> put(spec, write));
             removeRetiredProviders(spec, existedBefore.keySet());
         } catch (RuntimeException failure) {
             compensateFailedCreate(spec, created.aliases(), failure);
@@ -143,7 +144,7 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
     private static OrganizationRouting routingOf(BrokerConnectionSpec spec, Set<String> written) {
         var aliases = Stream.of(List.of(spec.baseAlias()), spec.ownedAliases(), spec.retiredAliases(), written)
                 .flatMap(Collection::stream).collect(Collectors.toSet());
-        return OrganizationRouting.of(spec.organizationDomains(), spec.routes(), aliases);
+        return OrganizationRouting.of(spec.organizationDomains(), spec.provedByRecord(), spec.routes(), aliases);
     }
 
     private static void requireHealthy(ConnectionCheck check) {
@@ -188,12 +189,10 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
      * this one.
      */
     private boolean writableAlias(BrokerConnectionSpec spec, String alias) {
-        var exists = idpExists(alias);
-        if (exists && !spec.ownedAliases().contains(alias)) {
-            throw new ConflictException("sso_alias_in_use",
-                    "The identity provider alias " + alias + " is already in use.");
-        }
-        return exists;
+        var held = KeycloakIdentityProviders.find(restClient, props.realm(), alias);
+        held.ifPresent(provider -> KeycloakIdentityProviders.requireOwned(provider, alias, spec.baseAlias(),
+                spec.ownedAliases()));
+        return held.isPresent();
     }
 
     /**
@@ -242,7 +241,7 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
 
     @Override
     public ConnectionCheck verifyConnection(ConnectionCheckSpec spec) {
-        return verifyRoutes(spec);
+        return verifyRoutes(spec, true);
     }
 
     /**
@@ -271,6 +270,11 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
         deleteAliases(aliases);
     }
 
+    @Override
+    public void settle(String organizationId, DomainSettlement settlement) {
+        organizations.settle(organizationId, settlement);
+    }
+
     /**
      * 2xx = deleted, 404 = already absent, and both are success per the port contract - see {@link KeycloakDeletion}.
      */
@@ -286,21 +290,21 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
     // Identity provider
     // -------------------------------------------------------------------------
 
-    private void upsertIdp(BrokerConnectionSpec spec, ProviderWrite write, boolean exists) {
-        var body = buildIdpBody(spec, write);
+    /** A provider signs nobody in until it is complete, so a new one is created switched off and enabled last. */
+    private void writeProvider(BrokerConnectionSpec spec, ProviderWrite write, boolean exists) {
         if (exists) {
-            restClient.put()
-                    .uri("/admin/realms/{realm}/identity-provider/instances/{alias}", props.realm(), write.alias())
-                    .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
-        } else {
-            restClient.post().uri("/admin/realms/{realm}/identity-provider/instances", props.realm())
-                    .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
+            put(spec, write);
+            return;
         }
+        restClient.post().uri("/admin/realms/{realm}/identity-provider/instances", props.realm())
+                .contentType(MediaType.APPLICATION_JSON).body(buildIdpBody(spec, write, false)).retrieve()
+                .toBodilessEntity();
     }
 
-    /** Only a 404 is absence; see {@link KeycloakIdentityProviders} for why any other failure is thrown. */
-    private boolean idpExists(String alias) {
-        return KeycloakIdentityProviders.find(restClient, props.realm(), alias).isPresent();
+    private void put(BrokerConnectionSpec spec, ProviderWrite write) {
+        restClient.put().uri("/admin/realms/{realm}/identity-provider/instances/{alias}", props.realm(), write.alias())
+                .contentType(MediaType.APPLICATION_JSON).body(buildIdpBody(spec, write, true)).retrieve()
+                .toBodilessEntity();
     }
 
     /**
@@ -323,10 +327,10 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
      * {@code AliasLinkingProbeTest} measures siblings link the same either way, and that another connection asserting
      * an existing address is still stopped.
      */
-    private Map<String, Object> buildIdpBody(BrokerConnectionSpec spec, ProviderWrite write) {
+    private Map<String, Object> buildIdpBody(BrokerConnectionSpec spec, ProviderWrite write, boolean enabled) {
         var providerId = spec.protocol() == SsoProtocol.OIDC ? "oidc" : "saml";
         return Map.of("alias", write.alias(), "providerId", providerId, "displayName", spec.displayName(), "enabled",
-                true, "hideOnLogin", true, "trustEmail", true, "config", completeConfig(spec, write));
+                enabled, "hideOnLogin", true, "trustEmail", true, "config", completeConfig(spec, write));
     }
 
     /**
@@ -385,9 +389,9 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
      * no notion of a route inside it. The first violation wins and the remaining routes are not read: the detail an
      * administrator acts on is one broken thing, and each further route costs several admin-API round trips.
      */
-    private ConnectionCheck verifyRoutes(ConnectionCheckSpec spec) {
+    private ConnectionCheck verifyRoutes(ConnectionCheckSpec spec, boolean inUse) {
         for (var write : ProviderWrite.plannedFor(spec.baseAlias(), spec.routes())) {
-            var check = runVerification(spec, write);
+            var check = runVerification(spec, write, inUse);
             if (!check.healthy()) {
                 return ConnectionCheck.unhealthy(detailNaming(write, check));
             }
@@ -409,11 +413,11 @@ public class KeycloakIdentityBrokerAdapter implements IdentityBrokerAdmin {
      * The actual checks live in {@link KeycloakBrokerVerifier}, which is extracted out so this class's mapper
      * reconciliation and this verification stay independently readable and within the project's complexity gate.
      */
-    private ConnectionCheck runVerification(ConnectionCheckSpec spec, ProviderWrite write) {
+    private ConnectionCheck runVerification(ConnectionCheckSpec spec, ProviderWrite write, boolean inUse) {
         var installed = mappers.getMappers(write.alias());
         return verifier.verify(BrokerVerification.builder().spec(spec).write(write).installed(installed)
                 .intended(KeycloakBrokerMappers.intendedMappers(spec.protocol(), spec.provider()))
-                .expectedSpEntityId(spEntityId()).build());
+                .expectedSpEntityId(spEntityId()).inUse(inUse).build());
     }
 
 }

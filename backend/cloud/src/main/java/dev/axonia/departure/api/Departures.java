@@ -26,22 +26,22 @@ public interface Departures {
      */
     void leaveForErasure(String organizationId, String subject);
 
-    /** Whether the person is out, removed or gone. */
-    boolean hasEnded(String organizationId, String subject);
-
     /**
      * Makes somebody who is out a member again, the identity provider's membership included. Must not be called inside
      * a transaction, because the identity provider is asked first. Refuses with {@code account_gone} when it no longer
-     * holds that account.
+     * holds that account, and with {@code managed_by_directory} while a directory has the person switched off.
      */
     void letBackIn(String organizationId, String subject);
 
-    /** Refuses with {@code removed_from_organization} whoever an Owner removed. */
+    /**
+     * Refuses with {@code removed_from_organization} whoever an Owner removed, and with {@code managed_by_directory}
+     * whoever a directory switched off.
+     */
     void requireNotRemoved(String organizationId, String subject);
 
     /**
-     * Ends the departure of somebody who left and is joining again, in the joining transaction. Returns whether there
-     * was one.
+     * Ends the departure of somebody who left and is joining again, in the joining transaction. Returns whether they
+     * were out.
      */
     boolean returned(String organizationId, String subject);
 }

@@ -26,4 +26,8 @@ public class EmailDomainClaimRecord {
     private Instant createdAt;
     private Instant updatedAt;
     private Long version;
+
+    public ProvedDomain provedDomain() {
+        return new ProvedDomain(domain, vouchedByConnectionId);
+    }
 }

@@ -5,6 +5,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -33,6 +34,15 @@ class ScimExceptionHandler {
         HttpStatus status = ex.getStatus();
         return ResponseEntity.status(status).contentType(SCIM_JSON)
                 .body(ScimError.of(status, ex.getScimType(), ex.getMessage()));
+    }
+
+    /** A value refused while the body was read keeps its own answer. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ScimError> handleUnreadable(HttpMessageNotReadableException ex) {
+
+        return handleScimException(ex.getMostSpecificCause() instanceof ScimException refusal
+                ? refusal
+                : ScimException.invalidSyntax("The request body could not be read."));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

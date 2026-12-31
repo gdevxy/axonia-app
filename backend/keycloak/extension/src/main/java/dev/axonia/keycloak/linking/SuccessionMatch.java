@@ -37,6 +37,9 @@ import java.util.function.Predicate;
  * domain it was declared for, which here is a domain the arriving alias's Organization routes to that alias.
  *
  * <p>
+ * A member is found where the predecessor's address was stored on the account, which takes a proven domain.
+ *
+ * <p>
  * Pure by design: everything Keycloak-shaped lives in {@code SuccessionLinkAuthenticator}, so this can be read, and
  * tested, as a plain statement about configuration.
  */

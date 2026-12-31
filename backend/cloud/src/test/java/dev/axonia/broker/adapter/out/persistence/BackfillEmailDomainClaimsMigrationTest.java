@@ -46,7 +46,7 @@ class BackfillEmailDomainClaimsMigrationTest extends JdbcTestSupport {
 
         assertThat(claims.findByOrganizationIdOrderByDomain("backfill-org"))
                 .extracting(EmailDomainClaimEntity::getDomain).containsExactly("acme.corp", "acme.example");
-        assertThat(claims.findVerifiedDomains("backfill-org")).isEmpty();
+        assertThat(claims.findByOrganizationIdAndVerifiedAtNotNullOrderByDomain("backfill-org")).isEmpty();
     }
 
     @Test

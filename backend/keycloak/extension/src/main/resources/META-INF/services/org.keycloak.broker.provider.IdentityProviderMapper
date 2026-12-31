@@ -1,0 +1,2 @@
+dev.axonia.keycloak.assertion.OidcAttributeImporter
+dev.axonia.keycloak.assertion.SamlAttributeImporter

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import dev.axonia.broker.application.port.out.MemberIdentityLinks;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
@@ -53,13 +54,20 @@ class KeycloakFederatedIdentities implements MemberIdentityLinks {
      */
     @Override
     public List<String> federatedIdentitiesOf(String subject) {
+        return linksOf(subject).stream().map(MemberLink::alias).toList();
+    }
+
+    @Override
+    public List<MemberLink> linksOf(String subject) {
 
         var links = restClient.get().uri("/admin/realms/{realm}/users/{id}/federated-identity", props.realm(), subject)
                 .retrieve().body(LINKS);
-        return links == null
-                ? List.of()
-                : links.stream().map(link -> link.get("identityProvider")).filter(String.class::isInstance)
-                        .map(String.class::cast).toList();
+        if (links == null) {
+            throw new RestClientException("Keycloak answered no list of federated identities");
+        }
+        return links.stream().filter(link -> link.get("identityProvider") instanceof String)
+                .map(link -> new MemberLink((String) link.get("identityProvider"), (String) link.get("userName")))
+                .toList();
     }
 
     /**

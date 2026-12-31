@@ -13,7 +13,6 @@ import dev.axonia.departure.api.spi.ResettableInvites;
 import dev.axonia.departure.application.port.out.DepartureStore;
 import dev.axonia.departure.domain.MembershipStanding;
 import dev.axonia.departure.domain.MembershipState;
-import dev.axonia.identity.api.MemberActivation;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.error.ConflictException;
@@ -29,9 +28,9 @@ public class MemberRemovals {
 
     private final Departures departures;
     private final DepartureStore store;
+    private final CurrentDepartures current;
     private final Organizations organizations;
     private final OrganizationOwners owners;
-    private final MemberActivation activation;
     private final MemberProfile profile;
     private final Memberships memberships;
     private final List<ResettableInvites> resettableInvites;
@@ -42,9 +41,9 @@ public class MemberRemovals {
         var organizationId = requireOwnedOrganization();
         requireKnown(organizationId, subject);
         return MembershipStanding.builder()
-                .state(store.reasonOf(organizationId, subject).map(MembershipState::after)
+                .state(current.reasonOf(organizationId, subject).map(MembershipState::after)
                         .orElse(MembershipState.PRESENT))
-                .directoryManaged(activation.isDirectoryManaged(organizationId, subject))
+                .directoryManaged(current.areUpToTheDirectory(organizationId, subject))
                 .lastOwner(owners.isLastOwner(organizationId, subject))
                 .resettableInvites(resettableInvites.stream().anyMatch(invites -> invites.existIn(organizationId)))
                 .build();

@@ -3,7 +3,7 @@ package dev.axonia.events.adapter.out.organization;
 import org.springframework.stereotype.Component;
 
 import dev.axonia.events.application.port.out.OrganizationAccess;
-import dev.axonia.identity.api.EndedMemberships;
+import dev.axonia.identity.api.MemberPresence;
 import dev.axonia.organization.api.OrganizationLifecycleState;
 import dev.axonia.organization.api.OrganizationRegistry;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 class OrganizationAccessAdapter implements OrganizationAccess {
 
     private final OrganizationRegistry organizationService;
-    private final EndedMemberships endedMemberships;
+    private final MemberPresence presence;
 
     @Override
     public boolean isActive(String organizationId) {
@@ -28,8 +28,8 @@ class OrganizationAccessAdapter implements OrganizationAccess {
     }
 
     @Override
-    public boolean hasEnded(String organizationId, String userId) {
+    public boolean isOut(String organizationId, String userId) {
 
-        return endedMemberships.hasEnded(organizationId, userId);
+        return presence.isOut(organizationId, userId);
     }
 }

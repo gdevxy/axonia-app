@@ -38,11 +38,6 @@ public class ScimUserMapper {
         return scimUser.displayName();
     }
 
-    public boolean getActive(ScimUser scimUser) {
-
-        return scimUser.active();
-    }
-
     public String getExternalId(ScimUser scimUser) {
 
         return scimUser.externalId();

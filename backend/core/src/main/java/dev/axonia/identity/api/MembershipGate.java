@@ -17,14 +17,14 @@ import lombok.RequiredArgsConstructor;
 public class MembershipGate {
 
     private final OrganizationRegistry organizations;
-    private final EndedMemberships endedMemberships;
+    private final MemberPresence presence;
 
     /** Locks first, so a membership ending at the same moment either is seen here or takes the new row with it. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireNotEnded(String organizationId, String subject) {
 
         organizations.lockMembership(organizationId);
-        if (endedMemberships.hasEnded(organizationId, subject)) {
+        if (presence.isOut(organizationId, subject)) {
             throw new ForbiddenException("membership_ended", "This membership has ended.");
         }
     }

@@ -18,9 +18,6 @@ import dev.axonia.broker.domain.OrganizationDomain;
  */
 final class OrganizationDomainAssertions {
 
-    /** The synthetic domain enterprise provisioning seeds an Organization with before a real one is known. */
-    private static final String PLACEHOLDER_DOMAIN_SUFFIX = ".hub.invalid";
-
     private OrganizationDomainAssertions() {
     }
 
@@ -47,8 +44,8 @@ final class OrganizationDomainAssertions {
                     : ConnectionCheck.unhealthy("organization " + organizationId + " does not route " + expectedDomain
                             + " to identity provider " + v.alias() + " (routes it to " + routeOf(held.get()) + ")");
         }
-        var placeholder = domains.stream().map(OrganizationDomain::name)
-                .filter(d -> d.endsWith(PLACEHOLDER_DOMAIN_SUFFIX)).findFirst();
+        var placeholder = domains.stream().filter(OrganizationDomain::isPlaceholder).map(OrganizationDomain::name)
+                .findFirst();
         if (placeholder.isPresent()) {
             return ConnectionCheck.unhealthy("organization " + organizationId
                     + " still carries the provisioning placeholder domain " + placeholder.get() + " instead of "

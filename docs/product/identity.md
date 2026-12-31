@@ -59,6 +59,8 @@ a fallback for tenants not yet using SCIM.
   the only name a SCIM read returns.
 - **Given name** - the `{given}` part a matching name pattern captured. It is absent when no
   pattern matched, and a greeting then falls back to the display name.
+- **Asserted address** - the email address a connection states for somebody at sign-in.
+  It becomes the account's address when its domain is proven for that connection's Organization.
 - **Provider login** - the handle a person is known by at their provider (a GitHub
   username, for instance). It is the honest fallback name: a provider that asserts no
   name at all leaves the member shown by their login rather than stopped at a form to
@@ -75,8 +77,9 @@ a fallback for tenants not yet using SCIM.
   GitHub or a password - keeps one, also when an enterprise is their only membership.
   A person whose one way in is their enterprise's login or directory, and who belongs
   only to it, has none, whether they sign in through the enterprise or land in the
-  lobby first: that account belongs to the enterprise. A former employee the enterprise
-  deprovisioned is still its workforce in this sense. The ways in are read from the
+  lobby first: that account belongs to the enterprise.
+  A person the enterprise's directory switched off no longer belongs to it, so a later sign-in that reaches the lobby records an account.
+  The ways in are read from the
   identity provider at sign-in and never copied; see
   [[docs/adr/0070-an-account-belongs-to-whoever-holds-a-way-in]].
   It outlives every hub and is erased with the person. An agent
@@ -128,7 +131,7 @@ a fallback for tenants not yet using SCIM.
 - **Owner-active guarantee** - a personal access token never outlives its owner's standing:
   the instant that member's profile is de-provisioned (its active flag goes false), the token
   stops authenticating even if it is otherwise unexpired. A member's agent loses its door the
-  moment the member does.
+  moment the member does, and is answered 401 until the member is back.
 - **Provisioned user** - a user record written by SCIM before their first login. They
   have a display name, email, and org-membership, but no auth `sub` yet.
 - **SCIM resource id** - the handle a provisioning directory uses to address one person or
@@ -144,15 +147,20 @@ a fallback for tenants not yet using SCIM.
   the provisioning client knows to go match the record it already has rather than keep
   retrying a create that can never succeed.
 - **Active flag** - whether a user profile is enabled. SCIM `PATCH active:false` or
-  `DELETE` sets this to false (de-provisioning): the person cannot log in; their
-  profile and history are retained. An absent/false `active` flag also excludes the
-  record from login reconciliation.
+  `DELETE` sets this to false (de-provisioning), and so does a push that already says `active:false`.
+  A push that says nothing about it leaves it as it is, and a new record starts active.
+  While it is false, every request that names the Organization is refused as an ended membership, and the
+  profile and history are retained.
+  An inactive record is also excluded from login reconciliation.
 - **De-provisioning** - removing a person from the product when they leave a
-  customer's directory. SCIM signals it via `PATCH active:false` or `DELETE`; axonia
-  deactivates the profile and removes the org-membership. History is never deleted.
+  customer's directory. SCIM signals it via `active:false` or `DELETE`; axonia
+  deactivates the profile and, on axonia.dev, records that the membership ended and removes it at the identity provider.
+  Roles, community memberships and history stay, so switching the person on again brings those back.
+  Mentoring pairings end when the person is switched off, and stay ended.
 - **Reconciliation** - on first OIDC login, attaching an auth `sub` to a
-  pre-provisioned SCIM record matched by email. The profile is already there; login
-  completes the link. De-provisioned records are excluded from reconciliation.
+  pre-provisioned SCIM record matched by email: the one the token carries, then those the Organization vouches for. The profile is already there; login
+  completes the link. A de-provisioned record takes the `sub` as well, and stays inactive: its person is refused
+  from their first request, and switching them on in the directory lets them in.
 - **Directory group** - a group synced from the customer's directory via SCIM. Stored
   with a **reconciliation key** (display name for Keycloak-brokered tenants, object id
   for Entra) so the `access` context can join synced membership to its group→role
@@ -377,6 +385,8 @@ a fallback for tenants not yet using SCIM.
   group graph into its own. What the group is *called* is the customer's business (a name
   for a Keycloak-brokered directory, an object id for Entra); axonia treats it as an opaque
   key and matches it against the bindings the product owns.
+- **A group counts where it was asserted.** Each group is kept with the connection that stated it, and is read only in the Organization that connection belongs to.
+  Somebody in two federated Organizations holds in each what that Organization's own provider says.
 - **Group membership is asserted, not mirrored** - a person's groups are re-read from the
   assertion at every sign-in, so a change made in the customer's directory takes effect the
   next time that person logs in. That next-login latency is the deliberate trade for not
@@ -426,6 +436,7 @@ a fallback for tenants not yet using SCIM.
   **no Organization** - a person first, a tenant member only if and when they create or
   join one (self-serve hubs: [[docs/product/hub]]). Social accounts are never silently
   merged across providers by email; a person's identity stays one stable subject.
+  Their address is taken over when the provider states that it is verified. Somebody without one signs in all the same, and a later sign-in fills it in.
 - **Be someone even without an Organization.** A person with no active Organization can
   still read their own profile (served from their sign-in identity until an
   Organization-scoped profile exists) and list the Organizations they could switch into:
@@ -462,6 +473,8 @@ a fallback for tenants not yet using SCIM.
   A connection covers all of its proved and declared domains at once, and a connection that covers only some of the people it claims cannot match its specification: the check names the domain that is not routing rather than agreeing with whichever domain happened to be listed first.
   Each domain is marked routing or not routing from the registrations actually serving it rather than from the list of domains proved.
   The two can differ, and where they differ the marker is the one an administrator can act on.
+- **Connect a login before its domain is proven.** Employees who arrive at a domain still waiting for its proof are signed in without an address on their account.
+  The first sign-in after the proof gives them the address.
 - **Sign in on a name only Microsoft can vouch for.** An Organization whose only address is one Microsoft issued and operates - a name for which no DNS record can ever be published, by anybody - proves it in one action, from the directory a sign-in through its own connection has already proved.
   Without that second path such an Organization cannot sign in at all, because the only proof otherwise accepted is one it is impossible for them to give.
 - **Keep a member one person when their company renames itself.** A company that adds a domain and
@@ -569,14 +582,20 @@ a fallback for tenants not yet using SCIM.
   in. Filter support: `eq` on `userName` and `externalId`; bulk operations are not
   supported.
 - **De-provision automatically.** When a user is removed from the customer's directory,
-  SCIM signals it (`PATCH active:false` or `DELETE`): the profile is deactivated and the
-  org-membership is removed. The person cannot log in; their acts, memberships, and
-  history are retained.
+  SCIM signals it (`active:false` or `DELETE`) and the profile is deactivated.
+  In both editions the person's next request to the Organization is refused as an ended membership, whatever credential it carries, also when they had never signed in before.
+  An agent acting for them, on a personal access token or an agent connection, is answered 401, as for a token that is not valid.
+  Upcoming sessions and every other message reach them neither by mail nor in their panel, and their private calendar feed answers as for somebody who is not a member.
+  On axonia.dev the Organization also leaves their list and the identity provider forgets the membership; a call it misses is repeated.
+  Their roles, community memberships and history are retained, and their mentoring pairings end.
+- **Let them back in the same way.** Switched on again in the directory, the person has their access, roles and communities back, and on axonia.dev the identity provider holds the membership again.
+  The same agent tokens and calendar feed work again, and messages sent from then on reach them.
+  The directory decides this for somebody it switched off as long as it holds a SCIM token that is neither revoked nor expired; without one, an Owner on axonia.dev lets them back in.
+  A removal an Owner made stands until an Owner lifts it.
 - **Outlive a removal.** Removing somebody from an Organization ends their membership at the identity provider and never deletes their account, even where that Organization's own sign-in created it.
 - **Reconcile on first login.** A SCIM-provisioned user who logs in for the first time is
   matched to their pre-existing profile by email, and their auth subject is attached. They
-  arrive in the product with their profile already complete. A de-provisioned record is
-  excluded from reconciliation.
+  arrive in the product with their profile already complete. A de-provisioned record never lets them in.
 - **Hold a pushed person's subject before they sign in.** In a Self-hosted installation that matches accounts on Entra's object id, a directory that files people under that object id (`externalId` mapped from `objectId`) gives each pushed person the subject they will sign in with at provisioning time.
   They can be credited, assigned and granted roles at once, and their first sign-in finds them by subject rather than by address.
   A value that is not shaped like an object id, such as Entra's default `mailNickname`, is never taken for a subject, so a wrong mapping falls back to reconciliation by email.
@@ -696,11 +715,23 @@ a fallback for tenants not yet using SCIM.
   matched by its directory object id, so a push that omits it is answered as a bad request
   naming the missing attribute, rather than stored as a group no role binding can ever
   reach.
-- **An inactive profile is excluded from login.** De-provisioning sets `active = false`;
-  the record is retained but the person cannot log in and is excluded from reconciliation.
+- **An inactive profile keeps its person out.** De-provisioning sets `active = false` and retains the record.
+  Every request naming the Organization is checked against it before a profile is provisioned, and signing in leaves it as it is.
+  Somebody without a subject yet is recognised by their address, as long as everybody present holds another one.
+- **A push decides whether somebody is in when it says so.** Stating `active`, deleting a person and creating one each decide it, also where nothing changes.
+  A push that leaves `active` out updates the profile, and a departure keeps the reason it was recorded with.
+- **`active` is true or false.** A boolean and its name in any case, as Entra sends it, are read alike, and so is the path `urn:ietf:params:scim:schemas:core:2.0:User:active`.
+  Any other value is answered as a bad request with the SCIM type `invalidValue`.
 - **SCIM provisioning and JIT share the same profile store.** A SCIM record and a
   JIT-provisioned profile are the same entity - one row per user. Reconciliation by email
   on first login merges them; there is no separate SCIM-only table for users.
+- **An address reconciles only the one profile nobody holds.** Where two profiles sit at an address, or the one there already belongs to somebody, the person arriving takes neither.
+  An edition may vouch for further addresses of somebody whose token carries none or another one, and is asked only while the Organization has a pushed profile nobody has signed in as, or a switched-off one.
+  On axonia.dev those are the addresses the Organization's own connections stated at the person's last sign-in through each of them, whether or not the domain is proven.
+  Every connection of the Organization counts, and none of another Organization does.
+  Where several of them match, a profile that is switched off decides.
+  Where it cannot answer, the request ends and nobody is let in.
+  A later sign-in without an address keeps the one the directory pushed.
 - **Somebody who already has a profile is never reconciled onto a second one.** Matching by address
   is how a directory's record and a person's first sign-in become one profile, and it applies only
   while that person has no profile of their own yet. Once they do, theirs is refreshed and a
@@ -858,6 +889,12 @@ a fallback for tenants not yet using SCIM.
   visitor who uses it. A proved domain is exclusive to one Organization; an
   unproved one routes nobody rather than voiding the connection it sits on, because an
   administrator configuring SSO rarely holds the DNS in the same hour.
+- **An address counts only on a proven domain.** What a connection asserts about an address is stored when its domain is proven for that Organization, for a first sign-in and for every later one.
+  An account that already has an address keeps it.
+- **An account is linked to a login by signing in through it.** This holds for a company's connection, Google and GitHub alike: no page and no request adds a login to an account.
+  Somebody whose address already belongs to another account confirms that account at their first sign-in, or keeps an account of their own.
+- **What the identity provider holds about a domain follows the claims stored here.** A withdrawn domain is given up as soon as the withdrawal is saved, and one proved again is routed again where a connection still declares it.
+  A step the identity provider missed is repeated until it holds.
 - **There are two proofs of a domain, and the product records which one was used.** The ordinary proof is a record in the domain's own DNS.
   The second is the directory that issued the name, and it applies to nothing else: only to the names Microsoft issues and operates itself, where no DNS record can exist for anybody to publish.
   Recording which proof stands behind a domain is not bookkeeping, because the two do not expire together.
@@ -968,7 +1005,7 @@ a fallback for tenants not yet using SCIM.
   So where a lapse is stated beside a recorded pass, the console weighs the two rather than asserting either. A pass predating the date is no evidence against the lapse and the connection is named as failing; a pass recorded on or after the date is evidence against the date, and what is called into question is the date on record rather than the connection.
 - **A person's groups come from the assertion.** The directory that authenticated somebody is
   the authority on which groups they are in, exactly as it is for their name and picture, and
-  what it states is always current. The synced directory stands in for it only where the
+  what it states is always current. It is that authority for its own Organization and no other. The synced directory stands in for it only where the
   assertion carries nothing at all and the Organization's provider is one that can drop the
   claim entirely, because there that silence is otherwise a silent denial - and never for an
   agent's token, which reads no groups at all. The assertion is the source; the directory is
@@ -1115,16 +1152,6 @@ required there rather than being something only the API could grant.
 
 ## Known limits
 
-- **A person's asserted groups are one set across every Organization they belong to.**
-  The groups an identity provider states at sign-in are read as a single set, so somebody
-  who belongs to two federated Organizations carries whatever their most recent sign-in
-  asserted into both of them. Where an Organization binds roles to groups, that is a real
-  crossing of a boundary the rest of this context holds firmly, and it is knowingly
-  outstanding rather than closed: scoping the assertion per connection would take
-  group-conferred roles away from every Organization that federates without also running
-  directory provisioning, which is a worse trade than the one it fixes. The narrower fix,
-  resolving groups from each Organization's own provisioned directory, is the intended
-  destination.
 - **A device label is only as truthful as the browser that sent it, and only as complete as what axonia has seen.**
   It is parsed from a self-declared header, so a browser that misreports itself is believed, and an iPad in desktop mode is indistinguishable from a Mac and reads as one. A session that predates the recording, or whose requests carried nothing readable, has no label until its next request supplies one, and the store that holds labels fails open, so a row can honestly say it has no device on a day the cache is unavailable.
   None of this can put a wrong device on the wrong session, which is the only failure that would matter here: a label is written under the session id of the very request that carried it.

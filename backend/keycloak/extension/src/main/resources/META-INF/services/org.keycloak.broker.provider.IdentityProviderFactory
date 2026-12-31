@@ -1,0 +1,4 @@
+dev.axonia.keycloak.assertion.OidcProviderFactory
+dev.axonia.keycloak.assertion.SamlProviderFactory
+dev.axonia.keycloak.assertion.GoogleProviderFactory
+dev.axonia.keycloak.assertion.GitHubProviderFactory

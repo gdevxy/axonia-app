@@ -204,6 +204,20 @@ class OutboxRowProcessorTest {
         verify(batch, never()).send(any());
     }
 
+    @Test
+    void somebodyWhoIsOutIsSentNoMail() {
+
+        var row = aPendingRow(1L, "user-1");
+        when(recipientDirectory.recipientsOf(ORG, List.of("user-1")))
+                .thenReturn(List.of(new Recipient("user-1", "Ada", "ada@example.com", Presence.DEACTIVATED, null)));
+        when(gate.admit(row)).thenReturn(Optional.empty());
+
+        processor.process(row, batch);
+
+        verify(outbox).markSuppressed(1L, ORG, "NOT_A_MEMBER", NOW);
+        verify(batch, never()).send(any());
+    }
+
     /**
      * The exact scenario a single shared transaction could not survive: a transport failure - or, for real, any
      * {@code DataAccessException} - must roll back cleanly rather than being swallowed here. Nothing in this class

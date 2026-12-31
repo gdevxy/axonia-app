@@ -17,7 +17,9 @@ import dev.axonia.broker.adapter.out.persistence.JdbcSsoConnectionStore;
 import dev.axonia.broker.adapter.out.persistence.SsoConnectionEntity;
 import dev.axonia.broker.adapter.out.persistence.SsoConnectionEntityMother;
 import dev.axonia.broker.adapter.out.persistence.SsoConnectionRepository;
+import dev.axonia.broker.api.SsoConnectionStatus;
 import dev.axonia.broker.application.port.out.MicrosoftTenantDirectory;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SamlTrustRoot;
 import dev.axonia.broker.domain.SsoProtocol;
 import dev.axonia.identity.api.IdpProvider;
@@ -25,6 +27,7 @@ import dev.axonia.shared.api.error.ConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * The proof rule, adversarially. Both halves are required, and the failing cases below are the reason: with Microsoft
@@ -135,6 +138,24 @@ class DirectoryDomainProofTest extends BrokerJdbcTestSupport {
         // then
         assertThat(proved).isFalse();
         assertThat(verifiedAtOf(ORG, "contoso.onmicrosoft.com")).isNull();
+    }
+
+    @Test
+    void theConnectionThatDeclaresTheDomainVouchesForItBeforeAnyOther() {
+
+        // given
+        claim(ORG, "contoso.onmicrosoft.com");
+        connections.save(entra(TENANT).organizationId(ORG).status(SsoConnectionStatus.DRAFT.name())
+                .tenantProvedAt(Instant.EPOCH).build());
+        var declaring = connections.save(entra(TENANT).organizationId(ORG).tenantProvedAt(Instant.EPOCH)
+                .keycloakIdpAlias("acme-declaring").emailDomains("Contoso.onmicrosoft.com").build());
+
+        // when
+        proofVouching(TENANT).prove(ORG, "contoso.onmicrosoft.com");
+
+        // then
+        assertThat(claims.findByOrganizationIdAndDomain(ORG, "contoso.onmicrosoft.com").orElseThrow()
+                .getVouchedByConnectionId()).isEqualTo(declaring.getId());
     }
 
     @Test
@@ -338,14 +359,15 @@ class DirectoryDomainProofTest extends BrokerJdbcTestSupport {
         claim(ORG, "contoso.onmicrosoft.com");
         provedConnection(TENANT);
         var emailDomainClaims = new EmailDomainClaims(emailDomainClaimStore, name -> List.of(), emailDomainProof(),
-                proofVouching(TENANT));
+                proofVouching(TENANT), mock(EmailDomainRelease.class));
 
         // when
         var proved = emailDomainClaims.verifyViaDirectory(ORG, "  CONTOSO.OnMicrosoft.com  ");
 
         // then
         assertThat(proved).isTrue();
-        assertThat(emailDomainClaims.verifiedDomainsOf(ORG)).containsExactly("contoso.onmicrosoft.com");
+        assertThat(emailDomainClaims.provedDomainsOf(ORG)).extracting(ProvedDomain::name)
+                .containsExactly("contoso.onmicrosoft.com");
     }
 
     /** Microsoft placing every domain it is asked about in {@code tenant}. */
@@ -369,7 +391,8 @@ class DirectoryDomainProofTest extends BrokerJdbcTestSupport {
     /** The bean that owns the write. In production it is reached through the proxy; here it is called directly. */
     private EmailDomainProof emailDomainProof() {
 
-        return new EmailDomainProof(emailDomainClaimStore, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new EmailDomainProof(emailDomainClaimStore, mock(EmailDomainRelease.class),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     /** An Entra connection whose directory is only what an administrator typed, until {@code tenantProvedAt} is set. */

@@ -1,6 +1,7 @@
 package dev.axonia.identity.application.scim;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -11,12 +12,14 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 
+import dev.axonia.identity.api.DirectoryDecision;
 import dev.axonia.identity.api.MemberDeactivated;
 import dev.axonia.identity.api.spi.DirectorySubjects;
 import dev.axonia.identity.application.FixedNamePatterns;
 import dev.axonia.identity.application.SuccessionAdoption;
 import dev.axonia.identity.application.port.out.UserStore;
 import dev.axonia.identity.domain.UserAccount;
+import dev.axonia.organization.api.OrganizationRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,6 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @MockitoSettings
@@ -51,13 +55,17 @@ class ScimUserServiceTest {
     @Mock
     ApplicationEventPublisher events;
 
+    @Mock
+    OrganizationRegistry organizations;
+
     ScimUserService sut;
 
     @BeforeEach
     void setUp() {
 
         sut = new ScimUserService(userStore, mapper, successions,
-                new DirectorySubjectClaim(directorySubjects, userStore), events, FixedNamePatterns.none());
+                new DirectorySubjectClaim(directorySubjects, userStore), events, FixedNamePatterns.none(),
+                organizations);
     }
 
     // --- create ---
@@ -534,17 +542,16 @@ class ScimUserServiceTest {
                 .userId("sub-grace").build();
         when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-20")).thenReturn(Optional.of(existing));
         when(userStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(mapper.getActive(any())).thenReturn(false);
 
         // when
-        sut.replace(PRINCIPAL, "scim-20", scimUserInput("grace@acme.test", "ext-20", "Grace"));
+        sut.replace(PRINCIPAL, "scim-20", scimUserInput("grace@acme.test", "ext-20", "Grace", false));
 
         // then
         verify(events).publishEvent(new MemberDeactivated("tenant-1", "sub-grace"));
     }
 
     @Test
-    void deactivatingAnAlreadyInactiveUserPublishesNothing() {
+    void switchingOffAnAlreadyInactiveUserAnnouncesTheDecisionAlone() {
 
         // given
         UserAccount existing = UserAccount.builder().id(20L).organizationId("tenant-1").scimId("scim-20").active(false)
@@ -556,11 +563,12 @@ class ScimUserServiceTest {
         sut.delete(PRINCIPAL, "scim-20");
 
         // then
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events, never()).publishEvent(any(MemberDeactivated.class));
+        verify(events).publishEvent(new DirectoryDecision("tenant-1", "sub-grace", false));
     }
 
     @Test
-    void reactivatingPublishesNothing() {
+    void switchingOnAnnouncesTheDecision() {
 
         // given
         UserAccount existing = UserAccount.builder().id(20L).organizationId("tenant-1").scimId("scim-20").active(false)
@@ -573,7 +581,8 @@ class ScimUserServiceTest {
                 ScimPatchRequest.of(List.of(new ScimPatchOperation("replace", "active", true))));
 
         // then
-        verify(events, never()).publishEvent(any(Object.class));
+        verify(events).publishEvent(new DirectoryDecision("tenant-1", "sub-grace", true));
+        verifyNoMoreInteractions(events);
     }
 
     @Test
@@ -1013,7 +1022,6 @@ class ScimUserServiceTest {
         when(mapper.getDisplayName(replacement)).thenReturn("Kay");
         when(mapper.getUserName(replacement)).thenReturn("k@acme.test");
         when(mapper.getExternalId(replacement)).thenReturn("ext-31");
-        when(mapper.getActive(replacement)).thenReturn(true); // still active
 
         ArgumentCaptor<UserAccount> captor = ArgumentCaptor.forClass(UserAccount.class);
         UserAccount saved = existing.toBuilder().displayName("Kay").build();
@@ -1035,11 +1043,10 @@ class ScimUserServiceTest {
                 .externalId("ext-30").displayName("Ivy").email("ivy@acme.test").active(true).userId("sub-ivy").build();
         when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-30")).thenReturn(Optional.of(existing));
 
-        ScimUser replacement = scimUserInput("ivy-new@acme.test", "ext-30-new", "Ivy New");
+        ScimUser replacement = scimUserInput("ivy-new@acme.test", "ext-30-new", "Ivy New", false);
         when(mapper.getDisplayName(replacement)).thenReturn("Ivy New");
         when(mapper.getUserName(replacement)).thenReturn("ivy-new@acme.test");
         when(mapper.getExternalId(replacement)).thenReturn("ext-30-new");
-        when(mapper.getActive(replacement)).thenReturn(false);
 
         ArgumentCaptor<UserAccount> captor = ArgumentCaptor.forClass(UserAccount.class);
         UserAccount saved = existing.toBuilder().displayName("Ivy New").email("ivy-new@acme.test")
@@ -1095,7 +1102,6 @@ class ScimUserServiceTest {
         when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-7")).thenReturn(Optional.of(existing));
 
         ScimUser in = scimUserInput("alice@acme.test", "ext-ou", "Alice");
-        when(mapper.getActive(in)).thenReturn(true);
         when(mapper.getDisplayName(in)).thenReturn("Alice");
         when(mapper.getUserName(in)).thenReturn("alice@acme.test");
         when(mapper.getExternalId(in)).thenReturn("ext-ou");
@@ -1187,8 +1193,13 @@ class ScimUserServiceTest {
 
     private ScimUser scimUserInput(String email, String externalId, String displayName) {
 
+        return scimUserInput(email, externalId, displayName, true);
+    }
+
+    private ScimUser scimUserInput(String email, String externalId, String displayName, Boolean active) {
+
         return ScimUser.builder().externalId(externalId).userName(email).displayName(displayName)
-                .emails(List.of(new ScimEmail(email, "work", true))).active(true).build();
+                .emails(List.of(new ScimEmail(email, "work", true))).active(active).build();
     }
 
     private ScimUser scimUserOutput(String id) {
@@ -1212,5 +1223,111 @@ class ScimUserServiceTest {
 
         return UserAccount.builder().id(99L).organizationId("tenant-1").scimId("scim-existing").externalId(externalId)
                 .displayName("Existing").email(email).active(true).build();
+    }
+
+    // --- who the directory says is in ---
+
+    @Test
+    void create_ofSomebodyAlreadySwitchedOff_isInactive() {
+
+        // given
+        var in = scimUserInput("dana@acme.test", OBJECT_ID, "Dana", false);
+        when(mapper.getExternalId(in)).thenReturn(OBJECT_ID);
+        when(directorySubjects.subjectOf(OBJECT_ID)).thenReturn(Optional.of(OBJECT_ID));
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.create(PRINCIPAL, in);
+
+        // then
+        assertThat(captor.getValue().active()).isFalse();
+        verify(events).publishEvent(new DirectoryDecision("tenant-1", OBJECT_ID, false));
+    }
+
+    @Test
+    void create_thatSaysNothingAboutActive_isActive() {
+
+        // given
+        var in = scimUserInput("dana@acme.test", null, "Dana", null);
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.create(PRINCIPAL, in);
+
+        // then
+        assertThat(captor.getValue().active()).isTrue();
+    }
+
+    @Test
+    void create_ofSomebodySwitchedOffUnderAnOpenSuccession_switchesTheAdoptedRowOff() {
+
+        // given
+        var in = scimUserInput("ada@new.ch", null, "Ada", false);
+        when(successions.adopt(eq("tenant-1"), any())).thenReturn(Optional.of(UserAccount.builder().id(7L)
+                .organizationId("tenant-1").scimId("scim-old").userId("sub-ada").active(true).build()));
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.create(PRINCIPAL, in);
+
+        // then
+        assertThat(captor.getValue().active()).isFalse();
+        verify(events).publishEvent(new MemberDeactivated("tenant-1", "sub-ada"));
+        verify(events).publishEvent(new DirectoryDecision("tenant-1", "sub-ada", false));
+    }
+
+    @Test
+    void replace_thatSaysNothingAboutActive_keepsIt() {
+
+        // given
+        var existing = UserAccount.builder().id(20L).organizationId("tenant-1").scimId("scim-20").active(false).build();
+        when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-20")).thenReturn(Optional.of(existing));
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.replace(PRINCIPAL, "scim-20", scimUserInput("grace@acme.test", "ext-20", "Grace", null));
+
+        // then
+        assertThat(captor.getValue().active()).isFalse();
+    }
+
+    @Test
+    void patch_withoutAPath_appliesEachAttributeTheValueNames() {
+
+        // given
+        var existing = UserAccount.builder().id(20L).organizationId("tenant-1").scimId("scim-20").active(true)
+                .userId("sub-grace").build();
+        when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-20")).thenReturn(Optional.of(existing));
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.patch(PRINCIPAL, "scim-20", ScimPatchRequest
+                .of(List.of(new ScimPatchOperation("replace", null, Map.of("active", false, "displayName", "Grace")))));
+
+        // then
+        assertThat(captor.getValue().active()).isFalse();
+        assertThat(captor.getValue().displayName()).isEqualTo("Grace");
+        verify(events).publishEvent(new MemberDeactivated("tenant-1", "sub-grace"));
+    }
+
+    @Test
+    void patch_withNeitherPathNorAttributes_changesNothing() {
+
+        // given
+        when(userStore.findByOrganizationIdAndScimId("tenant-1", "scim-20")).thenReturn(Optional.of(pending()));
+        var captor = ArgumentCaptor.forClass(UserAccount.class);
+        when(userStore.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        sut.patch(PRINCIPAL, "scim-20",
+                ScimPatchRequest.of(List.of(new ScimPatchOperation("replace", null, "active"))));
+
+        // then
+        assertThat(captor.getValue().active()).isTrue();
     }
 }

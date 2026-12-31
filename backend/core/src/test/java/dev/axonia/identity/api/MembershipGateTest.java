@@ -32,7 +32,7 @@ class MembershipGateTest {
             ended.add("alice");
             return null;
         }).when(organizations).lockMembership("acme");
-        var sut = new MembershipGate(organizations, FixedEndedMemberships.of(ended));
+        var sut = new MembershipGate(organizations, FixedMemberPresence.outside(ended));
 
         // when / then
         assertThatThrownBy(() -> sut.requireNotEnded("acme", "alice")).isInstanceOf(ForbiddenException.class)
@@ -43,7 +43,7 @@ class MembershipGateTest {
     void anybodyElsePasses() {
 
         // given
-        var sut = new MembershipGate(organizations, FixedEndedMemberships.none());
+        var sut = new MembershipGate(organizations, FixedMemberPresence.everybodyIn());
 
         // when / then
         assertThatCode(() -> sut.requireNotEnded("acme", "alice")).doesNotThrowAnyException();

@@ -16,6 +16,14 @@ public interface DepartureStore {
 
     Set<String> subjectsOutOf(String organizationId);
 
+    Set<String> subjectsSwitchedOffIn(String organizationId);
+
+    /** Whether the directory last said they are out, beside or instead of an Owner. False when nothing is recorded. */
+    boolean isSwitchedOffByDirectory(String organizationId, String subject);
+
+    /** Notes what the directory says about somebody an Owner removed, whose removal stands. */
+    void noteDirectory(String organizationId, String subject, boolean switchedOff);
+
     /** Whoever the identity provider may still list as a member of this Organization. */
     List<String> pendingAtIdentityProvider(String organizationId);
 

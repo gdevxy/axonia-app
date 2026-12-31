@@ -64,6 +64,36 @@ helm upgrade axonia oci://ghcr.io/gdevxy/charts/axonia --version 0.9.0 --namespa
 About axonia in the account menu then names 0.9.0.
 From there on it finds newer releases at the new address, which asks nothing new of a firewall: it is still `api.github.com`.
 
+## After 1.0: inactive profiles
+
+From the first release after 1.0.1 on, a person whose profile is inactive is refused on every request, agents included.
+They receive no messages, and their calendar feed stops.
+A profile is inactive because the directory switched the person off over SCIM or deleted them there.
+
+List them and restore access before upgrading: the running release accepts the same change, and an Owner whose own profile is inactive can create a SCIM token only until then.
+
+List them as the owner role (`DATABASE_OWNER_USERNAME`):
+
+```sql
+SELECT display_name, email, last_seen_at, scim_id FROM identity_user WHERE NOT active ORDER BY display_name;
+```
+
+`last_seen_at` is empty for somebody who has never signed in.
+
+For somebody on that list who should have access, assign them to the application in the directory again and let it provision them: it sends `active` as true.
+In Entra, provision on demand does this for one person at once.
+Where the directory no longer provisions, create a SCIM token as an Owner in the settings under directory sync, and send the same change by hand with the `scim_id` from the list:
+
+```sh
+curl -X PATCH "https://<host>/scim/v2/Users/<scim_id>" \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/scim+json" \
+  -d '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"active","value":true}]}'
+```
+
+Revoke that token afterwards.
+
+Run the query again before upgrading: whoever is still listed is refused from then on.
+
 ## Rotating the settings key
 
 The settings key, `AXONIA_SETTINGS_KEY`, encrypts the secrets an Owner stores in the application: today, the mail server's password.

@@ -3,9 +3,7 @@ package dev.axonia.broker.adapter.out.persistence;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.repository.query.Param;
 
 public interface EmailDomainClaimRepository extends CrudRepository<EmailDomainClaimEntity, Long> {
 
@@ -14,13 +12,11 @@ public interface EmailDomainClaimRepository extends CrudRepository<EmailDomainCl
     Optional<EmailDomainClaimEntity> findByOrganizationIdAndDomain(String organizationId, String domain);
 
     /**
-     * The domains this Organization has actually proved. Scoped by {@code organization_id} rather than left to row
-     * level security alone: this is the set that decides what reaches Keycloak, so it fails closed even on a connection
-     * whose {@code app.current_org} was never set.
+     * The claims this Organization has actually proved. Scoped by {@code organization_id} rather than left to row level
+     * security alone: this is the set that decides what reaches Keycloak, so it fails closed even on a connection whose
+     * {@code app.current_org} was never set.
      */
-    @Query("SELECT domain FROM sso_email_domain_claim "
-            + "WHERE organization_id = :org AND verified_at IS NOT NULL ORDER BY domain")
-    List<String> findVerifiedDomains(@Param("org") String org);
+    List<EmailDomainClaimEntity> findByOrganizationIdAndVerifiedAtNotNullOrderByDomain(String organizationId);
 
     /**
      * Every claim one connection vouched for. The revocation path when its tenant stamp is cleared.

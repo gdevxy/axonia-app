@@ -12,6 +12,12 @@ INSERT INTO organization (id, name, kind, created_at, updated_at) VALUES
     ('acme', 'Acme Corp', 'ENTERPRISE', now(), now())
 ON CONFLICT (id) DO NOTHING;
 
+-- The domains seed-org-memberships.sh gives the two Organizations at Keycloak, which keeps proven ones only.
+INSERT INTO sso_email_domain_claim (organization_id, domain, token, verified_at, proof_method, created_at, updated_at, version) VALUES
+    ('default', 'axonia.dev', 'dev-seed-axonia-dev', now(), 'DNS_TXT', now(), now(), 0),
+    ('acme', 'acme.dev', 'dev-seed-acme-dev', now(), 'DNS_TXT', now(), now(), 0)
+ON CONFLICT DO NOTHING;
+
 -- 'default' access. Ids are pinned so role_permission/role_binding can reference them from a
 -- repeatable migration; the sequence is realigned afterwards so runtime inserts do not collide.
 INSERT INTO role (id, organization_id, name, description, system, slug, created_at, updated_at, version) VALUES
@@ -42,9 +48,12 @@ INSERT INTO role_permission (role_id, permission) VALUES
     (2, 'community:create')
 ON CONFLICT DO NOTHING;
 
+-- alice owns 'default' in person: a group counts only when an Organization's own connection asserts it.
+DELETE FROM role_binding WHERE organization_id = 'default' AND subject_type = 'GROUP' AND subject_id = 'axonia-org-admins';
+
 INSERT INTO role_binding (id, organization_id, subject_type, subject_id, role_id, subject_label, created_at, updated_at, version) VALUES
-    (1, 'default', 'GROUP', 'axonia-org-admins', 1, NULL, now(), now(), 0)
-ON CONFLICT (id) DO NOTHING;
+    (1, 'default', 'USER', '11111111-1111-1111-1111-111111111111', 1, 'Alice Anderson', now(), now(), 0)
+ON CONFLICT DO NOTHING;
 
 SELECT setval('role_id_seq', (SELECT coalesce(max(id), 0) + 1 FROM role), false);
 SELECT setval('role_assignment_id_seq', (SELECT coalesce(max(id), 0) + 1 FROM role_binding), false);

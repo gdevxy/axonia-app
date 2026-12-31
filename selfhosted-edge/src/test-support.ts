@@ -100,7 +100,7 @@ const ANSWER_PLAINLY: Responder = (_request, response) => {
 export const fakeBackend = async (): Promise<FakeBackend> => {
   const received: Received[] = [];
   let responder = ANSWER_PLAINLY;
-  const server = createServer((request, response) => {
+  const server = createServer({ maxHeaderSize: 48 * 1024 }, (request, response) => {
     void bodyOf(request).then((body) => {
       received.push({
         method: request.method ?? "",

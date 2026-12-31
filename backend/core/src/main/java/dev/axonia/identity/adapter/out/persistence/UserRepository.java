@@ -85,21 +85,25 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
 
     @Query("SELECT " + UserEntity.COLUMNS + """
              FROM identity_user
-            WHERE organization_id = :organizationId
-              AND user_id IS NULL
-              AND active = true
-              AND lower(email) = lower(:email)
-            LIMIT 1
+            WHERE organization_id = :organizationId AND lower(email) = lower(:email)
+            ORDER BY id
             """)
-    Optional<UserEntity> findActiveSublessByEmail(@Param("organizationId") String organizationId,
-            @Param("email") String email);
+    List<UserEntity> findAllByEmail(@Param("organizationId") String organizationId, @Param("email") String email);
+
+    /** Only a directory writes a row without a subject, and only one it pushed carries an external id. */
+    @Query("""
+            SELECT EXISTS (SELECT 1 FROM identity_user
+                            WHERE organization_id = :organizationId
+                              AND (user_id IS NULL OR (active = false AND external_id IS NOT NULL)))
+            """)
+    boolean hasProfilesAwaitingArrival(@Param("organizationId") String organizationId);
 
     /**
      * Whoever is present at one address, whether or not they have ever signed in - the question
      * {@code SuccessionAdoption} asks of an address a directory push has been rewritten to.
      *
      * <p>
-     * Deliberately wider than {@link #findActiveSublessByEmail}: that one reconciles a sign-in onto a row nobody holds
+     * Deliberately wider than what {@code ArrivingProfile} picks: that one reconciles a sign-in onto a row nobody holds
      * yet, so a row already carrying a subject would be the wrong one to attach to. Adoption is the opposite question -
      * it is looking for the person themselves, and a member who signed in long before the migration is exactly who a
      * replacement directory is pushing. {@code active = true} for the reason {@link #countPresentByOrganizationId} uses
@@ -113,8 +117,7 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
      * fields, so which of two duplicates becomes the 201 answer must not be whatever plan the planner happens to pick
      * that run. {@code user_id IS NULL} sorts false first, which prefers the row somebody has actually signed in as -
      * the one carrying the subject, the sessions and the history - and {@code id} then breaks the remaining tie towards
-     * the older row, which is the one the newer duplicate was a duplicate of. {@link #findActiveSublessByEmail} needs
-     * none of this because {@code user_id IS NULL} already narrows it to a set a sign-in keeps to one row.
+     * the older row, which is the one the newer duplicate was a duplicate of.
      */
     @Query("SELECT " + UserEntity.COLUMNS + """
              FROM identity_user
@@ -152,6 +155,9 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
      * sign-in is exactly the identity swap RFC 7643 forbids; {@code arrival} is fixed at {@code 'FIRST_SIGN_IN'} - a
      * SQL literal, not a bound parameter, because this method is only ever the just-in-time path - because how a person
      * arrived is a fact about their first row, not something a later sign-in can rewrite.
+     *
+     * <p>
+     * A token without an address leaves the one a directory pushed.
      */
     @Modifying
     @Query("""
@@ -162,7 +168,9 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
                     :seenAt, 0)
             ON CONFLICT (organization_id, user_id)
             DO UPDATE SET display_name = :#{#user.displayName}, received_name = :#{#user.receivedName},
-                          given_name = :#{#user.givenName}, email = :#{#user.email},
+                          given_name = :#{#user.givenName},
+                          email = COALESCE(:#{#user.email}, CASE WHEN identity_user.external_id IS NOT NULL
+                                                                 THEN identity_user.email END),
                           signed_in = true, last_seen_at = :seenAt, updated_at = :seenAt,
                           version = identity_user.version + 1
             """)

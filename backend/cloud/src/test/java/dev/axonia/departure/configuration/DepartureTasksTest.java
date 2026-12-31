@@ -5,7 +5,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import dev.axonia.departure.application.IdentityRemovalSweep;
+import dev.axonia.departure.application.IdentityCatchUpSweep;
 import dev.axonia.shared.api.schedule.ClusteredTask;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,7 +15,7 @@ import static org.mockito.Mockito.verify;
 class DepartureTasksTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withBean(IdentityRemovalSweep.class, () -> mock(IdentityRemovalSweep.class))
+            .withBean(IdentityCatchUpSweep.class, () -> mock(IdentityCatchUpSweep.class))
             .withUserConfiguration(DepartureTasks.class);
 
     @Test
@@ -27,7 +27,7 @@ class DepartureTasksTest {
             assertThat(actual.schedule())
                     .isEqualTo(new ClusteredTask.Every(Duration.ofMinutes(15), Duration.ofMinutes(5)));
             actual.run().run();
-            verify(context.getBean(IdentityRemovalSweep.class)).tick();
+            verify(context.getBean(IdentityCatchUpSweep.class)).tick();
         });
     }
 

@@ -9,6 +9,6 @@ public interface OrganizationAccess {
      */
     boolean isActive(String organizationId);
 
-    /** Whether this person's membership of the Organization has ended. The feed's token outlives it. */
-    boolean hasEnded(String organizationId, String userId);
+    /** Whether this person is out of the Organization. The feed's token outlives their being in it. */
+    boolean isOut(String organizationId, String userId);
 }

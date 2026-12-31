@@ -37,7 +37,7 @@ Axonia keys a person on `(organization_id, user_id)`, where `user_id` is that su
 baseline schema: memberships, contributions, loves, bookmarks, expertise signals, attendance,
 topics, votes, artifacts, personal tokens.
 The one place email is allowed to identify anybody reconciles a directory-provisioned row that has
-**no** subject yet (`findActiveSublessByEmail`, `UserRepository.java:60`), so it cannot help a
+**no** subject yet (`ArrivingProfiles`), so it cannot help a
 person who already has one.
 The member becomes two people, and the second one is empty.
 

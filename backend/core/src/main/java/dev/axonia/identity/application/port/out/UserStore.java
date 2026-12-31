@@ -36,8 +36,11 @@ public interface UserStore {
     /** The subjects of everybody present in one organization, ordered; a never-signed-in member has none. */
     List<String> findPresentUserIds(String organizationId);
 
-    /** An active row at this address that nobody has signed in as yet, the one a sign-in may reconcile onto. */
-    Optional<UserAccount> findActiveSublessByEmail(String organizationId, String email);
+    /** Everybody at one address, matched case-insensitively, present or not. */
+    List<UserAccount> findAllByEmail(String organizationId, String email);
+
+    /** Whether a directory pushed anybody who has not signed in yet, or switched anybody off. */
+    boolean hasProfilesAwaitingArrival(String organizationId);
 
     /** Whoever is present at one address, preferring the row somebody signed in as, then the older one. */
     Optional<UserAccount> findActiveByEmail(String organizationId, String email);

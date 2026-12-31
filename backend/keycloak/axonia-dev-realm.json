@@ -19,17 +19,6 @@
     "from": "noreply@axonia.local",
     "fromDisplayName": "axonia (local)"
   },
-  "groups": [
-    {
-      "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-      "name": "axonia-org-admins",
-      "path": "/axonia-org-admins",
-      "attributes": {},
-      "realmRoles": [],
-      "clientRoles": {},
-      "subGroups": []
-    }
-  ],
   "identityProviders": [
     {
       "alias": "google",
@@ -301,9 +290,6 @@
           "value": "password",
           "temporary": false
         }
-      ],
-      "groups": [
-        "/axonia-org-admins"
       ]
     },
     {

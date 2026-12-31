@@ -40,6 +40,18 @@ public class ScimException extends RuntimeException {
         return new ScimException(HttpStatus.BAD_REQUEST, null, detail);
     }
 
+    /** RFC 7644 3.12: a value the attribute cannot hold. */
+    public static ScimException invalidValue(String detail) {
+
+        return new ScimException(HttpStatus.BAD_REQUEST, "invalidValue", detail);
+    }
+
+    /** RFC 7644 3.12: a body that is not the message it should be. */
+    public static ScimException invalidSyntax(String detail) {
+
+        return new ScimException(HttpStatus.BAD_REQUEST, "invalidSyntax", detail);
+    }
+
     public static ScimException unauthorized(String detail) {
 
         return new ScimException(HttpStatus.UNAUTHORIZED, null, detail);

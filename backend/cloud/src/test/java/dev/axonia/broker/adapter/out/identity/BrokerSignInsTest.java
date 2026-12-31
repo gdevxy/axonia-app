@@ -18,8 +18,8 @@ import org.springframework.web.client.RestClientException;
 import dev.axonia.broker.api.AccountOwnership;
 import dev.axonia.broker.api.PlatformAccounts;
 import dev.axonia.broker.application.EntraTenantProof;
+import dev.axonia.broker.application.HubMemberships;
 import dev.axonia.broker.application.SuccessionRecorder;
-import dev.axonia.broker.application.WorkforceMemberships;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
@@ -60,7 +60,7 @@ class BrokerSignInsTest {
     private OrganizationRegistry registry;
 
     @Mock
-    private WorkforceMemberships memberships;
+    private HubMemberships memberships;
 
     @Mock
     private AccountOwnership ownership;
@@ -139,15 +139,12 @@ class BrokerSignInsTest {
         verify(entraTenantProof).recordProofFromSignIn("default", "default-entra", TENANT);
     }
 
-    /**
-     * A person who signs in and joins nothing has no Organization, and before platform accounts that left them recorded
-     * nowhere axonia could see.
-     */
+    /** A fresh sign-in names no Organization even for a member of a hub, and is recorded without asking who owns it. */
     @Test
     void recordsTheAccountOfASignInThatNamesNoOrganization() {
 
         // given
-        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(false);
+        when(memberships.belongsToAHub("nomad-sub")).thenReturn(true);
 
         // when
         sut.signedIn(NOMAD);
@@ -157,11 +154,26 @@ class BrokerSignInsTest {
         verifyNoInteractions(ownership);
     }
 
+    /** The identity provider no longer lists a company that switched somebody off, and their login stays its own. */
+    @Test
+    void anOrganizationlessSignInWithNoMembershipLeftRecordsNoAccountUnlessThePersonOwnsIt() {
+
+        // given
+        when(memberships.belongsToAHub("nomad-sub")).thenReturn(false);
+        when(ownership.ownedByPerson("nomad-sub")).thenReturn(false);
+
+        // when
+        sut.signedIn(NOMAD);
+
+        // then
+        verifyNoInteractions(platformAccounts);
+    }
+
     @Test
     void anOrganizationlessSignInOfWorkforceThatOwnsItsAccountRecordsIt() {
 
         // given
-        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(true);
+        when(memberships.belongsToAHub("nomad-sub")).thenReturn(false);
         when(ownership.ownedByPerson("nomad-sub")).thenReturn(true);
 
         // when
@@ -203,7 +215,7 @@ class BrokerSignInsTest {
     void nothingIsRecordedForWorkforceWhenKeycloakDoesNotAnswer() {
 
         // given
-        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(true);
+        when(memberships.belongsToAHub("nomad-sub")).thenReturn(false);
         when(ownership.ownedByPerson("nomad-sub")).thenThrow(new RestClientException("Keycloak down"));
 
         // when / then
@@ -219,7 +231,7 @@ class BrokerSignInsTest {
     void anOrganizationlessSignInOfAnEnterprisesWorkforceRecordsNoAccount() {
 
         // given
-        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenReturn(true);
+        when(memberships.belongsToAHub("nomad-sub")).thenReturn(false);
 
         // when
         sut.signedIn(NOMAD);
@@ -233,7 +245,7 @@ class BrokerSignInsTest {
     void aFailedMembershipReadRecordsNothingAndDoesNotFailTheSignIn() {
 
         // given
-        when(memberships.isEnterpriseWorkforceOnly("nomad-sub")).thenThrow(new RestClientException("Keycloak down"));
+        when(memberships.belongsToAHub("nomad-sub")).thenThrow(new RestClientException("Keycloak down"));
 
         // when / then
         assertThatCode(() -> sut.signedIn(NOMAD)).doesNotThrowAnyException();

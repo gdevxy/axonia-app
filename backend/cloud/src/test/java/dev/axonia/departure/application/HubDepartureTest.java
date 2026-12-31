@@ -5,7 +5,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 import dev.axonia.community.application.MembershipService;
 import dev.axonia.departure.domain.MembershipState;
@@ -13,8 +12,6 @@ import dev.axonia.hub.application.CreateInviteRequest;
 import dev.axonia.hub.application.InviteService;
 import dev.axonia.hub.domain.HubVisibility;
 import dev.axonia.identity.api.UserDirectory;
-import dev.axonia.identity.api.spi.OrganizationMembershipSource.OrganizationMembership;
-import dev.axonia.privacy.application.AccountErasure;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
 import dev.axonia.shared.api.error.NotFoundException;
@@ -25,9 +22,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-/** A hub's ways out and in: its community, Discover, its links, and the erasure of an account. */
+/** A hub's ways out and in: its community, Discover and its links. */
 class HubDepartureTest extends DepartureTestSupport {
 
     @Autowired
@@ -41,9 +37,6 @@ class HubDepartureTest extends DepartureTestSupport {
 
     @Autowired
     private InviteService inviteService;
-
-    @Autowired
-    private AccountErasure accountErasure;
 
     @Test
     void aRemovedPersonCannotJoinFromDiscover() throws SQLException {
@@ -201,72 +194,6 @@ class HubDepartureTest extends DepartureTestSupport {
                 .isEqualTo("last_owner");
         assertThat(communities(hub, OLIVIA)).isOne();
         assertThat(memberCount(hub)).isEqualTo(2);
-    }
-
-    @Test
-    void erasingAlsoReachesACommunityLeftBefore() throws SQLException {
-
-        // given
-        var hub = hubWithAlice(HubVisibility.PRIVATE);
-        signInTo(hub, ALICE);
-        membershipService.leave(hub);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of());
-        SecurityContextHolder.clearContext();
-
-        // when
-        accountErasure.erase(ALICE);
-
-        // then
-        assertThat(rows("identity_user", "user_id", hub, ALICE)).isZero();
-        assertThat(departures(hub, ALICE, "LEFT")).isZero();
-        verify(identityAccounts).deleteAccount(ALICE);
-    }
-
-    /** An erasure stopped by a guard would be half done. */
-    @Test
-    void erasingIsNotRefusedWhereLeavingWouldBe() throws SQLException {
-
-        // given
-        var hub = hubWithAlice(HubVisibility.PRIVATE);
-        asOwner("UPDATE identity_user SET external_id = 'directory-alice' WHERE organization_id = '%s' ".formatted(hub)
-                + "AND user_id = '%s'".formatted(ALICE));
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
-        signInTo(hub, ALICE);
-        assertThatThrownBy(() -> membershipService.leave(hub)).isInstanceOf(ConflictException.class);
-        SecurityContextHolder.clearContext();
-
-        // when
-        accountErasure.erase(ALICE);
-
-        // then
-        assertThat(communities(hub, ALICE)).isZero();
-        assertThat(rows("identity_user", "user_id", hub, ALICE)).isZero();
-        verify(identityAccounts).deleteAccount(ALICE);
-    }
-
-    @Test
-    void erasingLeavesNoDepartureBehind() throws SQLException {
-
-        // given
-        var hub = hubWithAlice(HubVisibility.PRIVATE);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
-        SecurityContextHolder.clearContext();
-
-        // when
-        accountErasure.erase(ALICE);
-
-        // then
-        assertThat(communities(hub, ALICE)).isZero();
-        assertThat(rows("organization_departure", "subject", hub, ALICE)).isZero();
-        assertThat(memberCount(hub)).isOne();
-    }
-
-    private String hubWithAlice(HubVisibility visibility) throws SQLException {
-
-        var hub = hub(visibility);
-        member(hub, ALICE);
-        asOwner("UPDATE hub_card SET member_count = 2 WHERE organization_id = '%s'".formatted(hub));
-        return hub;
     }
 
     private String linkOf(String hub) {

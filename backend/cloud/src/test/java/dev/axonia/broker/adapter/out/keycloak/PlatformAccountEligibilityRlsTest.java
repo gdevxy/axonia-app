@@ -141,6 +141,7 @@ class PlatformAccountEligibilityRlsTest extends PersonRowsRoleConnectedTestSuppo
         // given
         var subject = "eligibility-nomad";
         givenMemberships(subject);
+        when(identityLinks.federatedIdentitiesOf(subject)).thenReturn(List.of("google"));
 
         // when
         var actual = mvc.get().uri("/axonia/me/organizations").with(signedInWithNoOrganization(subject)).exchange();
@@ -148,6 +149,23 @@ class PlatformAccountEligibilityRlsTest extends PersonRowsRoleConnectedTestSuppo
         // then
         assertThat(actual).hasStatusOk();
         assertThat(accounts(subject)).isOne();
+    }
+
+    /** A company that switched somebody off is no longer listed, and its login is still their only way in. */
+    @Test
+    void anOrganizationlessArrivalThroughACompanyLoginAloneRecordsNoAccount() throws SQLException {
+
+        // given
+        var subject = "eligibility-switched-off";
+        givenMemberships(subject);
+        when(identityLinks.federatedIdentitiesOf(subject)).thenReturn(List.of("eligibility-sso"));
+
+        // when
+        var actual = mvc.get().uri("/axonia/me/organizations").with(signedInWithNoOrganization(subject)).exchange();
+
+        // then
+        assertThat(actual).hasStatusOk();
+        assertThat(accounts(subject)).isZero();
     }
 
     @Test

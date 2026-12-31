@@ -1,6 +1,7 @@
 package dev.axonia.broker.application;
 
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -45,6 +46,7 @@ class EmailDomainProof {
     static final String MICROSOFT_DIRECTORY = "MICROSOFT_DIRECTORY";
 
     private final EmailDomainClaimStore repository;
+    private final EmailDomainRelease release;
     private final Clock clock;
 
     /**
@@ -104,6 +106,7 @@ class EmailDomainProof {
 
         try {
             repository.save(stamped);
+            release.due(stamped.getOrganizationId(), List.of(domain));
         } catch (DuplicateKeyException ex) {
             throw new ConflictException("EMAIL_DOMAIN_ALREADY_VERIFIED", "Email domain " + domain
                     + " is already verified by another Organization, so it cannot route sign-in here.");

@@ -3,14 +3,12 @@ package dev.axonia.events.adapter.out.organization;
 import java.util.Optional;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoSettings;
 
-import dev.axonia.identity.api.EndedMemberships;
-import dev.axonia.identity.api.FixedEndedMemberships;
+import dev.axonia.identity.api.FixedMemberPresence;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.OrganizationLifecycleState;
@@ -25,11 +23,13 @@ class OrganizationAccessAdapterTest {
     @Mock
     private OrganizationRegistry organizationService;
 
-    @Spy
-    private EndedMemberships endedMemberships = FixedEndedMemberships.of(Set.of("bob"));
-
-    @InjectMocks
     private OrganizationAccessAdapter sut;
+
+    @BeforeEach
+    void setUp() {
+
+        sut = new OrganizationAccessAdapter(organizationService, FixedMemberPresence.outside(Set.of("bob")));
+    }
 
     private static Organization inState(OrganizationLifecycleState state) {
 
@@ -70,10 +70,10 @@ class OrganizationAccessAdapterTest {
     }
 
     @Test
-    void hasEnded() {
+    void isOut() {
 
         // when / then
-        assertThat(sut.hasEnded("northwind", "bob")).isTrue();
-        assertThat(sut.hasEnded("northwind", "alice")).isFalse();
+        assertThat(sut.isOut("northwind", "bob")).isTrue();
+        assertThat(sut.isOut("northwind", "alice")).isFalse();
     }
 }

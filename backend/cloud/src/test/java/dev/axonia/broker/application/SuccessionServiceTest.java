@@ -24,6 +24,7 @@ import dev.axonia.broker.application.port.out.SsoConnectionDomainStore;
 import dev.axonia.broker.application.port.out.SsoConnectionStore;
 import dev.axonia.broker.application.port.out.SuccessionLinkStore;
 import dev.axonia.broker.domain.ConnectionSuccession;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoAccess;
 import dev.axonia.broker.domain.SsoConnectionDomainRecord;
 import dev.axonia.broker.domain.SsoConnectionRecord;
@@ -51,6 +52,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -123,7 +125,7 @@ class SuccessionServiceTest {
     void setUp() {
 
         var routing = new ConnectionRouting(domainRepository, emailDomainClaims, organizationId -> {
-        });
+        }, mock(EmailDomainRelease.class));
         sut = new SuccessionService(repository, domainRepository, linkRepository,
                 new SuccessionLinks(linkRepository, routing, memberIdentityLinks, directory), routing, brokerAdmin,
                 gate, claimsReader, CLOCK);
@@ -136,8 +138,8 @@ class SuccessionServiceTest {
                                 .<List<String>>getArgument(1).stream().map(id -> new DirectoryUser(id,
                                         DirectoryUser.DELETED_MEMBER_LABEL, null, null, null, MemberStatus.ERASED))
                                 .toList());
-        lenient().when(emailDomainClaims.verifiedDomainsOf(anyString()))
-                .thenAnswer(inv -> List.copyOf(verifiedDomains));
+        lenient().when(emailDomainClaims.provedDomainsOf(anyString()))
+                .thenAnswer(inv -> verifiedDomains.stream().map(ProvedDomain::byRecord).toList());
         lenient().when(repository.findByOrganizationIdAndId(anyString(), anyLong()))
                 .thenAnswer(inv -> Optional.ofNullable(connections.get((Long) inv.getArgument(1)))
                         .filter(c -> c.getOrganizationId().equals(inv.getArgument(0))));

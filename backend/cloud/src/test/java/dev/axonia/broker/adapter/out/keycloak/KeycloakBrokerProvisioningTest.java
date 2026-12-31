@@ -3,6 +3,7 @@ package dev.axonia.broker.adapter.out.keycloak;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -77,24 +78,29 @@ class KeycloakBrokerProvisioningTest {
     private static final String SAML_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","attribute.name":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","attribute.name":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","attribute.name":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","attribute.name":"groups"}}
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","attribute.name":"groups"}}
             ]""";
     private static final String ENTRA_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"user.attribute":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email",
+               "attribute.name":"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"}},
              {"id":"m2","name":"first-name-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"user.attribute":"firstName"}},
+              "config":{"syncMode":"FORCE","user.attribute":"firstName",
+               "attribute.name":"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname"}},
              {"id":"m3","name":"last-name-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"user.attribute":"lastName"}},
+              "config":{"syncMode":"FORCE","user.attribute":"lastName",
+               "attribute.name":"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname"}},
              {"id":"m4","name":"groups-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"user.attribute":"groups"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"groups",
+               "attribute.name":"http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"}},
              {"id":"m5","name":"entra-tid-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"user.attribute":"entra_tid"}}
+              "config":{"syncMode":"FORCE","user.attribute":"entra_tid",
+               "attribute.name":"http://schemas.microsoft.com/identity/claims/tenantid"}}
             ]""";
     private static final String SUPPORTED_TYPES_JSON = "{\"saml-user-attribute-idp-mapper\":{}}";
     private static final String PROFILE_JSON = """
@@ -205,6 +211,13 @@ class KeycloakBrokerProvisioningTest {
                 .andExpect(jsonPath("$.membershipType").value("MANAGED")).andRespond(withStatus(HttpStatus.NO_CONTENT));
     }
 
+    /** What every create ends with: the provider reads as provisioning wrote it, and only then signs anybody in. */
+    private static void expectHealthyVerificationThenEnabled(MockRestServiceServer server, String mappersJson) {
+        expectHealthyVerification(server, mappersJson);
+        server.expect(requestTo(IDP_URL)).andExpect(method(HttpMethod.PUT)).andExpect(jsonPath("$.enabled").value(true))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+    }
+
     private static void expectHealthyVerification(MockRestServiceServer server, String mappersJson) {
         server.expect(requestTo(MAPPERS_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(mappersJson, MediaType.APPLICATION_JSON));
@@ -245,7 +258,7 @@ class KeycloakBrokerProvisioningTest {
         expectMapperCreates(server, 3);
         expectOrganizationLink(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -274,7 +287,7 @@ class KeycloakBrokerProvisioningTest {
         expectMapperCreates(server, 3);
         expectOrganizationLink(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -307,7 +320,7 @@ class KeycloakBrokerProvisioningTest {
                 .andExpect(content().string("\"" + ALIAS + "\"")).andRespond(withStatus(HttpStatus.NO_CONTENT));
         expectManagedLinkSettings(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -364,7 +377,7 @@ class KeycloakBrokerProvisioningTest {
         // No link POST or PUT is registered. MockRestServiceServer matches expectations in order and fails any request
         // it holds no expectation for, so an attempted write here fails the test against the next expectation instead.
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -395,7 +408,7 @@ class KeycloakBrokerProvisioningTest {
                 .andRespond(withSuccess(linkedProvider("UNMANAGED"), MediaType.APPLICATION_JSON));
         expectManagedLinkSettings(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -457,7 +470,7 @@ class KeycloakBrokerProvisioningTest {
                 .andExpect(jsonPath("$.domains[0].autoRedirect").value(true))
                 .andExpect(jsonPath("$.domains.length()").value(1)).andExpect(jsonPath("$.name").value("default"))
                 .andExpect(jsonPath("$.alias").value("default")).andRespond(withStatus(HttpStatus.NO_CONTENT));
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -483,7 +496,7 @@ class KeycloakBrokerProvisioningTest {
         server.expect(requestTo(ORG_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(ORG_ROUTING_THE_REAL_DOMAIN, MediaType.APPLICATION_JSON));
         // No PUT is registered: an attempted domain rewrite fails against the next expectation.
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));
@@ -520,12 +533,13 @@ class KeycloakBrokerProvisioningTest {
         expectMapperCreates(server, 3);
         expectOrganizationLink(server);
         var putBodies = expectRoutingWrite(server, held);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(BrokerConnectionSpec.builder().organizationId("default").baseAlias(ALIAS)
                 .routes(List.of(new BrokerRoute(REAL_DOMAIN, ALIAS))).protocol(SsoProtocol.SAML)
-                .displayName("Acme SAML").organizationDomains(List.of()).provider(IdpProvider.GENERIC_SAML)
+                .displayName("Acme SAML").organizationDomains(List.of()).provedByRecord(Set.of(REAL_DOMAIN))
+                .provider(IdpProvider.GENERIC_SAML)
                 .providerConfig(Map.of("idpEntityId", "https://sts.windows.net/tenant/", "singleSignOnServiceUrl",
                         "https://login.microsoftonline.com/tenant/saml2", "validateSignature", "true"))
                 .build());
@@ -535,7 +549,7 @@ class KeycloakBrokerProvisioningTest {
         assertThat(putBodies).hasSize(1);
         assertThat(domainsIn(putBodies.getFirst())).containsExactly(
                 new OrganizationDomain(REAL_DOMAIN, true, ALIAS, true),
-                new OrganizationDomain("sibling.example", true, "acme-okta", true),
+                new OrganizationDomain("sibling.example", false, "acme-okta", true),
                 new OrganizationDomain("stale.example", false, null, false));
     }
 
@@ -561,7 +575,7 @@ class KeycloakBrokerProvisioningTest {
         // domain must survive the write with its binding. Dropping a domain from the list is how it stops routing,
         // so a write of only this connection's domain would silently unroute the other one.
         var putBodies = expectRoutingWrite(server, held);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML, List.of(REAL_DOMAIN, secondDomain)));
@@ -571,7 +585,7 @@ class KeycloakBrokerProvisioningTest {
         assertThat(putBodies).hasSize(1);
         assertThat(domainsIn(putBodies.getFirst())).containsExactly(
                 new OrganizationDomain(REAL_DOMAIN, false, ALIAS, true),
-                new OrganizationDomain(secondDomain, true, "acme-okta", true));
+                new OrganizationDomain(secondDomain, false, "acme-okta", true));
     }
 
     @Test
@@ -599,7 +613,7 @@ class KeycloakBrokerProvisioningTest {
         expectMapperCreates(server, 3);
         expectOrganizationLink(server);
         var putBodies = expectRoutingWrite(server, orgWithARemovedDomain);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when the caller supplies the union WITHOUT the removed domain
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML, List.of(REAL_DOMAIN, secondDomain)));
@@ -666,6 +680,8 @@ class KeycloakBrokerProvisioningTest {
         // Verification reads the organization for a provider routing no domain too: nothing may still route to it.
         server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("[" + ORG_WITH_PLACEHOLDER_DOMAIN + "]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(IDP_URL)).andExpect(method(HttpMethod.PUT)).andExpect(jsonPath("$.enabled").value(true))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML, List.of()));
@@ -725,7 +741,7 @@ class KeycloakBrokerProvisioningTest {
         server.expect(requestTo(MAPPERS_URL)).andExpect(jsonPath("$.name").value("email-importer"))
                 .andExpect(jsonPath("$.config['attribute.name']").value(ws + "emailaddress"))
                 .andExpect(jsonPath("$.config['user.attribute']").value("email"))
-                .andRespond(withStatus(HttpStatus.CREATED));
+                .andExpect(jsonPath("$.config.syncMode").value("IMPORT")).andRespond(withStatus(HttpStatus.CREATED));
         // givenname and surname import into Keycloak's NATIVE firstName / lastName, which Entra always sends
         server.expect(requestTo(MAPPERS_URL)).andExpect(jsonPath("$.name").value("first-name-importer"))
                 .andExpect(jsonPath("$.config['attribute.name']").value(ws + "givenname"))
@@ -739,7 +755,7 @@ class KeycloakBrokerProvisioningTest {
         server.expect(requestTo(MAPPERS_URL)).andExpect(jsonPath("$.name").value("groups-importer"))
                 .andExpect(jsonPath("$.config['attribute.name']")
                         .value("http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"))
-                .andRespond(withStatus(HttpStatus.CREATED));
+                .andExpect(jsonPath("$.config.syncMode").value("IMPORT")).andRespond(withStatus(HttpStatus.CREATED));
         // the directory id Entra puts on every assertion, into the same user attribute the OIDC importer fills, so the
         // one client protocol mapper emits it whichever protocol it arrived by
         server.expect(requestTo(MAPPERS_URL)).andExpect(jsonPath("$.name").value("entra-tid-importer"))
@@ -750,7 +766,7 @@ class KeycloakBrokerProvisioningTest {
                 .andExpect(jsonPath("$.config.syncMode").value("FORCE")).andRespond(withStatus(HttpStatus.CREATED));
         expectOrganizationLink(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, ENTRA_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, ENTRA_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.ENTRA));
@@ -785,7 +801,7 @@ class KeycloakBrokerProvisioningTest {
         }
         expectOrganizationLink(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, ENTRA_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, ENTRA_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.ENTRA));
@@ -820,7 +836,7 @@ class KeycloakBrokerProvisioningTest {
                 .andRespond(withStatus(HttpStatus.CREATED));
         expectOrganizationLink(server);
         expectRealDomainRouted(server, ORG_WITH_REAL_DOMAIN);
-        expectHealthyVerification(server, SAML_MAPPERS_JSON);
+        expectHealthyVerificationThenEnabled(server, SAML_MAPPERS_JSON);
 
         // when
         adapter.upsertConnection(samlSpec(IdpProvider.GENERIC_SAML));

@@ -37,8 +37,9 @@ class KeycloakBrokerVerifier {
     }
 
     ConnectionCheck verify(BrokerVerification v) {
-        return BrokerConfigAssertions.firstViolation(List.of(() -> BrokerConfigAssertions.mappersPresent(v),
-                () -> mappersHealthy(v), () -> providerAndOrganization(v)));
+        return BrokerConfigAssertions
+                .firstViolation(List.of(() -> BrokerConfigAssertions.mappersPresent(v), () -> mappersHealthy(v),
+                        () -> BrokerConfigAssertions.mappersCurrent(v), () -> providerAndOrganization(v)));
     }
 
     private ConnectionCheck mappersHealthy(BrokerVerification v) {

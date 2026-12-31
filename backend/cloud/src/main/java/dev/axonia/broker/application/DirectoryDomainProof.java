@@ -1,5 +1,6 @@
 package dev.axonia.broker.application;
 
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -107,19 +108,27 @@ public class DirectoryDomainProof {
         if (vouched.isEmpty()) {
             return false;
         }
-        return voucherFor(organizationId, vouched.get())
+        return voucherFor(organizationId, vouched.get(), claimed)
                 .map(voucher -> proof.stampVouched(organizationId, claimed, voucher.getId())).orElse(false);
     }
 
     /**
-     * A connection of this Organization that has proved exactly the directory Microsoft named. Read outside the write's
-     * transaction; the write re-reads the claim for the reason {@link EmailDomainProof} re-reads it.
+     * A connection of this Organization that has proved exactly the directory Microsoft named, and first the one that
+     * declares the domain, because the proof covers no other. Read outside the write's transaction; the write re-reads
+     * the claim for the reason {@link EmailDomainProof} re-reads it.
      */
-    private Optional<SsoConnectionRecord> voucherFor(String organizationId, String tenant) {
+    private Optional<SsoConnectionRecord> voucherFor(String organizationId, String tenant, String domain) {
 
         return connections.findByOrganizationIdAndTenantProvedAtNotNull(organizationId).stream()
                 .filter(EntraTenantProof::expectsATenantProof)
-                .filter(c -> EntraTenantProof.namesTheSameTenant(c.getAadTenantId(), tenant)).findFirst();
+                .filter(c -> EntraTenantProof.namesTheSameTenant(c.getAadTenantId(), tenant))
+                .min(Comparator.comparing(c -> !declares(c, domain)));
+    }
+
+    private static boolean declares(SsoConnectionRecord connection, String domain) {
+
+        return SsoConnectionService.emailDomainsOf(connection).stream().map(EmailDomainClaims::normalised)
+                .anyMatch(domain::equals);
     }
 
     /**

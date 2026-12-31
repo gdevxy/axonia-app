@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 class MemberReturn {
 
     private final DepartureStore departures;
+    private final CurrentDepartures current;
     private final OrganizationRegistry organizations;
     private final AccessSeeding access;
     private final MemberActivation activation;
@@ -29,9 +30,11 @@ class MemberReturn {
     public void letBackIn(String organizationId, String subject) {
 
         var organization = organizations.lockMembership(organizationId);
-        if (!departures.clear(organizationId, subject)) {
+        if (current.reasonOf(organizationId, subject).isEmpty()) {
             return;
         }
+        current.requireOwnerMayLetBackIn(organizationId, subject);
+        departures.clear(organizationId, subject);
         if (organization.kind() == OrganizationKind.HUB) {
             bindMember(organizationId, subject);
         }

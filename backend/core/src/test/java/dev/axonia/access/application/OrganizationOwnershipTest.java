@@ -1,5 +1,6 @@
 package dev.axonia.access.application;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,12 +14,16 @@ import dev.axonia.access.application.port.out.RoleBindingStore;
 import dev.axonia.access.application.port.out.RoleStore;
 import dev.axonia.access.domain.RoleDefinition;
 import dev.axonia.access.domain.SubjectBinding;
+import dev.axonia.identity.api.UserDirectory;
+import dev.axonia.identity.api.UserDirectory.DirectoryUser;
+import dev.axonia.identity.api.UserDirectory.MemberStatus;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -39,13 +44,18 @@ class OrganizationOwnershipTest {
     @Mock
     private OrganizationRegistry organizations;
 
+    @Mock
+    private UserDirectory directory;
+
     private OrganizationOwnership sut;
 
     @BeforeEach
     void setUp() {
 
-        sut = new OrganizationOwnership(roleStore, bindingStore, List.of(), organizations);
+        sut = new OrganizationOwnership(roleStore, bindingStore, List.of(), organizations, directory);
         lenient().when(organizations.organizationExists("acme")).thenReturn(true);
+        lenient().when(directory.byIds(eq("acme"), any())).thenAnswer(invocation -> invocation
+                .<Collection<String>>getArgument(1).stream().map(id -> profile(id, MemberStatus.PRESENT)).toList());
         lenient().when(roleStore.findByName("acme", "Owner"))
                 .thenReturn(Optional.of(RoleDefinition.builder().id(7L).name("Owner").build()));
     }
@@ -100,7 +110,7 @@ class OrganizationOwnershipTest {
         var alice = owner("alice");
         when(bindingStore.boundTo(7L)).thenReturn(List.of(alice));
         var anchored = new OrganizationOwnership(roleStore, bindingStore, List.of(organizationId -> Optional.of(true)),
-                organizations);
+                organizations, directory);
 
         // when
         var actual = anchored.standDown("acme", "alice");
@@ -163,5 +173,57 @@ class OrganizationOwnershipTest {
 
         return SubjectBinding.builder().id((long) subject.hashCode()).organizationId("acme").subjectType("USER")
                 .subjectId(subject).subjectLabel(subject + " label").roleId(7L).build();
+    }
+
+    @Test
+    void anOwnerWhoIsSwitchedOffIsNoOtherOwner() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("alice"), owner("bob"), owner("carol")));
+        when(directory.byIds("acme", List.of("bob", "carol"))).thenReturn(
+                List.of(profile("bob", MemberStatus.DEACTIVATED), profile("carol", MemberStatus.DEACTIVATED)));
+
+        // when / then
+        assertThat(sut.isLastOwner("acme", "alice")).isTrue();
+        assertThatThrownBy(() -> sut.requireAnotherOwner("acme", "alice")).isInstanceOf(ConflictException.class)
+                .extracting("code").isEqualTo("last_owner");
+    }
+
+    @Test
+    void oneOwnerWhoIsPresentIsEnough() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("alice"), owner("bob"), owner("carol")));
+        when(directory.byIds("acme", List.of("bob", "carol")))
+                .thenReturn(List.of(profile("bob", MemberStatus.DEACTIVATED), profile("carol", MemberStatus.PRESENT)));
+
+        // when / then
+        assertThat(sut.isLastOwner("acme", "alice")).isFalse();
+    }
+
+    @Test
+    void anOwnerWhoHasNotVisitedYetIsAnotherOwner() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("alice"), owner("bob")));
+        when(directory.byIds("acme", List.of("bob"))).thenReturn(List.of(profile("bob", MemberStatus.ERASED)));
+
+        // when / then
+        assertThat(sut.isLastOwner("acme", "alice")).isFalse();
+    }
+
+    @Test
+    void somebodyWhoIsNoOwnerIsNeverTheLastOne() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("bob")));
+
+        // when / then
+        assertThat(sut.isLastOwner("acme", "alice")).isFalse();
+    }
+
+    private static DirectoryUser profile(String subject, MemberStatus status) {
+
+        return new DirectoryUser(subject, subject, null, null, null, status);
     }
 }

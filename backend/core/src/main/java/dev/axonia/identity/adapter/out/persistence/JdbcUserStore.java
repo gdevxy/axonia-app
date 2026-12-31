@@ -87,8 +87,14 @@ public class JdbcUserStore implements UserStore {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<UserAccount> findActiveSublessByEmail(String organizationId, String email) {
-        return userRepository.findActiveSublessByEmail(organizationId, email).map(JdbcUserStore::toUserAccount);
+    public List<UserAccount> findAllByEmail(String organizationId, String email) {
+        return userRepository.findAllByEmail(organizationId, email).stream().map(JdbcUserStore::toUserAccount).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasProfilesAwaitingArrival(String organizationId) {
+        return userRepository.hasProfilesAwaitingArrival(organizationId);
     }
 
     @Override

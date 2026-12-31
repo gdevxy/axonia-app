@@ -21,7 +21,8 @@ import dev.axonia.access.domain.RoleDefinition;
 import dev.axonia.access.domain.RoleDefinitionMother;
 import dev.axonia.access.domain.SubjectBinding;
 import dev.axonia.identity.api.DirectoryGroupConfirmation;
-import dev.axonia.identity.api.FixedEndedMemberships;
+import dev.axonia.identity.api.FixedMemberPresence;
+import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
@@ -59,6 +60,9 @@ class RoleBindingServiceTest {
     @Mock
     private OrganizationRegistry organizations;
 
+    @Mock
+    private UserDirectory directory;
+
     private RoleBindingService sut;
 
     private final Set<String> endedMemberships = new HashSet<>();
@@ -79,9 +83,9 @@ class RoleBindingServiceTest {
         OwnershipAnchorPolicy anchor = organizationId -> Optional.ofNullable(ownershipAnchoredHere);
         sut = new RoleBindingService(bindingStore, roleStore, gate, organization, directoryGroupConfirmation,
                 new RoleCeiling(gate, new KnownPermissions(List.of())),
-                new OrganizationOwnership(roleStore, bindingStore, List.of(anchor), organizations),
+                new OrganizationOwnership(roleStore, bindingStore, List.of(anchor), organizations, directory),
                 new GroupBindingApplicability(List.of(policy)),
-                new GrantableSubjects(FixedEndedMemberships.of(endedMemberships), organizations));
+                new GrantableSubjects(FixedMemberPresence.outside(endedMemberships), organizations));
     }
 
     @Test

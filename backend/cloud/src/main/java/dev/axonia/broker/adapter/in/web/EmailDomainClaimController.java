@@ -117,7 +117,7 @@ class EmailDomainClaimController {
         return new VerificationResult(claims.verifyViaDirectory(organizationId, domain));
     }
 
-    /** Drops the claim, so the domain stops routing from the next connection write onwards. */
+    /** Drops the claim. The domain stops routing at once and is free for another Organization to prove. */
     @DeleteMapping("/{domain}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void revoke(@PathVariable String domain) {

@@ -183,6 +183,7 @@ The job it does is to *distribute the organizing labor* across the membership an
   An unmatched name from a transcript is never stored as text: only this count moves.
 - **Calendar subscription** - one member's private following of one community's schedule, from whatever calendar their week is actually planned in.
   It is addressed by a secret URL: holding the URL is what authorizes the read, and resetting it is what takes that back, which kills every calendar still holding the old one.
+  It answers while its member belongs to the community and is in the organization, and the same URL works again when they are back.
   It reports when it was last read and by which calendar, so a member who pasted the URL into the wrong box finds out rather than waiting on a feed that was never going to arrive.
 - **Follow-up** - the lightweight record a held session carries: a **closing note** (the session's takeaways, in a small markdown subset), a link to a recording, the **audience** that was there, and, whenever the session owes any action items an answer, the checkpoint decision made on each one in the same save.
 - **Closing note** - the organizer's account of a held session, which doubles as the wrap-up's **Takeaways**.

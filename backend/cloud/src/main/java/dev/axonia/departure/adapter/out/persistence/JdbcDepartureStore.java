@@ -52,6 +52,35 @@ class JdbcDepartureStore implements DepartureStore {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<String> subjectsSwitchedOffIn(String organizationId) {
+
+        return Set.copyOf(jdbc.queryForList(
+                "SELECT subject FROM organization_departure WHERE organization_id = :org AND reason = 'DIRECTORY'",
+                Map.of("org", organizationId), String.class));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isSwitchedOffByDirectory(String organizationId, String subject) {
+
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM organization_departure WHERE organization_id = :org
+                    AND subject = :subject AND (reason = 'DIRECTORY' OR directory_off))
+                """, Map.of("org", organizationId, "subject", subject), Boolean.class));
+    }
+
+    @Override
+    @Transactional
+    public void noteDirectory(String organizationId, String subject, boolean switchedOff) {
+
+        jdbc.update(
+                "UPDATE organization_departure SET directory_off = :off WHERE organization_id = :org "
+                        + "AND subject = :subject",
+                Map.of("org", organizationId, "subject", subject, "off", switchedOff));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<String> pendingAtIdentityProvider(String organizationId) {
 
         return jdbc.queryForList(
@@ -76,7 +105,8 @@ class JdbcDepartureStore implements DepartureStore {
                 INSERT INTO organization_departure (organization_id, subject, reason, departed_at)
                 VALUES (:org, :subject, :reason, :now)
                 ON CONFLICT (organization_id, subject) DO UPDATE SET reason = EXCLUDED.reason,
-                    departed_at = EXCLUDED.departed_at, identity_pending = true
+                    departed_at = EXCLUDED.departed_at, identity_pending = true,
+                    directory_off = organization_departure.directory_off OR organization_departure.reason = 'DIRECTORY'
                 """, Map.of("org", organizationId, "subject", subject, "reason", reason.name(), "now",
                 Timestamp.from(clock.instant())));
     }

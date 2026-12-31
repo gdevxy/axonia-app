@@ -21,10 +21,12 @@ import lombok.Builder;
  *            the mappers provisioning intends the connection to carry
  * @param expectedSpEntityId
  *            this deployment's SAML Service Provider entity id, which the provider's {@code entityId} must equal
+ * @param inUse
+ *            whether the provider must be enabled: one being written is enabled only after its verification
  */
 @Builder
 record BrokerVerification(ConnectionCheckSpec spec, ProviderWrite write, List<IdpMapper> installed,
-        List<MapperSpec> intended, String expectedSpEntityId) {
+        List<MapperSpec> intended, String expectedSpEntityId, boolean inUse) {
 
     String alias() {
         return write.alias();

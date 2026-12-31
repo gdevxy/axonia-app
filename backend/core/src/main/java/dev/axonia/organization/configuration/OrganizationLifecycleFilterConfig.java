@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>
  * Ahead of {@code UserProvisioningFilter} (lowest precedence): a suspended Organization must be refused before a
- * profile is provisioned into it. The step between the two is free for a filter an edition adds that refuses one person
+ * profile is provisioned into it. The step between the two is {@code EndedMembershipFilter}'s, which refuses one person
  * rather than the whole Organization.
  */
 @Configuration

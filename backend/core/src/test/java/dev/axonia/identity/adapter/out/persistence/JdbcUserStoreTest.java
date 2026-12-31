@@ -145,11 +145,19 @@ class JdbcUserStoreTest {
     }
 
     @Test
-    void findActiveSublessByEmailMapsTheRowItFinds() {
+    void findAllByEmailMapsEveryRowItFinds() {
 
-        when(userRepository.findActiveSublessByEmail("organizationId-0", "email-1")).thenReturn(Optional.of(ENTITY));
+        when(userRepository.findAllByEmail("organizationId-0", "email-1")).thenReturn(List.of(ENTITY));
 
-        assertThat(store.findActiveSublessByEmail("organizationId-0", "email-1")).contains(DOMAIN);
+        assertThat(store.findAllByEmail("organizationId-0", "email-1")).containsExactly(DOMAIN);
+    }
+
+    @Test
+    void hasProfilesAwaitingArrivalAnswersAsTheRepositoryDoes() {
+
+        when(userRepository.hasProfilesAwaitingArrival("organizationId-0")).thenReturn(true);
+
+        assertThat(store.hasProfilesAwaitingArrival("organizationId-0")).isTrue();
     }
 
     @Test

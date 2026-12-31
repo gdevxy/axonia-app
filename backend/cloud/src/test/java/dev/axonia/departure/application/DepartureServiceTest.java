@@ -115,7 +115,7 @@ class DepartureServiceTest extends DepartureTestSupport {
         asOwner("INSERT INTO role_binding (organization_id, subject_type, subject_id, role_id, created_at, "
                 + "updated_at, version) SELECT organization_id, 'GROUP', 'owners', id, now(), now(), 0 FROM role "
                 + "WHERE organization_id = '%s' AND name = 'Owner'".formatted(company));
-        signInWithGroup(company, BOB, "owners");
+        signInWithGroup(company, BOB, connectionOf(company) + ":owners");
 
         // when / then
         assertThat(removals.standingOf(OLIVIA).lastOwner()).isTrue();
@@ -145,6 +145,7 @@ class DepartureServiceTest extends DepartureTestSupport {
         member(company, ALICE);
         asOwner("UPDATE identity_user SET external_id = 'entra-1' WHERE organization_id = '%s' AND user_id = '%s'"
                 .formatted(company, ALICE));
+        directoryKey(company);
         signInTo(company, OLIVIA);
 
         // when / then
@@ -380,6 +381,16 @@ class DepartureServiceTest extends DepartureTestSupport {
 
         // then
         assertThat(myOrganizations.myOrganizations()).isEmpty();
+    }
+
+    private static String connectionOf(String company) throws SQLException {
+
+        var alias = company + "-sso";
+        asOwner("INSERT INTO sso_connection (organization_id, protocol, provider, health, oidc_secret_expiry, "
+                + "display_name, status, email_domains, keycloak_idp_alias, created_at, updated_at, version) VALUES ('"
+                + company + "', 'OIDC', 'GENERIC_OIDC', 'UNKNOWN', 'UNKNOWN', 'Northwind', 'ENABLED', '', '" + alias
+                + "', now(), now(), 0)");
+        return alias;
     }
 
     private static void signInWithGroup(String organizationId, String subject, String group) {

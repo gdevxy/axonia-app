@@ -34,9 +34,10 @@ public class JdbcEmailDomainClaimStore implements EmailDomainClaimStore {
 
     @Override
     @Transactional(readOnly = true)
-    public List<String> findVerifiedDomains(String organizationId) {
+    public List<EmailDomainClaimRecord> findProved(String organizationId) {
 
-        return repository.findVerifiedDomains(organizationId);
+        return repository.findByOrganizationIdAndVerifiedAtNotNullOrderByDomain(organizationId).stream()
+                .map(JdbcEmailDomainClaimStore::toRecord).toList();
     }
 
     @Override

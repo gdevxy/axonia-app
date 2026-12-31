@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/session";
 import type { OrganizationOfflineReason } from "@/auth/token";
 import { PreviewFrame, PreviewTitle } from "@/components/patterns/PreviewFrame";
 import { Button } from "@/components/ui/Button";
+import { useEdition } from "@/edition-context";
 
 /**
  * What a member sees when their Organization stops serving. It is a terminal state for that
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/Button";
  * waiting can help. Suspension is recoverable and somebody can explain it, so it offers a
  * retry. Closure is neither, so it says nothing about temporary and nobody to ask,
  * and the only way on is into another Organization. An ended membership is nobody's fault,
- * and leads to the lobby.
+ * and leads to the lobby. An installation has one Organization, so there only signing out is left.
  */
 
 interface Copy {
@@ -55,6 +56,7 @@ export function OrganizationOffline({
   const auth = useAuth();
   const suspended = reason === "SUSPENDED";
   const { heading, body, onward } = COPY[reason];
+  const hasElsewhere = useEdition().organizationScope !== "installation";
 
   function moveOn() {
     // Claim the lobby's one-shot auto-enter before redirecting, or a member whose only
@@ -77,9 +79,14 @@ export function OrganizationOffline({
               Try again
             </Button>
           )}
-          <Button variant={suspended ? "outline" : "primary"} onPress={moveOn}>
-            {onward}
-          </Button>
+          {hasElsewhere && (
+            <Button
+              variant={suspended ? "outline" : "primary"}
+              onPress={moveOn}
+            >
+              {onward}
+            </Button>
+          )}
           {/* Signing out drops the stored active Organization along with everything else
                 this account left behind, or the next sign-in re-requests the very scope that
                 locked this member out and lands them straight back on this screen. */}

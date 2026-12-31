@@ -37,12 +37,12 @@ in; `customer-acme` plays the customer's upstream IdP and keeps the built-in flo
 
 ## Seeded users
 
-| username | password | tenant | display name | groups |
-|----------|----------|---------|----------------|--------|
-| alice | password | default | Alice Anderson | axonia-org-admins |
-| bob | password | default | Bob Brandt | - |
-| carol | password | default | Carol Chen | - |
-| dave | password | acme | Dave Diaz | - |
+| username | password | tenant | display name |
+|----------|----------|---------|----------------|
+| alice | password | default | Alice Anderson |
+| bob | password | default | Bob Brandt |
+| carol | password | default | Carol Chen |
+| dave | password | acme | Dave Diaz |
 
 User ids (the JWT `sub`) are pinned UUIDs (`1111…` alice, `2222…` bob, `3333…` carol,
 `4444…` dave) so the DEV-profile seed data (`db/devseed/R__dev_seed.sql`) can attribute
@@ -57,15 +57,13 @@ they log in once, they have no profile row (their memberships/artifacts still re
 
 ## Groups and Tenant Owner
 
-The realm declares one group: **`axonia-org-admins`**. Alice is a member; bob, carol, and
-dave are not. The access token carries a `groups` claim (plain names, no leading `/`) via
-the `oidc-group-membership-mapper` on the `axonia-frontend` client.
+The dev seed (`db/devseed/R__dev_seed.sql`) binds alice, by her user id, to **Owner** in the `default` tenant, so she can administer Kinds and Library Types.
+Bob, carol (same tenant) and dave (different tenant) hold no such binding.
 
-The V31 Flyway migration seeds the binding `GROUP axonia-org-admins → Tenant Owner` for
-the `default` tenant. Because alice's token includes `groups: ["axonia-org-admins"]` and
-`tenant: "default"`, she resolves to **Tenant Owner** in the backend and can administer
-Kinds and Library Types. Bob, carol (same tenant, no group), and dave (different tenant)
-do not.
+The realm declares no group.
+A group counts only in the Organization whose own connection asserted it, so a group of the realm itself grants nothing.
+To try a `GROUP` binding locally, create a company connection to `customer-acme`, put a user of that realm in a group, and bind the group's plain name.
+The token carries it as `alias:group`, and the backend compares the plain name once it has recognised the alias.
 
 ## The `axonia-svc` service account
 
@@ -81,8 +79,7 @@ The **Group access** page does NOT list this realm's groups, and no longer lists
 axonia's realm is a deployment-level coordinate shared by every tenant, never a customer's
 directory, so it has nothing to suggest. The page falls back to direct value entry, which
 [[docs/adr/0013-group-bindings-authored-by-value-directory-enumeration-optional]] makes the
-baseline. Locally that means the `axonia-org-admins` binding above is bound by typing the
-name, not by picking it. The page is not offered at all in a hub organization.
+baseline. The page is not offered at all in a hub organization.
 
 The same service account maintains the Organizations and the accounts, so its role set covers
 that too: `manage-users` to end a person's sessions and to delete an account, and
@@ -129,7 +126,7 @@ It logs in as alice (Tenant Owner), mints a SCIM token via `POST /axonia/scim-to
 then provisions bob and carol over the real `/scim/v2/Users` endpoint with distinct teams
 (`Engineering / Platform / Build & CI` and `Engineering / Reliability / Incident
 Response`). SCIM creates them sub-less; **log in once as bob and carol** afterward so their
-`sub` attaches by email (`findActiveSublessByEmail` + `attachSub`) - reach keys
+`sub` attaches by email (`ArrivingProfiles` + `attachSub`) - reach keys
 contributors by `sub`, so it only counts them once attached.
 
 The Platform Guild community (tenant `default`, contributors bob + carol) then reports

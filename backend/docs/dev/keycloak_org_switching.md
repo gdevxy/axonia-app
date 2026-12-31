@@ -40,10 +40,9 @@ decision and open questions.
    sides aligned, and resolves the earlier alias-vs-name question:
    `OrganizationMembershipSource` reads the alias.
 
-3. **A `groups` mapper** scoped so the token's `groups` claim reflects the groups relevant to
-   the **active** Organization (the access gate resolves permissions from `groups` within the
-   active Org's RLS scope). If Keycloak cannot scope groups per Org, resolve groups
-   server-side within the active Org instead.
+3. **A `groups` mapper** that puts the `groups` user attribute into the token.
+   Each entry reads `alias:group`, where the alias names the connection that asserted the group.
+   The backend keeps the entries of the active Organization's own connections and drops the alias, so the token needs no scoping per Organization.
 
 4. **Same-authentication-type constraint:** members spanning multiple Organizations must
    resolve to the same Keycloak user. Do **not** enable cross-IdP account-linking by email.

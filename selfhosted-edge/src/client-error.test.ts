@@ -60,11 +60,11 @@ describe("a request Node cannot parse", () => {
     });
   });
 
-  it("with headers past Node's limit is a 431", async () => {
+  it("with headers past the limit the edge shares with the backend is a 431", async () => {
     const answer = parsed(
       await sendRaw(
         edge.origin,
-        `GET / HTTP/1.1\r\nHost: edge\r\nx-big: ${"a".repeat(17_000)}\r\n\r\n`,
+        `GET / HTTP/1.1\r\nHost: edge\r\nx-big: ${"a".repeat(50_000)}\r\n\r\n`,
       ),
     );
 

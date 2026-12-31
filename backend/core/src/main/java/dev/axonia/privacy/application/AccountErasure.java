@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.FormerOwner;
 import dev.axonia.access.api.OrganizationOwners;
 import dev.axonia.access.api.OwnerStandDown;
@@ -83,6 +84,7 @@ public class AccountErasure {
     private final MemberDataRights memberDataRights;
     private final OrganizationOwners roleBindings;
     private final OwnerStandDown owners;
+    private final AccessSeeding access;
     private final Communities communities;
     private final MemberPurge purge;
     private final IdentityAccounts identityAccounts;
@@ -114,9 +116,9 @@ public class AccountErasure {
 
     /**
      * Erases the subject's account across every Organization where they exercise their own data rights, and in those
-     * they have left, where their traces still are, unless the policy leaves those rows with the Organization.
-     * Re-checks the guards - the preflight only informs a caller; this decides - and refuses if any still bite, in case
-     * something changed between the two calls.
+     * they have left, where their traces still are, unless the policy leaves those rows with the Organization. Even
+     * there their roles end, because nobody will come back to them. Re-checks the guards - the preflight only informs a
+     * caller; this decides - and refuses if any still bite, in case something changed between the two calls.
      */
     public void erase(String subject) {
 
@@ -131,9 +133,12 @@ public class AccountErasure {
 
         var erasedAt = clock.instant();
         var organizationIds = Stream.concat(exercised.stream(), left.stream()).toList();
-        standDownIn(organizationIds, subject);
+        standDownIn(exercised, subject);
         organizationIds.forEach(organizationId -> OrganizationScope.runAs(organizationId,
                 () -> purge.eraseFrom(organizationId, subject, erasedAt)));
+        belonging.past().stream().filter(organizationId -> !left.contains(organizationId))
+                .forEach(organizationId -> OrganizationScope.runAs(organizationId,
+                        () -> access.unbindUser(organizationId, subject)));
         erasePersonRootedData(subject, erasedAt);
         try {
             identityAccounts.deleteAccount(subject);

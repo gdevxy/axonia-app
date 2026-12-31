@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import dev.axonia.identity.api.EndedMemberships;
+import dev.axonia.identity.api.MemberPresence;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GrantableSubjects {
 
-    private final EndedMemberships endedMemberships;
+    private final MemberPresence presence;
     private final OrganizationRegistry organizations;
 
     /** Locks first, so a membership ending at the same moment either is seen here or takes the new binding with it. */
@@ -22,7 +22,7 @@ public class GrantableSubjects {
     public void requireMembershipNotEnded(String organizationId, String subject) {
 
         organizations.lockMembership(organizationId);
-        if (endedMemberships.hasEnded(organizationId, subject)) {
+        if (presence.isOut(organizationId, subject)) {
             throw new ConflictException("not_a_member",
                     "This person's membership has ended. A role can be granted once they are back.");
         }

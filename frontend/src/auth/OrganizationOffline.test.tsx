@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrganizationOffline } from "@/auth/OrganizationOffline";
 import type { OrganizationOfflineReason } from "@/auth/token";
+import { EditionProvider } from "@/edition-context";
+import { openSlots } from "@/open-slots";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 let user: ReturnType<typeof userEvent.setup>;
@@ -161,5 +163,24 @@ describe("OrganizationOffline, membership ended", () => {
     expect(
       screen.queryByRole("button", { name: /try again/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("leads nowhere else in an installation, which has one organization", () => {
+    render(
+      <EditionProvider
+        edition={{ ...openSlots, organizationScope: "installation" }}
+      >
+        <ThemeProvider>
+          <OrganizationOffline reason="ENDED" onRetry={onRetry} />
+        </ThemeProvider>
+      </EditionProvider>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Discover communities" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign out" }),
+    ).toBeInTheDocument();
   });
 });

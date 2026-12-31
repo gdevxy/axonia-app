@@ -26,6 +26,7 @@ public class BrokerDataPurger implements OrganizationDataPurger {
 
         var params = Map.of("org", organizationId);
         jdbc.update("DELETE FROM sso_email_domain_claim WHERE organization_id = :org", params);
+        jdbc.update("DELETE FROM email_domain_settlement WHERE organization_id = :org", params);
         jdbc.update("DELETE FROM sso_succession_link WHERE organization_id = :org", params);
         jdbc.update("DELETE FROM sso_connection WHERE organization_id = :org", params);
     }

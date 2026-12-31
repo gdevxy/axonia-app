@@ -35,7 +35,7 @@ class JdbcEmailDomainClaimStoreTest {
 
         when(repository.findByOrganizationIdOrderByDomain("acme")).thenReturn(List.of(STORED));
         when(repository.findByOrganizationIdAndDomain("acme", "acme.example")).thenReturn(Optional.of(STORED));
-        when(repository.findVerifiedDomains("acme")).thenReturn(List.of("acme.example"));
+        when(repository.findByOrganizationIdAndVerifiedAtNotNullOrderByDomain("acme")).thenReturn(List.of(STORED));
         when(repository.findByOrganizationIdAndVouchedByConnectionId("acme", 2L)).thenReturn(List.of(STORED));
         when(repository.countByOrganizationId("acme")).thenReturn(5L);
 
@@ -43,7 +43,7 @@ class JdbcEmailDomainClaimStoreTest {
                 .isEqualTo(STORED);
         assertThat(sut.findByOrganizationIdAndDomain("acme", "acme.example")).get().usingRecursiveComparison()
                 .isEqualTo(STORED);
-        assertThat(sut.findVerifiedDomains("acme")).containsExactly("acme.example");
+        assertThat(sut.findProved("acme")).singleElement().usingRecursiveComparison().isEqualTo(STORED);
         assertThat(sut.findByOrganizationIdAndVouchedByConnectionId("acme", 2L)).singleElement()
                 .usingRecursiveComparison().isEqualTo(STORED);
         assertThat(sut.countByOrganizationId("acme")).isEqualTo(5L);

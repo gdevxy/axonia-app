@@ -44,9 +44,9 @@ class CloudConfigurationTest {
     private static final String CORE_TEST = "axonia-core-test.properties";
 
     private static final List<String> CLOSED_PREFIXES = List.of("axonia.idp.keycloak.", "axonia.support.",
-            "axonia.identity.session-device.", "axonia.identity.sso-watch.", "axonia.identity.succession-retention.",
-            "axonia.identity.platform-account-backfill.", "spring.flyway.placeholders.backoffice-read-password",
-            "spring.mail.", "axonia.communication.from");
+            "axonia.identity.email-domain-release.", "axonia.identity.session-device.", "axonia.identity.sso-watch.",
+            "axonia.identity.succession-retention.", "axonia.identity.platform-account-backfill.",
+            "spring.flyway.placeholders.backoffice-read-password", "spring.mail.", "axonia.communication.from");
 
     private static final String IMPORT = "spring.config.import";
 

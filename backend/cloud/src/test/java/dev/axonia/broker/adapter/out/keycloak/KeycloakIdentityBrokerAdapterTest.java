@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -28,7 +29,9 @@ import dev.axonia.broker.application.port.out.IdentityBrokerAdmin.ConnectionChec
 import dev.axonia.broker.configuration.KeycloakAdminClients;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
 import dev.axonia.broker.domain.BrokerVerificationException;
+import dev.axonia.broker.domain.DomainSettlement;
 import dev.axonia.broker.domain.OrganizationDomain;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoProtocol;
 import dev.axonia.identity.api.IdpProvider;
 import dev.axonia.shared.api.error.ConflictException;
@@ -81,7 +84,7 @@ class KeycloakIdentityBrokerAdapterTest {
     private static final String EXISTING_MAPPERS_WITH_DEAD_GROUPS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","claim":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"oidc-group-idp-mapper",
@@ -93,31 +96,28 @@ class KeycloakIdentityBrokerAdapterTest {
     private static final String HEALTHY_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","claim":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","claim":"groups"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","claim":"groups"}},
              {"id":"m4","name":"picture-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"INHERIT","user.attribute":"picture","claim":"picture"}}
             ]""";
-    // picture-importer is present and type-supported, but its config carries no user.attribute key at all
-    // (a mapper that imports nothing, e.g. a hardcoded-value mapper) - it must contribute no violation even
-    // though the profile below never declares "picture".
-    private static final String MAPPERS_WITH_UNCONFIGURED_PICTURE_JSON = """
+    /** The fifth carries no user.attribute key, so it imports nothing and contributes no violation. */
+    private static final String MAPPERS_WITH_ONE_IMPORTING_NOTHING_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","claim":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","claim":"groups"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","claim":"groups"}},
              {"id":"m4","name":"picture-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","claim":"picture"}}
+              "config":{"syncMode":"INHERIT","user.attribute":"picture","claim":"picture"}},
+             {"id":"m5","name":"badge","identityProviderMapper":"oidc-user-attribute-idp-mapper",
+              "config":{"syncMode":"INHERIT","claim":"badge"}}
             ]""";
-    private static final String PROFILE_WITHOUT_PICTURE_JSON = """
-            {"attributes":[{"name":"username"},{"name":"email"},{"name":"displayName"},
-                           {"name":"groups","multivalued":true}]}""";
     private static final String SUPPORTED_TYPES_JSON = """
             {"oidc-user-attribute-idp-mapper":{},"oidc-username-idp-mapper":{},"hardcoded-attribute-idp-mapper":{}}""";
     private static final String PROFILE_JSON = """
@@ -316,11 +316,11 @@ class KeycloakIdentityBrokerAdapterTest {
     private static final String SAML_HEALTHY_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","attribute.name":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","attribute.name":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","attribute.name":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","attribute.name":"groups"}}
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","attribute.name":"groups"}}
             ]""";
     private static final String SAML_SUPPORTED_TYPES_JSON = """
             {"saml-user-attribute-idp-mapper":{},"saml-username-idp-mapper":{}}""";
@@ -419,7 +419,7 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.providerId").value("oidc")).andExpect(jsonPath("$.alias").value("acme-okta"))
-                .andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.trustEmail").value(true))
+                .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.trustEmail").value(true))
                 .andRespond(withStatus(HttpStatus.CREATED));
 
         // 6. mapper reconciliation reads current mappers first - none exist yet
@@ -433,7 +433,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andExpect(jsonPath("$.identityProviderMapper").value("oidc-user-attribute-idp-mapper"))
                 .andExpect(jsonPath("$.config['user.attribute']").value("groups"))
                 .andExpect(jsonPath("$.config.claim").value("groups"))
-                .andExpect(jsonPath("$.config.syncMode").value("FORCE")).andRespond(withStatus(HttpStatus.CREATED));
+                .andExpect(jsonPath("$.config.syncMode").value("IMPORT")).andRespond(withStatus(HttpStatus.CREATED));
         server.expect(requestTo(MAPPERS_URL)).andExpect(jsonPath("$.name").value("picture-importer"))
                 .andExpect(jsonPath("$.identityProviderMapper").value("oidc-user-attribute-idp-mapper"))
                 .andExpect(jsonPath("$.config.claim").value("picture"))
@@ -458,6 +458,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // 13-17. post-provisioning verification
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // when
         adapter.upsertConnection(
@@ -524,6 +525,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(healthyIdpJson, MediaType.APPLICATION_JSON));
         server.expect(requestTo(orgSearchUrl)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("[" + routedOrgJson + "]", MediaType.APPLICATION_JSON));
+        expectProviderEnabled(server, idpUrl);
 
         // when
         adapter.upsertConnection(BrokerConnectionSpec.builder().organizationId("org1").baseAlias(alias)
@@ -680,7 +682,7 @@ class KeycloakIdentityBrokerAdapterTest {
             List<String> retired) {
         return BrokerRerouteSpec.builder().organizationId("default").baseAlias("acme-okta").routes(routes)
                 .retiredAliases(retired).organizationDomains(List.of("acme.example")).ownedAliases(List.of("acme-okta"))
-                .displayName("Acme Renamed");
+                .protocol(SsoProtocol.OIDC).provider(IdpProvider.OKTA).displayName("Acme Renamed");
     }
 
     /** The provider a customer has already declared a succession on, as Keycloak holds it. */
@@ -713,6 +715,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT)).andExpect(capturingPostedConfig())
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
 
@@ -750,6 +753,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT)).andExpect(capturingPostedConfig())
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
 
@@ -785,6 +789,7 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT)).andExpect(capturingPostedConfig())
                 .andExpect(jsonPath("$.displayName").value("Acme Renamed"))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
 
@@ -819,6 +824,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT)).andExpect(capturingPostedConfig())
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         server.expect(requestTo(ORG_LINK_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("[" + HEALTHY_OIDC_IDP_JSON + "]", MediaType.APPLICATION_JSON));
         expectOrganizationRerouted(server, ORG_1_URL, defaultOrganization(routedDomain("acme.example", "acme-okta")));
@@ -920,9 +926,11 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST)).andExpect(capturingPostedConfig())
                 .andExpect(jsonPath("$.alias").value("acme-okta-second"))
                 .andExpect(jsonPath("$.displayName").value("Acme Renamed")).andRespond(withStatus(HttpStatus.CREATED));
-        expectMappersCopiedTo(server, DERIVED_MAPPERS_URL);
+        expectMappersCreatedOn(server, DERIVED_MAPPERS_URL);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta-second");
         expectOrganizationRerouted(server, ORG_1_URL, defaultOrganization(routedDomain("acme.example", "acme-okta")));
+
+        expectProviderEnabled(server, DERIVED_ALIAS_URL);
 
         // when
         adapter.rerouteConnection(secondDomainOnlySpec());
@@ -944,16 +952,11 @@ class KeycloakIdentityBrokerAdapterTest {
     }
 
     /**
-     * The mappers travel with the copy, and this is the assertion that says so.
-     *
-     * <p>
-     * A provider created without them brokers sign-in and imports nothing, so every member arriving on the new domain
-     * would land with no email address - a failure that looks like a broken connection rather than a missing mapper.
-     * They are copied from the connection's own base alias rather than rebuilt from {@code intendedMappers}, because
-     * rebuilding needs the protocol and the vendor, and a credential-less write carries neither.
+     * The provider a new domain gets carries the importers provisioning writes today, whatever the connection's own
+     * provider was saved with.
      */
     @Test
-    void rerouteCopiesTheConnectionsMappersOntoTheProviderItCreates() {
+    void rerouteWritesCurrentMappersOntoTheProviderItCreates() {
 
         // given
         var builder = RestClient.builder().baseUrl(BASE_URL);
@@ -970,8 +973,8 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.CREATED));
-        server.expect(requestTo(MAPPERS_URL)).andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess(HEALTHY_MAPPERS_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(DERIVED_MAPPERS_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
         server.expect(requestTo(DERIVED_MAPPERS_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.name").value("email-importer"))
                 .andExpect(jsonPath("$.identityProviderAlias").value("acme-okta-second"))
@@ -985,6 +988,8 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withStatus(HttpStatus.CREATED));
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta-second");
         expectOrganizationRerouted(server, ORG_1_URL, defaultOrganization(routedDomain("acme.example", "acme-okta")));
+
+        expectProviderEnabled(server, DERIVED_ALIAS_URL);
 
         // when
         adapter.rerouteConnection(secondDomainOnlySpec());
@@ -1081,6 +1086,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT)).andExpect(capturingPostedConfig())
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
 
@@ -1201,16 +1207,26 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.CREATED));
-        expectMappersCopiedTo(server, DERIVED_MAPPERS_URL);
+        expectMappersCreatedOn(server, DERIVED_MAPPERS_URL);
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
     }
 
-    /** The four mappers {@link #HEALTHY_MAPPERS_JSON} holds, read off the base alias and posted onto the copy. */
-    private static void expectMappersCopiedTo(MockRestServiceServer server, String mappersUrl) {
-
+    /** The four mappers {@link #HEALTHY_MAPPERS_JSON} holds, posted onto a provider that has none. */
+    private static void expectCurrentMappers(MockRestServiceServer server) {
         server.expect(requestTo(MAPPERS_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(HEALTHY_MAPPERS_JSON, MediaType.APPLICATION_JSON));
+    }
+
+    private static void expectProviderEnabled(MockRestServiceServer server, String idpUrl) {
+        server.expect(requestTo(idpUrl)).andExpect(method(HttpMethod.PUT)).andExpect(jsonPath("$.enabled").value(true))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+    }
+
+    private static void expectMappersCreatedOn(MockRestServiceServer server, String mappersUrl) {
+
+        server.expect(requestTo(mappersUrl)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
         for (var i = 0; i < 4; i++) {
             server.expect(requestTo(mappersUrl)).andExpect(method(HttpMethod.POST))
                     .andRespond(withStatus(HttpStatus.CREATED));
@@ -1229,7 +1245,7 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(TOKEN_ENDPOINT)).andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess(STORED_IDP_JSON, MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"alias\":\"acme-okta\"}", MediaType.APPLICATION_JSON));
         expectNoOrganizationCreation(server);
 
         // then
@@ -1259,6 +1275,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT))
                 .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationRerouted(server, ORG_1_URL,
                 defaultOrganization(routedDomain("acme.example", "acme-okta-old")));
@@ -1296,7 +1313,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.CREATED));
-        expectMappersCopiedTo(server, DERIVED_MAPPERS_URL);
+        expectMappersCreatedOn(server, DERIVED_MAPPERS_URL);
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta-second");
         server.expect(requestTo(ORG_1_URL)).andExpect(method(HttpMethod.GET)).andRespond(withSuccess(
                 defaultOrganization(routedDomain("acme.example", "acme-okta")), MediaType.APPLICATION_JSON));
@@ -1641,6 +1658,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // 10-14. post-provisioning verification
         expectHealthySamlVerification(server, samlIdpUrl);
+        expectProviderEnabled(server, samlIdpUrl);
 
         // when
         adapter.upsertConnection(specFor(samlAlias, SsoProtocol.SAML, "Acme SAML",
@@ -1695,6 +1713,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectProviderLinked(server, ORG_LINK_URL, samlAlias);
         expectOrganizationAlreadyRouted(server, "org-1", samlAlias);
         expectHealthySamlVerification(server, samlIdpUrl);
+        expectProviderEnabled(server, samlIdpUrl);
 
         // then
         assertDoesNotThrow(() -> adapter.upsertConnection(specFor(samlAlias, SsoProtocol.SAML, "Acme SAML",
@@ -1730,7 +1749,7 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andExpect(jsonPath("$.name").value("email-importer"))
                 .andExpect(jsonPath("$.config.claim").value("email"))
                 .andExpect(jsonPath("$.config['user.attribute']").value("email"))
-                .andExpect(jsonPath("$.config.syncMode").value("INHERIT")).andRespond(withStatus(HttpStatus.CREATED));
+                .andExpect(jsonPath("$.config.syncMode").value("IMPORT")).andRespond(withStatus(HttpStatus.CREATED));
 
         // name mapper - the full name claim is `name`, and it lands in displayName
         server.expect(requestTo(MAPPERS_URL)).andExpect(method(HttpMethod.POST))
@@ -1746,6 +1765,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // then
         assertDoesNotThrow(() -> adapter.upsertConnection(
@@ -1805,6 +1825,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // 12-14. post-provisioning verification
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // when
         adapter.upsertConnection(
@@ -1898,6 +1919,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // 9-11. post-provisioning verification
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // then
         assertDoesNotThrow(() -> adapter.upsertConnection(
@@ -1954,6 +1976,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // 11-15. post-provisioning verification
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // then
         assertDoesNotThrow(() -> adapter.upsertConnection(
@@ -2072,11 +2095,11 @@ class KeycloakIdentityBrokerAdapterTest {
         expectHealthyVerification(server);
 
         // when
-        adapter.upsertConnection(
-                ownedOktaSpec().organizationDomains(List.of("acme.example", "sibling.example")).build());
+        adapter.upsertConnection(ownedOktaSpec().organizationDomains(List.of("acme.example", "sibling.example"))
+                .provedByRecord(Set.of("sibling.example")).build());
 
         // then
-        assertThat(writtenDomains()).containsExactly(new OrganizationDomain("acme.example", true, "acme-okta", true),
+        assertThat(writtenDomains()).containsExactly(new OrganizationDomain("acme.example", false, "acme-okta", true),
                 new OrganizationDomain("sibling.example", true, "default-entra", true));
         server.verify();
     }
@@ -2108,7 +2131,7 @@ class KeycloakIdentityBrokerAdapterTest {
 
         // then
         assertThat(writtenDomains()).containsExactly(new OrganizationDomain("acme.example", false, "acme-okta", true),
-                new OrganizationDomain("legacy.example", true, null, false));
+                new OrganizationDomain("legacy.example", false, null, false));
         server.verify();
     }
 
@@ -2136,6 +2159,122 @@ class KeycloakIdentityBrokerAdapterTest {
         assertThat(writtenDomains()).containsExactly(new OrganizationDomain("partner.example", false, null, false),
                 new OrganizationDomain("acme.example", false, "acme-okta", true));
         server.verify();
+    }
+
+    @Test
+    void upsertWritesOverAProviderThatCarriesTheConnectionsMarkerWithoutARowNamingIt() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(STORED_IDP_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(IDP_ALIAS_URL)).andExpect(method(HttpMethod.PUT))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+        expectCurrentMappers(server);
+        expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
+        expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
+        expectHealthyVerification(server);
+
+        // when
+        adapter.upsertConnection(ownedOktaSpec().ownedAliases(List.of()).build());
+
+        // then
+        server.verify();
+    }
+
+    @Test
+    void settlingBringsTheDomainsThatAreDueInLineAndLeavesTheOthers() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        expectOrganizationFound(server);
+        expectProvidersOfTheOrganization(server, "[{\"alias\":\"acme-entra\"}]");
+        expectOrganizationRerouted(server, ORG_1_URL, defaultOrganization(routedDomain("acme.example", "acme-okta"),
+                routedDomain("by-hand.example", "acme-okta"), routedDomain("withdrawn.example", "acme-okta")));
+
+        // when
+        adapter.settle("default",
+                DomainSettlement.builder().due(Set.of("acme.example", "withdrawn.example"))
+                        .claimed(Set.of("acme.example")).proved(List.of(new ProvedDomain("acme.example", 7L)))
+                        .aliasByDomain(Map.of("acme.example", "acme-entra")).leftovers(Set.of()).build());
+
+        // then
+        assertThat(writtenDomains()).containsExactly(new OrganizationDomain("acme.example", false, "acme-entra", true),
+                new OrganizationDomain("by-hand.example", false, "acme-okta", true));
+        server.verify();
+    }
+
+    @Test
+    void settlingRemovesOnlyWhatAnIncompleteWriteLeftBehind() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        expectOrganizationFound(server);
+        expectProvidersOfTheOrganization(server, """
+                [{"alias":"acme-okta","config":{"axonia.connection":"acme-okta"}},
+                 {"alias":"acme-left","config":{"axonia.connection":"acme-left"}},
+                 {"alias":"unknown","config":{"axonia.connection":"unknown"}},
+                 {"alias":"by-hand","config":{}}, {"alias":"bare"}]""");
+        server.expect(requestTo(ORG_1_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(defaultOrganization("{\"name\":\"default.hub.invalid\",\"verified\":false}"),
+                        MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/admin/realms/axonia/identity-provider/instances/acme-left"))
+                .andExpect(method(HttpMethod.DELETE)).andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+        // when
+        adapter.settle("default", settlementOfNothing().leftovers(Set.of("acme-left", "bare", "gone")).build());
+
+        // then
+        assertThat(writtenOrganizations).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void settlingAnOrganizationKeycloakDoesNotHoldWritesNothing() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        // when
+        adapter.settle("default", settlementOfNothing().build());
+
+        // then
+        server.verify();
+    }
+
+    private static DomainSettlement.DomainSettlementBuilder settlementOfNothing() {
+
+        return DomainSettlement.builder().due(Set.of()).claimed(Set.of()).proved(List.of()).aliasByDomain(Map.of())
+                .leftovers(Set.of());
+    }
+
+    private static void expectProvidersOfTheOrganization(MockRestServiceServer server, String providers) {
+
+        server.expect(requestTo(ORG_1_URL + "/identity-providers")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(providers, MediaType.APPLICATION_JSON));
+    }
+
+    private static void expectOrganizationFound(MockRestServiceServer server) {
+        server.expect(requestTo(TOKEN_ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(ORG_WITH_DOMAIN_JSON, MediaType.APPLICATION_JSON));
     }
 
     /** A re-upsert of the owned acme-okta provider on org-1, up to and including its mapper reconcile. */
@@ -2234,6 +2373,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectProviderLinked(server, orgLinkUrl, "acme-okta");
         expectOrganizationAlreadyRouted(server, "kc-org-1", "acme-okta");
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // when
         adapter.upsertConnection(
@@ -2276,6 +2416,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectProviderLinked(server, ORG_LINK_URL, "acme-okta");
         expectOrganizationAlreadyRouted(server, "org-1", "acme-okta");
         expectHealthyVerification(server);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // when
         adapter.upsertConnection(
@@ -2404,18 +2545,15 @@ class KeycloakIdentityBrokerAdapterTest {
     void verifyConnection_healthyWhenAMapperImportsNoAttribute() {
 
         // given
-        // picture-importer's config carries no user.attribute key (a mapper that imports nothing), so it must
-        // contribute no violation even though the profile below never declares "picture".
         var builder = RestClient.builder().baseUrl(BASE_URL);
         var server = MockRestServiceServer.bindTo(builder).build();
         var adapter = adapterOn(builder);
         server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(MAPPERS_URL))
-                .andRespond(withSuccess(MAPPERS_WITH_UNCONFIGURED_PICTURE_JSON, MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(MAPPERS_WITH_ONE_IMPORTING_NOTHING_JSON, MediaType.APPLICATION_JSON));
         server.expect(requestTo(MAPPER_TYPES_URL))
                 .andRespond(withSuccess(SUPPORTED_TYPES_JSON, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(PROFILE_URL))
-                .andRespond(withSuccess(PROFILE_WITHOUT_PICTURE_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(PROFILE_URL)).andRespond(withSuccess(PROFILE_JSON, MediaType.APPLICATION_JSON));
         expectIdpAndOrganizationReads(server, IDP_ALIAS_URL, HEALTHY_OIDC_IDP_JSON);
 
         // when
@@ -2424,6 +2562,27 @@ class KeycloakIdentityBrokerAdapterTest {
         // then
         assertThat(check.healthy()).isTrue();
         assertThat(check.detail()).isNull();
+        server.verify();
+    }
+
+    @Test
+    void verifyConnection_unhealthyWhenTheProviderIsDisabled() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        expectHealthyMapperReads(server);
+        expectIdpAndOrganizationReads(server, IDP_ALIAS_URL,
+                HEALTHY_OIDC_IDP_JSON.replaceFirst("\\{", "{\"enabled\":false,"));
+
+        // when
+        var check = adapter.verifyConnection(oktaCheckSpec());
+
+        // then
+        assertThat(check.healthy()).isFalse();
+        assertThat(check.detail()).contains("identity provider acme-okta is disabled");
         server.verify();
     }
 
@@ -3045,11 +3204,11 @@ class KeycloakIdentityBrokerAdapterTest {
     private static final String ENTRA_OIDC_HEALTHY_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","claim":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","claim":"groups"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","claim":"groups"}},
              {"id":"m4","name":"picture-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"INHERIT","user.attribute":"picture","claim":"picture"}},
              {"id":"m5","name":"entra-tid-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
@@ -3108,6 +3267,7 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(PROFILE_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(ENTRA_OIDC_PROFILE_JSON, MediaType.APPLICATION_JSON));
         expectIdpAndOrganizationReads(server, IDP_ALIAS_URL, HEALTHY_OIDC_IDP_JSON);
+        expectProviderEnabled(server, IDP_ALIAS_URL);
 
         // when
         adapter.upsertConnection(BrokerConnectionSpec.builder().organizationId("default").baseAlias("acme-okta")
@@ -3241,6 +3401,8 @@ class KeycloakIdentityBrokerAdapterTest {
         expectOrganizationRerouted(server, ORG1_URL, ORG1_WITH_BOTH_DOMAINS);
         expectRouteVerifiedHealthy(server, BASE_ALIAS);
         expectRouteVerifiedHealthy(server, SECOND_ALIAS);
+        expectProviderEnabled(server, idpUrlOf(BASE_ALIAS));
+        expectProviderEnabled(server, idpUrlOf(SECOND_ALIAS));
 
         // when
         adapter.upsertConnection(org1Spec(
@@ -3284,6 +3446,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectRouteProvisioned(server, BASE_ALIAS);
         expectOrganizationRerouted(server, ORG1_URL, ORG1_WITH_BOTH_DOMAINS);
         expectRouteVerifiedWith(server, BASE_ALIAS, succeedingIdpJson(BASE_ALIAS));
+        expectProviderEnabled(server, idpUrlOf(BASE_ALIAS));
 
         // when
         adapter.upsertConnection(BrokerConnectionSpec.builder().organizationId("org1").baseAlias(BASE_ALIAS)
@@ -3324,6 +3487,8 @@ class KeycloakIdentityBrokerAdapterTest {
         expectOrganizationRerouted(server, ORG1_URL, ORG1_WITH_BOTH_DOMAINS);
         expectRouteVerifiedHealthy(server, BASE_ALIAS);
         expectRouteVerifiedHealthy(server, SECOND_ALIAS);
+        expectProviderEnabled(server, idpUrlOf(BASE_ALIAS));
+        expectProviderEnabled(server, idpUrlOf(SECOND_ALIAS));
 
         // when
         adapter.upsertConnection(org1Spec(
@@ -3379,6 +3544,8 @@ class KeycloakIdentityBrokerAdapterTest {
                 .andExpect(capturingOrganizationDomains()).andRespond(withStatus(HttpStatus.NO_CONTENT));
         expectRouteVerifiedHealthy(server, BASE_ALIAS);
         expectRouteVerifiedHealthy(server, SECOND_ALIAS);
+        server.expect(requestTo(idpUrlOf(SECOND_ALIAS))).andExpect(method(HttpMethod.PUT)).andExpect(recordingCall())
+                .andExpect(jsonPath("$.enabled").value(true)).andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         // when
         adapter.upsertConnection(org1Spec(
@@ -3389,7 +3556,8 @@ class KeycloakIdentityBrokerAdapterTest {
         assertThat(callOrder).containsExactly("POST /admin/realms/axonia/identity-provider/instances",
                 "POST /admin/realms/axonia/organizations/org1-id/identity-providers",
                 "PUT /admin/realms/axonia/organizations/org1-id/identity-providers/" + SECOND_ALIAS,
-                "PUT /admin/realms/axonia/organizations/org1-id");
+                "PUT /admin/realms/axonia/organizations/org1-id",
+                "PUT /admin/realms/axonia/identity-provider/instances/" + SECOND_ALIAS);
         assertThat(writtenDomains()).containsExactly(new OrganizationDomain(FIRST_DOMAIN, false, BASE_ALIAS, true),
                 new OrganizationDomain(SECOND_DOMAIN, false, SECOND_ALIAS, true));
         server.verify();
@@ -3468,6 +3636,7 @@ class KeycloakIdentityBrokerAdapterTest {
         expectProviderLinked(server, ORG1_LINK_URL, SECOND_ALIAS);
         expectOrganizationRerouted(server, ORG1_URL, heldOrgJson);
         expectRouteVerifiedHealthy(server, SECOND_ALIAS);
+        expectProviderEnabled(server, idpUrlOf(SECOND_ALIAS));
         server.expect(requestTo(idpUrlOf(retiredAlias))).andExpect(method(HttpMethod.DELETE))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
         server.expect(requestTo(idpUrlOf(SECOND_ALIAS))).andExpect(method(HttpMethod.DELETE)).andRespond(withSuccess());

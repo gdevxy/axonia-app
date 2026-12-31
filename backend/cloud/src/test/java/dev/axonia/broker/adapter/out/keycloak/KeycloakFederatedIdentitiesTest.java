@@ -8,6 +8,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import dev.axonia.broker.application.port.out.MemberIdentityLinks.MemberLink;
 import dev.axonia.broker.configuration.KeycloakAdminClients;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
 
@@ -55,6 +56,25 @@ class KeycloakFederatedIdentitiesTest {
         server.verify();
     }
 
+    @Test
+    void readsTheNameKeptOnEachLink() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+
+        expectServiceAccountToken(server);
+        server.expect(requestTo(LINKS_URL)).andExpect(method(HttpMethod.GET)).andRespond(withSuccess("""
+                [{"identityProvider":"acme-okta","userId":"u-1","userName":"ada@old.ch"},
+                 {"identityProvider":"acme-entra","userId":"u-2"}]""", MediaType.APPLICATION_JSON));
+
+        // then
+        assertThat(adapter.linksOf("sub-ada")).containsExactly(new MemberLink("acme-okta", "ada@old.ch"),
+                new MemberLink("acme-entra", null));
+        server.verify();
+    }
+
     /**
      * An account with no brokered link at all answers an empty array, and a link whose {@code identityProvider} is
      * missing names no alias - neither is a failure, and neither may become a null in the set the recorder compares
@@ -77,13 +97,8 @@ class KeycloakFederatedIdentitiesTest {
         server.verify();
     }
 
-    /**
-     * A 200 carrying no body at all, which is not an error and must not become one. This runs on the sign-in path, so
-     * the difference between answering "no links" and raising a {@code NullPointerException} is the difference between
-     * a member seeing their page and a member seeing a 500.
-     */
     @Test
-    void readsNoAliasesFromAnEmptyResponseBody() {
+    void anAnswerWithoutAListIsNoAnswer() {
 
         // given
         var builder = RestClient.builder().baseUrl(BASE_URL);
@@ -94,7 +109,7 @@ class KeycloakFederatedIdentitiesTest {
         server.expect(requestTo(LINKS_URL)).andExpect(method(HttpMethod.GET)).andRespond(withStatus(HttpStatus.OK));
 
         // then
-        assertThat(adapter.federatedIdentitiesOf("sub-ada")).isEmpty();
+        assertThatThrownBy(() -> adapter.linksOf("sub-ada")).isInstanceOf(RestClientException.class);
         server.verify();
     }
 

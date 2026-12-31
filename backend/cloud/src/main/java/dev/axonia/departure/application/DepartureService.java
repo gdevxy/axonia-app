@@ -27,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 public class DepartureService implements Departures {
 
     private final DepartureStore departures;
+    private final CurrentDepartures current;
     private final OrganizationRegistry organizations;
     private final OrganizationOwners owners;
     private final AccessSeeding access;
@@ -76,13 +77,6 @@ public class DepartureService implements Departures {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasEnded(String organizationId, String subject) {
-
-        return departures.reasonOf(organizationId, subject).isPresent();
-    }
-
     /**
      * The identity provider comes first: should the second half fail, the recorded departure still keeps the person
      * out, and asking again completes it.
@@ -90,9 +84,10 @@ public class DepartureService implements Departures {
     @Override
     public void letBackIn(String organizationId, String subject) {
 
-        if (departures.reasonOf(organizationId, subject).isEmpty()) {
+        if (current.reasonOf(organizationId, subject).isEmpty()) {
             return;
         }
+        current.requireOwnerMayLetBackIn(organizationId, subject);
         var organization = organizations.organization(organizationId)
                 .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationId));
         var identityOrganizationId = identityOrganizations.ensureHubOrganization(organizationId, organization.name());
@@ -120,14 +115,16 @@ public class DepartureService implements Departures {
             throw new ForbiddenException("removed_from_organization",
                     "An Owner ended this membership. Only an Owner can let this person back in.");
         }
+        current.requireNotSwitchedOff(organizationId, subject);
     }
 
     @Override
     @Transactional
     public boolean returned(String organizationId, String subject) {
 
-        var wasOut = departures.clear(organizationId, subject);
+        var wasOut = current.reasonOf(organizationId, subject).isPresent();
         if (wasOut) {
+            departures.clear(organizationId, subject);
             activation.reactivate(organizationId, subject);
         }
         return wasOut;
@@ -135,7 +132,7 @@ public class DepartureService implements Departures {
 
     private void requireRemovable(String organizationId, String subject) {
 
-        if (activation.isDirectoryManaged(organizationId, subject)) {
+        if (current.areUpToTheDirectory(organizationId, subject)) {
             throw new ConflictException("managed_by_directory",
                     "Directory sync manages this person. Removal happens in the directory.");
         }
@@ -153,6 +150,6 @@ public class DepartureService implements Departures {
         memberships.communityIdsOf(organizationId, subject)
                 .forEach(communityId -> memberships.leaveForErasure(organizationId, communityId, subject));
         activation.deactivate(organizationId, subject);
-        eventPublisher.publishEvent(new MembershipEnded(organizationId, subject));
+        eventPublisher.publishEvent(new IdentityMembershipOutdated(organizationId, subject));
     }
 }

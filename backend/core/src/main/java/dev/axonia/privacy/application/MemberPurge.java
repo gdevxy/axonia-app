@@ -24,13 +24,14 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>
  * Leaving goes through {@link Memberships#leaveForErasure}, the community module's own leave path, rather than a direct
- * DELETE, because that path already drops the role binding, decrements the Organization's member count and schedules
- * the identity-provider membership removal after commit. Reimplementing it here would leave three counters wrong. There
- * is deliberately no {@code CommunityMemberDataEraser} in the erasers list this class also runs: the membership row is
- * already gone by the time the erasers run, so a separate {@code DELETE FROM memberships} would always affect zero
- * rows. The count of communities actually left is folded into {@link ErasureCounts#deleted()} directly, so the receipt
- * still reports it truthfully. What the leave path's own listeners delete, a hub member's role binding and the member's
- * declarations and areas to learn in each community left, is not counted: the erasers find those rows gone.
+ * DELETE, because that path already drops the role binding and decrements the Organization's member count.
+ * Reimplementing it here would leave both wrong. Where an identity provider holds the membership too, the eraser of the
+ * module that keeps the two in step ends it there after commit. There is deliberately no
+ * {@code CommunityMemberDataEraser} in the erasers list this class also runs: the membership row is already gone by the
+ * time the erasers run, so a separate {@code DELETE FROM memberships} would always affect zero rows. The count of
+ * communities actually left is folded into {@link ErasureCounts#deleted()} directly, so the receipt still reports it
+ * truthfully. What the leave path's own listeners delete, a hub member's role binding and the member's declarations and
+ * areas to learn in each community left, is not counted: the erasers find those rows gone.
  */
 @Component
 @RequiredArgsConstructor

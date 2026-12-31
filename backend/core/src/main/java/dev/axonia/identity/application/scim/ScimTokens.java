@@ -8,6 +8,9 @@ public interface ScimTokens {
     /** Authenticates a bearer token; rejects (empty) tokens that are revoked or expired. */
     Optional<ScimPrincipal> authenticate(String bearerToken);
 
+    /** Whether this Organization holds a token that would authenticate now. */
+    boolean anyLive(String organizationId);
+
     /**
      * Mints a new labeled SCIM token for the Organization. Additive: existing tokens are left intact. The port itself
      * permits a null {@code expiresAt} (never expires); its only caller, {@link ScimTokenAdminService}, requires a

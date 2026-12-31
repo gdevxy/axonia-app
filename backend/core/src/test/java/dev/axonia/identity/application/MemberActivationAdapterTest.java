@@ -3,7 +3,9 @@ package dev.axonia.identity.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,15 +20,14 @@ import org.springframework.context.ApplicationEventPublisher;
 import dev.axonia.identity.api.MemberDeactivated;
 import dev.axonia.identity.application.port.out.DirectoryGroupMemberStore;
 import dev.axonia.identity.application.port.out.UserStore;
+import dev.axonia.identity.application.scim.ScimTokens;
 import dev.axonia.identity.domain.UserAccountMother;
 import dev.axonia.identity.domain.UserArrival;
 import dev.axonia.identity.domain.UserUpsert;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -45,13 +46,16 @@ class MemberActivationAdapterTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private ScimTokens scimTokens;
+
     private MemberActivationAdapter sut;
 
     @BeforeEach
     void setUp() {
 
         sut = new MemberActivationAdapter(userStore, directoryGroupMemberStore, eventPublisher,
-                FixedNamePatterns.none(), Clock.fixed(NOW, ZoneOffset.UTC));
+                FixedNamePatterns.none(), scimTokens, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -83,10 +87,6 @@ class MemberActivationAdapterTest {
     @Test
     void reactivatingTurnsTheProfileOnAgain() {
 
-        // given
-        when(userStore.findByOrganizationIdAndUserId("acme", "alice"))
-                .thenReturn(Optional.of(UserAccountMother.any().organizationId("acme").scimId("scim-1").build()));
-
         // when
         sut.reactivate("acme", "alice");
 
@@ -95,17 +95,34 @@ class MemberActivationAdapterTest {
     }
 
     @Test
-    void somebodyADirectoryManagesIsNotReactivated() {
+    void whoseProfileIsOnIsAnsweredForManyAtOnce() {
 
         // given
-        when(userStore.findByOrganizationIdAndUserId("acme", "alice"))
-                .thenReturn(Optional.of(UserAccountMother.any().externalId("entra-1").build()));
+        when(userStore.findByOrganizationIdAndUserIdIn(eq("acme"), any()))
+                .thenReturn(List.of(UserAccountMother.any().userId("alice").active(true).build(),
+                        UserAccountMother.any().userId("bob").active(false).build()));
 
-        // when
-        sut.reactivate("acme", "alice");
+        // when / then
+        assertThat(sut.switchedOnAmong("acme", Set.of("alice", "bob"))).containsExactly("alice");
+    }
 
-        // then
-        verify(userStore, never()).changeActive(any(), any(), anyBoolean(), any());
+    @Test
+    void nobodyIsLookedUpWhereNobodyIsAskedAbout() {
+
+        // when / then
+        assertThat(sut.switchedOnAmong("acme", Set.of())).isEmpty();
+        verifyNoInteractions(userStore);
+    }
+
+    @Test
+    void aDirectoryIsConnectedWhileItHoldsALiveKey() {
+
+        // given
+        when(scimTokens.anyLive("acme")).thenReturn(true, false);
+
+        // when / then
+        assertThat(sut.isDirectoryConnected("acme")).isTrue();
+        assertThat(sut.isDirectoryConnected("acme")).isFalse();
     }
 
     @Test

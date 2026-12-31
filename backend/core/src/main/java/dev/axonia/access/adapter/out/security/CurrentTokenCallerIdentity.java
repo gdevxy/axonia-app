@@ -7,15 +7,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import dev.axonia.access.api.spi.ClaimedGroupsPolicy;
 import dev.axonia.access.application.port.out.CallerIdentity;
 import dev.axonia.identity.api.DirectoryGroups;
 import dev.axonia.shared.api.security.CurrentToken;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Reads the caller's identity from the JWT, resolving its {@code groups} claim to group keys through
- * {@link DirectoryGroups#groupKeysFor}, which decides when the SCIM-synced directory stands in for the claim or adds to
- * it.
+ * Reads the caller's identity from the JWT. The contributed {@link ClaimedGroupsPolicy}s decide which entries of its
+ * {@code groups} claim count in the Organization, and {@link DirectoryGroups#groupKeysFor} resolves those to group
+ * keys, deciding when the SCIM-synced directory stands in for the claim or adds to it.
  *
  * <p>
  * The authorization gate re-derives the caller's groups on every permission check, several times per request. The
@@ -36,6 +37,7 @@ class CurrentTokenCallerIdentity implements CallerIdentity {
     private static final String CACHE_KEY = CurrentTokenCallerIdentity.class.getName() + ".resolvedGroups";
 
     private final DirectoryGroups directoryGroups;
+    private final List<ClaimedGroupsPolicy> claimedGroupsPolicies;
 
     @Override
     public String subject() {
@@ -68,15 +70,24 @@ class CurrentTokenCallerIdentity implements CallerIdentity {
 
         var request = RequestContextHolder.getRequestAttributes();
         if (request == null) {
-            return directoryGroups.groupKeysFor(organizationId, userId, claimed);
+            return groupKeysFor(organizationId, userId, claimed);
         }
         if (cached(request) instanceof ResolvedGroups hit && hit.resolvedFor(organizationId, userId, claimed)) {
             return hit.keys();
         }
-        var resolved = directoryGroups.groupKeysFor(organizationId, userId, claimed);
+        var resolved = groupKeysFor(organizationId, userId, claimed);
         request.setAttribute(CACHE_KEY, new ResolvedGroups(organizationId, userId, claimed, resolved),
                 RequestAttributes.SCOPE_REQUEST);
         return resolved;
+    }
+
+    private List<String> groupKeysFor(String organizationId, String userId, List<String> claimed) {
+
+        var counting = claimed;
+        for (var policy : claimedGroupsPolicies) {
+            counting = policy.counting(organizationId, counting);
+        }
+        return directoryGroups.groupKeysFor(organizationId, userId, counting);
     }
 
     private static Object cached(RequestAttributes request) {

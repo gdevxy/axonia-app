@@ -28,6 +28,8 @@ class DepartureDataPurgerTest extends CloudPurgerTestSupport {
                     + "'ENTERPRISE', now(), now())", Map.of("org", organizationId));
             jdbc.update("INSERT INTO organization_departure (organization_id, subject, reason, departed_at) "
                     + "VALUES (:org, 'alice', 'LEFT', now())", Map.of("org", organizationId));
+            jdbc.update("INSERT INTO organization_return (organization_id, subject, returned_at) "
+                    + "VALUES (:org, 'bob', now())", Map.of("org", organizationId));
         });
 
         // when
@@ -35,6 +37,8 @@ class DepartureDataPurgerTest extends CloudPurgerTestSupport {
 
         // then
         assertThat(jdbc.queryForList("SELECT organization_id FROM organization_departure", Map.of(), String.class))
+                .containsExactly("kept-org");
+        assertThat(jdbc.queryForList("SELECT organization_id FROM organization_return", Map.of(), String.class))
                 .containsExactly("kept-org");
     }
 }

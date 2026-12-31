@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClientException;
 
 import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
+import dev.axonia.broker.domain.OrganizationDomain;
 import dev.axonia.shared.api.error.ConflictException;
 
 /**
@@ -148,7 +149,7 @@ class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
 
     private String createOrganization(String alias, String displayName) {
         var body = Map.of("name", displayName, "alias", alias, "domains",
-                List.of(Map.of("name", alias + ".hub.invalid")));
+                List.of(Map.of("name", OrganizationDomain.placeholderOf(alias).name())));
         var response = restClient.post().uri("/admin/realms/{realm}/organizations", props.realm())
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
         var location = response.getHeaders().getLocation();

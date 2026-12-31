@@ -33,7 +33,7 @@ class BrokerDataPurgerTest extends CloudPurgerTestSupport {
 
         // then
         for (var table : new String[]{"sso_connection", "sso_connection_domain", "sso_email_domain_claim",
-                "sso_succession_link"}) {
+                "email_domain_settlement", "sso_succession_link"}) {
             assertThat(count(table, ORG)).as(table).isZero();
             assertThat(count(table, SURVIVING_ORG)).as(table).isEqualTo(1);
         }
@@ -54,6 +54,8 @@ class BrokerDataPurgerTest extends CloudPurgerTestSupport {
                 "INSERT INTO sso_email_domain_claim (organization_id, domain, token, verified_at, created_at, "
                         + "updated_at, version) VALUES (:org, :domain, 'purger-test-token', now(), now(), now(), 0)",
                 Map.of("org", org, "domain", "purger-test-" + org + ".example"));
+        jdbc.update("INSERT INTO email_domain_settlement (organization_id, domain, due_at) "
+                + "VALUES (:org, 'purged.example', now())", Map.of("org", org));
         jdbc.update(
                 "INSERT INTO sso_succession_link (organization_id, sso_connection_id, user_id, matched_address, "
                         + "matched_by, linked_at, created_at, updated_at, version) VALUES (:org, :connection, "

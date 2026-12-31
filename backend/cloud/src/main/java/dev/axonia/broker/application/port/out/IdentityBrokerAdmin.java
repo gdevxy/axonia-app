@@ -3,7 +3,9 @@ package dev.axonia.broker.application.port.out;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import dev.axonia.broker.domain.DomainSettlement;
 import dev.axonia.broker.domain.SamlTrustRoot;
 import dev.axonia.broker.domain.SsoProtocol;
 import dev.axonia.identity.api.IdpProvider;
@@ -105,8 +107,15 @@ public interface IdentityBrokerAdmin {
      *            aliases the customer has taken off the connection, to be deleted
      * @param organizationDomains
      *            every domain the Organization should carry once this write lands
+     * @param provedByRecord
+     *            the domains among them that a DNS record proves
      * @param ownedAliases
-     *            the aliases the caller read back from its own rows, and so the only ones it may write over
+     *            the aliases the caller read back from its own rows. A provider carrying this connection's marker is
+     *            its own as well
+     * @param protocol
+     *            with {@code provider}, which importers the connection's providers carry
+     * @param provider
+     *            the vendor, for the same reason
      * @param displayName
      *            human-readable name shown in the Keycloak login UI
      * @param succeedsBaseAlias
@@ -121,14 +130,16 @@ public interface IdentityBrokerAdmin {
      */
     @Builder
     record BrokerRerouteSpec(String organizationId, String baseAlias, List<BrokerRoute> routes,
-            List<String> retiredAliases, List<String> organizationDomains, List<String> ownedAliases,
-            String displayName, String succeedsBaseAlias, Instant successionUntil) {
+            List<String> retiredAliases, List<String> organizationDomains, Set<String> provedByRecord,
+            List<String> ownedAliases, SsoProtocol protocol, IdpProvider provider, String displayName,
+            String succeedsBaseAlias, Instant successionUntil) {
 
         public BrokerRerouteSpec {
             baseAlias = requireBaseAlias(baseAlias);
             routes = routes == null ? List.of() : routes;
             retiredAliases = retiredAliases == null ? List.of() : retiredAliases;
             organizationDomains = organizationDomains == null ? List.of() : organizationDomains;
+            provedByRecord = provedByRecord == null ? Set.of() : provedByRecord;
             ownedAliases = ownedAliases == null ? List.of() : ownedAliases;
         }
     }
@@ -138,6 +149,15 @@ public interface IdentityBrokerAdmin {
      * already absent, and for an empty list, which costs no admin-API call at all.
      */
     void removeConnection(String organizationId, List<String> aliases);
+
+    /**
+     * Brings the domains that are due in line with the Organization's claims and routes: one without a proof is given
+     * up and free for another Organization, a proven one is bound to the provider that routes it or to none. A domain
+     * that is not due stays as it is, and one the Organization never claimed is logged. A provider is removed only
+     * where the settlement names it as left behind by a write that did not complete. An Organization Keycloak does not
+     * know holds nothing, which is success.
+     */
+    void settle(String organizationId, DomainSettlement settlement);
 
     /**
      * Re-runs the post-provisioning checks for an existing connection without mutating it. Verification asserts the
@@ -296,6 +316,8 @@ public interface IdentityBrokerAdmin {
      * @param organizationDomains
      *            every email domain the organization's Keycloak Organization should carry, used to reconcile the
      *            Organization's domain list. Empty leaves the Organization's current domains in place
+     * @param provedByRecord
+     *            the domains among them that a DNS record proves, which cover every connection of the Organization
      * @param provider
      *            IdP vendor; selects the attribute mappers provisioning intends, because vendors disagree on the claim
      *            names they emit by default
@@ -334,14 +356,15 @@ public interface IdentityBrokerAdmin {
     @Builder
     record BrokerConnectionSpec(String organizationId, String baseAlias, List<BrokerRoute> routes,
             List<String> retiredAliases, SsoProtocol protocol, String displayName, List<String> organizationDomains,
-            IdpProvider provider, Map<String, String> providerConfig, List<String> ownedAliases,
-            String succeedsBaseAlias, Instant successionUntil) {
+            Set<String> provedByRecord, IdpProvider provider, Map<String, String> providerConfig,
+            List<String> ownedAliases, String succeedsBaseAlias, Instant successionUntil) {
 
         public BrokerConnectionSpec {
             baseAlias = requireBaseAlias(baseAlias);
             routes = routes == null ? List.of() : routes;
             retiredAliases = retiredAliases == null ? List.of() : retiredAliases;
             organizationDomains = organizationDomains == null ? List.of() : organizationDomains;
+            provedByRecord = provedByRecord == null ? Set.of() : provedByRecord;
             ownedAliases = ownedAliases == null ? List.of() : ownedAliases;
         }
     }

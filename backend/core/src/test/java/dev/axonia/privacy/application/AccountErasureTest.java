@@ -16,6 +16,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.FormerOwner;
 import dev.axonia.access.api.OrganizationOwners;
 import dev.axonia.access.api.OwnerStandDown;
@@ -38,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -53,6 +55,7 @@ class AccountErasureTest {
     private final OrganizationRegistry organizations = mock(OrganizationRegistry.class);
     private final OrganizationOwners roleBindings = mock(OrganizationOwners.class);
     private final OwnerStandDown owners = mock(OwnerStandDown.class);
+    private final AccessSeeding access = mock(AccessSeeding.class);
     private final Communities communities = mock(Communities.class);
     private final MemberPurge purge = mock(MemberPurge.class);
     private final IdentityAccounts identityAccounts = mock(IdentityAccounts.class);
@@ -64,7 +67,7 @@ class AccountErasureTest {
     private final MemberDataRightsPolicy policy = mock(MemberDataRightsPolicy.class);
 
     private final AccountErasure accountErasure = new AccountErasure(memberships, organizations,
-            new MemberDataRights(List.of(policy)), roleBindings, owners, communities, purge, identityAccounts,
+            new MemberDataRights(List.of(policy)), roleBindings, owners, access, communities, purge, identityAccounts,
             new PersonPurge(List.of(personEraser)), List.of(subject -> pastMemberships), clock);
 
     @BeforeEach
@@ -496,5 +499,39 @@ class AccountErasureTest {
         assertThatThrownBy(() -> accountErasure.erase(SUBJECT)).isInstanceOf(IllegalStateException.class);
         verify(owners).reinstate(former);
         verifyNoInteractions(purge, identityAccounts);
+    }
+
+    @Test
+    void rolesEndWhereTheRowsStay() {
+
+        // given
+        givenMemberships(hub("acme-hub"));
+        pastMemberships.add("northwind");
+
+        // when
+        accountErasure.erase(SUBJECT);
+
+        // then
+        verify(access).unbindUser("northwind", SUBJECT);
+        verify(access, never()).unbindUser("acme-hub", SUBJECT);
+        verify(purge, never()).eraseFrom("northwind", SUBJECT, NOW);
+    }
+
+    /** An Owner who is out may be the only one left, and the Organization keeps their rows, not their account. */
+    @Test
+    void anOrganizationSomebodyIsOutOfIsNeverAskedForAnotherOwner() {
+
+        // given
+        givenMemberships(hub("acme-hub"));
+        rights.exercised.add("left-hub");
+        pastMemberships.addAll(List.of("left-hub", "northwind"));
+
+        // when
+        accountErasure.erase(SUBJECT);
+
+        // then
+        verify(owners).standDown("acme-hub", SUBJECT);
+        verify(owners, never()).standDown("left-hub", SUBJECT);
+        verify(owners, never()).standDown("northwind", SUBJECT);
     }
 }

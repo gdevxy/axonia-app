@@ -64,6 +64,11 @@ class KeycloakBrokerMappers {
      * assertion attribute, which is a different config key for the same intent.
      *
      * <p>
+     * The address and the groups are imported under IMPORT, which has Keycloak read them into the arrival and leave an
+     * existing account alone. axonia's Keycloak extension stores both at every sign-in: the address when its domain is
+     * proven, each group with the alias of the provider that asserted it.
+     *
+     * <p>
      * The Entra directory id is imported under FORCE and is not decoration: {@link EntraTenantProof} compares it
      * against the {@code aadTenantId} an administrator typed, and that comparison is the only thing standing between a
      * typed tenant and Microsoft Graph reading it. FORCE so a connection repointed at a different directory writes the
@@ -83,15 +88,13 @@ class KeycloakBrokerMappers {
                 : "oidc-user-attribute-idp-mapper";
         var mappers = new ArrayList<>(List.of(
                 new MapperSpec("email-importer", attrType,
-                        Map.of("syncMode", "INHERIT", "user.attribute", "email", sourceKey(protocol), "email")),
+                        Map.of("syncMode", "IMPORT", "user.attribute", "email", sourceKey(protocol), "email")),
                 // FORCE, not INHERIT: a name changed at the provider should follow the member, and an
                 // already-linked account backfills its displayName at next sign-in rather than needing a migration.
                 new MapperSpec("display-name-importer", attrType,
                         Map.of("syncMode", "FORCE", "user.attribute", "displayName", sourceKey(protocol), "name")),
-                // The IdP's asserted groups, imported verbatim into the multivalued groups user attribute. FORCE so
-                // directory changes take effect at the member's next login.
                 new MapperSpec("groups-importer", attrType,
-                        Map.of("syncMode", "FORCE", "user.attribute", "groups", sourceKey(protocol), "groups"))));
+                        Map.of("syncMode", "IMPORT", "user.attribute", "groups", sourceKey(protocol), "groups"))));
         if (protocol != SsoProtocol.SAML) {
             // OIDC only: SAML IdPs rarely assert photos and the attribute name is not standardized.
             mappers.add(new MapperSpec("picture-importer", "oidc-user-attribute-idp-mapper",
@@ -130,7 +133,7 @@ class KeycloakBrokerMappers {
     private static List<MapperSpec> entraSamlMappers() {
         return List.of(
                 new MapperSpec("email-importer", SAML_ATTRIBUTE_MAPPER,
-                        Map.of("syncMode", "INHERIT", "user.attribute", "email", "attribute.name",
+                        Map.of("syncMode", "IMPORT", "user.attribute", "email", "attribute.name",
                                 ENTRA_CLAIM_NAMESPACE + "emailaddress")),
                 new MapperSpec("first-name-importer", SAML_ATTRIBUTE_MAPPER,
                         Map.of("syncMode", "FORCE", "user.attribute", "firstName", "attribute.name",
@@ -140,7 +143,7 @@ class KeycloakBrokerMappers {
                                 ENTRA_CLAIM_NAMESPACE + "surname")),
                 // Entra emits group membership under its own namespace, not the ws-identity one used for names.
                 new MapperSpec("groups-importer", SAML_ATTRIBUTE_MAPPER,
-                        Map.of("syncMode", "FORCE", "user.attribute", "groups", "attribute.name", ENTRA_GROUPS_CLAIM)),
+                        Map.of("syncMode", "IMPORT", "user.attribute", "groups", "attribute.name", ENTRA_GROUPS_CLAIM)),
                 // Into the same attribute the OIDC importer fills, so the one client protocol mapper emits it for both.
                 // FORCE, as on OIDC: a repointed connection writes the new directory at the next sign-in, and an
                 // assertion without the claim wipes the attribute, which for a tenant id is the right outcome. Whether
@@ -163,31 +166,6 @@ class KeycloakBrokerMappers {
             }
             current.ifPresent(m -> deleteMapper(alias, m.id()));
             postMapper(alias, intended.body(alias));
-        }
-    }
-
-    /**
-     * Copies every mapper {@code fromAlias} carries onto {@code toAlias}.
-     *
-     * <p>
-     * What a newly cloned provider needs, and the reason {@link KeycloakProviderReroute} can create one without knowing
-     * the connection's protocol or vendor. {@link #reconcile} answers the same need from {@link #intendedMappers},
-     * which takes both - a credential-less caller has neither, and asking it to guess would provision an Entra SAML
-     * connection with the short claim names a generic one uses and import nothing at all.
-     *
-     * <p>
-     * The source is the connection's own base alias, so this copies what that connection actually has rather than what
-     * provisioning currently intends. A connection carrying a mapper set an older axonia wrote keeps it, on every
-     * alias, until its next credentialed update reconciles them all together. That is the honest behaviour: a clone
-     * that silently imported different attributes from its siblings would route the same people to two different
-     * profiles.
-     */
-    void copyTo(String fromAlias, String toAlias) {
-        for (var mapper : getMappers(fromAlias)) {
-            postMapper(toAlias,
-                    Map.of("name", mapper.name(), "identityProviderAlias", toAlias, "identityProviderMapper",
-                            mapper.identityProviderMapper(), "config",
-                            mapper.config() == null ? Map.of() : mapper.config()));
         }
     }
 

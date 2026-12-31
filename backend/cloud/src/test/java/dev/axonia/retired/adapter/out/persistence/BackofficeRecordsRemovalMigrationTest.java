@@ -40,7 +40,7 @@ class BackofficeRecordsRemovalMigrationTest {
         assertThat(policiesFor(ROLE)).isPositive();
         otherPoliciesBefore = policiesNotFor(ROLE, "impersonation_session");
 
-        CloudMigrationChain.CLOUD.on(PG).migrate();
+        CloudMigrationChain.CLOUD.upTo(PG, "159").migrate();
     }
 
     @AfterAll

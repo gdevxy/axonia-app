@@ -12,8 +12,8 @@ public interface EmailDomainClaimStore {
 
     Optional<EmailDomainClaimRecord> findByOrganizationIdAndDomain(String organizationId, String domain);
 
-    /** The domains this Organization has actually proved, in order. */
-    List<String> findVerifiedDomains(String organizationId);
+    /** The claims this Organization has actually proved, in order of their domain. */
+    List<EmailDomainClaimRecord> findProved(String organizationId);
 
     /** Every claim one connection vouched for. */
     List<EmailDomainClaimRecord> findByOrganizationIdAndVouchedByConnectionId(String organizationId,

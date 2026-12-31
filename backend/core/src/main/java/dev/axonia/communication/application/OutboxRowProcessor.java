@@ -144,7 +144,7 @@ public class OutboxRowProcessor {
 
         var suppression = gate.admit(row);
         if (suppression.isPresent()) {
-            outbox.markSuppressed(row.getId(), row.getOrganizationId(), suppression.get().name(), clock.instant());
+            suppress(row, suppression.get());
             return Optional.empty();
         }
         if (DeliveryChannel.CHAT.name().equals(row.getChannel())) {
@@ -158,13 +158,17 @@ public class OutboxRowProcessor {
             // The whole send path. There is no transport, no address and nothing that can fail after this mark, so
             // FAILED and ABANDONED are unreachable for an in-app row and its inherited retry machinery is inert.
             // sent_at is what the panel orders by and what it shows as the entry's age.
-            outbox.markSent(row.getId(), row.getOrganizationId(), clock.instant());
+            if (isOut(recipientOf(row))) {
+                suppress(row, SuppressionReason.NOT_A_MEMBER);
+            } else {
+                outbox.markSent(row.getId(), row.getOrganizationId(), clock.instant());
+            }
             return Optional.empty();
         }
         var recipient = resolveRecipient(row);
         var unsendable = unsendable(recipient);
         if (unsendable.isPresent()) {
-            outbox.markSuppressed(row.getId(), row.getOrganizationId(), unsendable.get().name(), clock.instant());
+            suppress(row, unsendable.get());
             return Optional.empty();
         }
         var mail = compose(row, recipient);
@@ -173,8 +177,21 @@ public class OutboxRowProcessor {
         return Optional.empty();
     }
 
+    private void suppress(OutboxDelivery row, SuppressionReason reason) {
+
+        outbox.markSuppressed(row.getId(), row.getOrganizationId(), reason.name(), clock.instant());
+    }
+
+    private static boolean isOut(RecipientDirectory.Recipient recipient) {
+
+        return recipient.presence() == RecipientDirectory.Presence.DEACTIVATED;
+    }
+
     private static Optional<SuppressionReason> unsendable(RecipientDirectory.Recipient recipient) {
 
+        if (isOut(recipient)) {
+            return Optional.of(SuppressionReason.NOT_A_MEMBER);
+        }
         if (recipient.presence() == RecipientDirectory.Presence.AWAITING_FIRST_SIGN_IN) {
             return Optional.of(SuppressionReason.NOT_SIGNED_IN);
         }
@@ -286,7 +303,7 @@ public class OutboxRowProcessor {
         var status = chatDestinations.statusFor(row.getOrganizationId(), destinationId);
         var suppression = ChatChannelSuppression.forStatus(status);
         if (suppression.isPresent()) {
-            outbox.markSuppressed(row.getId(), row.getOrganizationId(), suppression.get().name(), clock.instant());
+            suppress(row, suppression.get());
             return Optional.empty();
         }
         var ready = (ChatChannelStatus.Ready) status;
@@ -333,11 +350,15 @@ public class OutboxRowProcessor {
      * lets it fail the row (retryable, and diagnosable through the log line in {@link DrainWorkers}) rather than
      * reading as an ordinary, permanent life-cycle event.
      */
+    private RecipientDirectory.Recipient recipientOf(OutboxDelivery row) {
+
+        return recipientDirectory.recipientsOf(row.getOrganizationId(), List.of(row.getUserId())).stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("identity returned no result for this row's recipient"));
+    }
+
     private RecipientDirectory.Recipient resolveRecipient(OutboxDelivery row) {
 
-        var recipient = recipientDirectory.recipientsOf(row.getOrganizationId(), List.of(row.getUserId())).stream()
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("identity returned no result for this row's recipient"));
+        var recipient = recipientOf(row);
         if (recipient.presence() == RecipientDirectory.Presence.ERASED) {
             throw new IllegalStateException("identity has no visible record for this row's recipient");
         }

@@ -44,6 +44,8 @@ import dev.axonia.broker.application.EntraTenantProof;
 import dev.axonia.broker.application.port.out.IdentityBrokerAdmin;
 import dev.axonia.broker.domain.ConnectionTestFailure;
 import dev.axonia.broker.domain.SamlTrustRoot;
+import dev.axonia.broker.domain.SsoProtocol;
+import dev.axonia.identity.api.IdpProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -176,9 +178,9 @@ public class BrokerLoginIntegrationTest {
 
         // given the broker is re-pointed by a write that carries no credential at all. No routes and no organization
         // domains: this asserts what the write preserves, not what it routes, and the routing drives live elsewhere.
-        brokerAdmin.rerouteConnection(
-                IdentityBrokerAdmin.BrokerRerouteSpec.builder().organizationId("acme").baseAlias(OIDC_ALIAS)
-                        .ownedAliases(List.of(OIDC_ALIAS)).displayName("Acme Renamed By Reroute").build());
+        brokerAdmin.rerouteConnection(IdentityBrokerAdmin.BrokerRerouteSpec.builder().organizationId("acme")
+                .baseAlias(OIDC_ALIAS).ownedAliases(List.of(OIDC_ALIAS)).protocol(SsoProtocol.OIDC)
+                .provider(IdpProvider.GENERIC_OIDC).displayName("Acme Renamed By Reroute").build());
 
         // when a member signs in through it afterwards
         var verifier = randomUrlSafe();

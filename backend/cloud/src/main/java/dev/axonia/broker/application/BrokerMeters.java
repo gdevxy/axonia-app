@@ -12,6 +12,7 @@ import dev.axonia.shared.api.schedule.SweepHeartbeat.Sweep;
 @Component
 public final class BrokerMeters implements MeterContribution {
 
+    public static final Sweep EMAIL_DOMAIN_RELEASE = new Sweep("email-domain-release");
     public static final Sweep SSO_WATCH = new Sweep("sso-watch");
 
     public static final Sweep SUCCESSION_RETENTION = new Sweep("succession-retention");
@@ -29,7 +30,7 @@ public final class BrokerMeters implements MeterContribution {
     @Override
     public List<Sweep> sweeps() {
 
-        return List.of(SSO_WATCH, SUCCESSION_RETENTION);
+        return List.of(EMAIL_DOMAIN_RELEASE, SSO_WATCH, SUCCESSION_RETENTION);
     }
 
     @Override

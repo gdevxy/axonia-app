@@ -19,6 +19,8 @@ const STATIC_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 // Longer than the sixty seconds a load balancer in front commonly keeps an idle connection, so the
 // balancer closes it, never this end while the balancer is sending a request down it.
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
+// The backend's server.max-http-request-header-size: an access token lists its caller's groups.
+const MAX_HEADER_BYTES = 48 * 1024;
 const EDGE_ERROR = "edge_error";
 
 // The request target read against PUBLIC_URL, never against the Host header, which the caller
@@ -183,7 +185,7 @@ const handle = async (
 };
 
 export const createEdgeServer = (configuration: EdgeConfiguration): Server => {
-  const server = createServer((request, response) => {
+  const server = createServer({ maxHeaderSize: MAX_HEADER_BYTES }, (request, response) => {
     void handle(configuration, request, response);
   });
   server.on("clientError", answerClientError(configuration));

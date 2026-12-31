@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
+import dev.axonia.community.api.CommunityProvisioning;
+import dev.axonia.community.api.ProvisionCommunityRequest;
 import dev.axonia.identity.application.scim.ScimTokens;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 import tools.jackson.databind.json.JsonMapper;
@@ -163,6 +165,86 @@ class SelfHostedDirectorySubjectTest {
                 .containsExactly(scimId + "|t");
     }
 
+    @Test
+    void somebodyTheDirectorySwitchesOffIsRefusedUntilItSwitchesThemOnAgain() throws Exception {
+
+        // given
+        var objectId = UUID.randomUUID().toString();
+        var email = unique("lena") + "@acme.test";
+        var scimId = scimIdOf(push(email, objectId));
+        assertThat(me(objectId, email).statusCode()).isEqualTo(200);
+
+        // when
+        assertThat(patch(scimId, "Replace", "active", false).statusCode()).isEqualTo(200);
+
+        // then
+        assertMembershipEnded(me(objectId, email));
+        assertThat(patch(scimId, "Replace", "active", true).statusCode()).isEqualTo(200);
+        assertThat(me(objectId, email).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void somebodySwitchedOffBeforeTheirFirstSignInIsRefusedFromTheFirstRequestOn() throws Exception {
+
+        // given
+        var subject = UUID.randomUUID().toString();
+        var email = unique("mona") + "@acme.test";
+        var scimId = scimIdOf(push(email, "M0793517"));
+        patch(scimId, "Replace", "active", false);
+
+        // when / then
+        assertMembershipEnded(me(subject, email));
+        assertMembershipEnded(me(subject, email));
+        assertThat(
+                installation.rows("SELECT scim_id, user_id, active FROM identity_user WHERE email = '" + email + "'"))
+                .containsExactly(scimId + "|" + subject + "|f");
+        patch(scimId, "Replace", "active", true);
+        assertThat(me(subject, email).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void theirCalendarFeedAnswersOnlyWhileTheDirectoryHasThemIn() throws Exception {
+
+        // given
+        var objectId = UUID.randomUUID().toString();
+        var email = unique("nora") + "@acme.test";
+        var scimId = scimIdOf(push(email, objectId));
+        me(objectId, email);
+        var slug = aCommunityOf(objectId);
+        var subscribed = http.send(signedIn("/axonia/communities/" + slug + "/calendar-subscription", objectId, email)
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        var feed = URI.create(JSON.readTree(subscribed.body()).path("url").asString()).getPath();
+        assertThat(fetched(feed)).isEqualTo(200);
+
+        // when / then
+        patch(scimId, "Replace", "active", false);
+        assertThat(fetched(feed)).isEqualTo(404);
+        patch(scimId, "Replace", "active", true);
+        assertThat(fetched(feed)).isEqualTo(200);
+    }
+
+    private static String aCommunityOf(String founder) {
+
+        var slug = unique("guild");
+        var organizationId = SelfHostedTestInfrastructure.ORGANIZATION_ID;
+        OrganizationScope.runAs(organizationId,
+                () -> application.getBean(CommunityProvisioning.class)
+                        .provisionInitial(ProvisionCommunityRequest.builder().organizationId(organizationId).slug(slug)
+                                .name(slug).creatorUserId(founder).build()));
+        return slug;
+    }
+
+    private int fetched(String feed) throws IOException, InterruptedException {
+
+        return http.send(request(feed).GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
+    private static void assertMembershipEnded(HttpResponse<String> answer) {
+
+        assertThat(answer.statusCode()).isEqualTo(403);
+        assertThat(JSON.readTree(answer.body()).path("code").asString()).isEqualTo("membership_ended");
+    }
+
     private HttpResponse<String> push(String email, String externalId) throws IOException, InterruptedException {
 
         var body = Map.of("schemas", new String[]{"urn:ietf:params:scim:schemas:core:2.0:User"}, "userName", email,
@@ -175,8 +257,14 @@ class SelfHostedDirectorySubjectTest {
     private HttpResponse<String> patch(String scimId, String op, String externalId)
             throws IOException, InterruptedException {
 
+        return patch(scimId, op, "externalId", externalId);
+    }
+
+    private HttpResponse<String> patch(String scimId, String op, String attribute, Object value)
+            throws IOException, InterruptedException {
+
         var body = Map.of("schemas", new String[]{PATCH_OP}, "Operations",
-                new Object[]{Map.of("op", op, "path", "externalId", "value", externalId)});
+                new Object[]{Map.of("op", op, "path", attribute, "value", value)});
         return http.send(
                 scim("/scim/v2/Users/" + scimId)
                         .method("PATCH", HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build(),
@@ -185,10 +273,14 @@ class SelfHostedDirectorySubjectTest {
 
     private HttpResponse<String> me(String objectId, String email) throws IOException, InterruptedException {
 
+        return http.send(signedIn("/axonia/me", objectId, email).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpRequest.Builder signedIn(String path, String objectId, String email) {
+
         var token = MockOidcIssuer.shared().token(unique("pairwise"),
                 Map.of("oid", objectId, "email", email, "name", "Directory Person"));
-        return http.send(request("/axonia/me").header("Authorization", "Bearer " + token).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+        return request(path).header("Authorization", "Bearer " + token);
     }
 
     private HttpRequest.Builder scim(String path) {

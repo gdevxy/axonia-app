@@ -18,6 +18,7 @@ import dev.axonia.identity.api.FixedEndedMemberships;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.MembershipGate;
 import dev.axonia.identity.application.port.out.UserStore;
+import dev.axonia.identity.domain.ArrivingProfile;
 import dev.axonia.identity.domain.UserAccount;
 import dev.axonia.identity.domain.UserUpsert;
 import dev.axonia.media.api.MediaLinks;
@@ -66,6 +67,9 @@ class UserServiceReconcileTest {
     @Spy
     private EndedMemberships ended = FixedEndedMemberships.none();
 
+    @Mock
+    ArrivingProfiles arrivingProfiles;
+
     @InjectMocks
     UserService sut;
 
@@ -73,14 +77,15 @@ class UserServiceReconcileTest {
     void stubClock() {
 
         lenient().when(clock.instant()).thenReturn(SEEN_AT);
+        lenient().when(arrivingProfiles.of(any(), any())).thenReturn(ArrivingProfile.NONE);
     }
 
     @Test
     void reconcilingASublessRowStampsLastSeen() {
 
         // given a SCIM row that has never signed in
-        when(userStore.findActiveSublessByEmail("acme", "ada@acme.test")).thenReturn(
-                Optional.of(UserAccount.builder().id(7L).displayName("Ada Lovelace").email("ada@acme.test").build()));
+        when(arrivingProfiles.of(eq("acme"), any())).thenReturn(new ArrivingProfile(false,
+                Optional.of(UserAccount.builder().id(7L).displayName("Ada Lovelace").email("ada@acme.test").build())));
 
         // when she signs in for the first time
         sut.provision(IdentityClaims.builder().organizationId("acme").userId("u-ada").displayName("Ada Lovelace")
@@ -99,8 +104,8 @@ class UserServiceReconcileTest {
     @Test
     void reconcilingASublessRowCountsNoSignUp() {
 
-        when(userStore.findActiveSublessByEmail("acme", "ada@acme.test")).thenReturn(
-                Optional.of(UserAccount.builder().id(7L).displayName("Ada Lovelace").email("ada@acme.test").build()));
+        when(arrivingProfiles.of(eq("acme"), any())).thenReturn(new ArrivingProfile(false,
+                Optional.of(UserAccount.builder().id(7L).displayName("Ada Lovelace").email("ada@acme.test").build())));
 
         sut.provision(IdentityClaims.builder().organizationId("acme").userId("u-ada").displayName("Ada Lovelace")
                 .email("ada@acme.test").build());
@@ -121,8 +126,8 @@ class UserServiceReconcileTest {
         when(userStore.findByOrganizationIdAndUserId("acme", "u-ada"))
                 .thenReturn(Optional.of(UserAccount.builder().id(3L).organizationId("acme").userId("u-ada")
                         .displayName("Ada Lovelace").email("ada@old.test").version(4L).build()));
-        lenient().when(userStore.findActiveSublessByEmail("acme", "ada@new.test")).thenReturn(
-                Optional.of(UserAccount.builder().id(9L).displayName("Ada Lovelace").email("ada@new.test").build()));
+        lenient().when(arrivingProfiles.of(eq("acme"), any())).thenReturn(new ArrivingProfile(false,
+                Optional.of(UserAccount.builder().id(9L).displayName("Ada Lovelace").email("ada@new.test").build())));
 
         sut.provision(IdentityClaims.builder().organizationId("acme").userId("u-ada").displayName("Ada Lovelace")
                 .email("ada@new.test").build());
@@ -135,8 +140,8 @@ class UserServiceReconcileTest {
     void reconcilesSublessRecord_returnsTheRecordsOwnAvatarNotTheClaim() {
 
         // given - the pre-provisioned record already carries a previously mirrored avatar
-        when(userStore.findActiveSublessByEmail("default", "alice@acme.test")).thenReturn(Optional
-                .of(UserAccount.builder().id(7L).displayName("Alice").avatarMediaKey("avatars/default/a.jpg").build()));
+        when(arrivingProfiles.of(eq("default"), any())).thenReturn(new ArrivingProfile(false, Optional.of(
+                UserAccount.builder().id(7L).displayName("Alice").avatarMediaKey("avatars/default/a.jpg").build())));
 
         // when - the token asserts a different (IdP-hosted) picture
         var user = sut.provision(CLAIMS);
@@ -159,7 +164,7 @@ class UserServiceReconcileTest {
         // given
         when(userStore.findByOrganizationIdAndUserId("default", "sub-123")).thenReturn(Optional.empty(), Optional
                 .of(UserAccount.builder().userId("sub-123").displayName("Alice").email("alice@acme.test").build()));
-        when(userStore.findActiveSublessByEmail("default", "alice@acme.test")).thenReturn(Optional.empty());
+        when(arrivingProfiles.of(eq("default"), any())).thenReturn(ArrivingProfile.NONE);
 
         // when
         sut.provision(CLAIMS);
@@ -176,8 +181,8 @@ class UserServiceReconcileTest {
     /**
      * The guard's false branch on the ordinary path, which is every sign-in a member ever makes after their first: the
      * row under this subject is found, so the sub-less lookup is never reached and the just-in-time arm refreshes the
-     * row they already have. The absent {@code findActiveSublessByEmail} stub is the evidence of the short-circuit -
-     * strict stubs would reject one.
+     * row they already have. The absent {@code ArrivingProfiles} stub is the evidence of the short-circuit - strict
+     * stubs would reject one.
      */
     @Test
     void aReturningMemberRefreshesTheirOwnRowWithoutConsultingTheSublessLookup() {

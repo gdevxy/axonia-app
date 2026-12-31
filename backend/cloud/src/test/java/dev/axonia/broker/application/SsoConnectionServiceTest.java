@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import dev.axonia.broker.application.port.out.SsoConnectionStore;
 import dev.axonia.broker.domain.ConnectionRoute;
 import dev.axonia.broker.domain.ConnectionSuccession;
 import dev.axonia.broker.domain.ConnectionTestFailure;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SamlTrustRoot;
 import dev.axonia.broker.domain.SecretExpiry;
 import dev.axonia.broker.domain.SsoAccess;
@@ -60,6 +62,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -145,8 +148,9 @@ class SsoConnectionServiceTest {
 
         sut = new SsoConnectionService(repository, identityBrokerAdmin, gate, claimsReader, rekeyer, entraTenantGuard,
                 consentAssembler, duplicateAliasGuard,
-                new ConnectionRouting(routeRepository, emailDomainClaims, lockedOrganizations::add), emailDomainClaims,
-                tickets, testVerdict, new ConnectionIssuerCheck(discovery, CLOCK),
+                new ConnectionRouting(routeRepository, emailDomainClaims, lockedOrganizations::add,
+                        mock(EmailDomainRelease.class)),
+                emailDomainClaims, tickets, testVerdict, new ConnectionIssuerCheck(discovery, CLOCK),
                 new SamlMetadataUrlSource(samlMetadataSource), discovery, successions, CLOCK);
 
         lenient().when(claimsReader.read())
@@ -155,7 +159,7 @@ class SsoConnectionServiceTest {
         // health/tenant behaviour are unaffected by it.
         lenient().when(consentAssembler.withConsent(any())).thenAnswer(inv -> inv.getArgument(0));
         // Nothing is verified unless a test says so, which is the state every Organization starts in.
-        lenient().when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of());
+        lenient().when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord());
         // No connection is a succession's predecessor unless a test says so, so every alias is the cleanup's to remove.
         lenient().when(successions.aliasesSafeToDestroy(any(), any())).thenAnswer(inv -> inv.getArgument(1));
     }
@@ -309,7 +313,7 @@ class SsoConnectionServiceTest {
 
         // then
         verify(duplicateAliasGuard).requireSoleHolder("acme-okta");
-        verify(identityBrokerAdmin).removeConnection("default", List.of("acme-okta"));
+        verify(identityBrokerAdmin).removeConnection("default", List.of("acme-okta", "acme-okta--acme-example"));
         verify(repository).deleteById(1L);
         assertThat(lockedOrganizations).as("a delete raced a sibling's routing write").containsExactly("default");
     }
@@ -911,7 +915,7 @@ class SsoConnectionServiceTest {
     void one_routesMirrorRoutedDomainsAndTheBaseRouteReadsTheConnectionsOwnTest() {
 
         // given - both domains proved and provisioned; the connection's own test passed, the derived route's failed
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         var testedAt = Instant.parse("2026-09-08T08:00:00Z");
         var routeTestedAt = Instant.parse("2026-09-09T09:00:00Z");
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example", "acme.co.uk"), "acme-okta").toBuilder()
@@ -941,7 +945,7 @@ class SsoConnectionServiceTest {
     void one_aBaseAliasRouteIgnoresWhateverItsOwnRowSays() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example"), "acme-okta");
         when(repository.findByOrganizationIdAndId("default", 1L)).thenReturn(Optional.of(entity));
         when(routeRepository.findBySsoConnectionId(1L)).thenReturn(List.of(routeRow(1L, "acme.example", "acme-okta")
@@ -960,7 +964,7 @@ class SsoConnectionServiceTest {
     void list_routesNameOnlyTheDomainsCurrentlyRouting() {
 
         // given - acme.example's proof has lapsed but its base-alias row survives; acme.co.uk is still proved
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.co.uk"));
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example", "acme.co.uk"), "acme-okta");
         when(repository.findByOrganizationId("default")).thenReturn(List.of(entity));
         when(routeRepository.findBySsoConnectionId(1L)).thenReturn(List.of(routeRow(1L, "acme.example", "acme-okta"),
@@ -1216,7 +1220,7 @@ class SsoConnectionServiceTest {
     void updateDetails_carriesEachRoutesAddressRewriteFromItsOwnRow() {
 
         // given - one declared domain, proved, whose row records where its addresses came from
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         var entity = succeedingEntity();
         when(repository.findByOrganizationIdAndId("default", 1L)).thenReturn(Optional.of(entity));
         when(repository.findByOrganizationIdAndId("default", 2L))
@@ -1393,7 +1397,8 @@ class SsoConnectionServiceTest {
         // when/then - a clean 409, and the broker IdP created before the failing flip is removed (no orphan)
         assertThatThrownBy(() -> sut.create(request)).isInstanceOf(ConflictException.class)
                 .hasFieldOrPropertyWithValue("code", "SSO_TENANT_ALREADY_CLAIMED");
-        verify(identityBrokerAdmin).removeConnection("default", List.of("default-acme-entra"));
+        var alias = lastBrokerSpec().baseAlias();
+        verify(identityBrokerAdmin).removeConnection("default", List.of(alias));
     }
 
     @Test
@@ -1826,7 +1831,7 @@ class SsoConnectionServiceTest {
         // then
         var order = inOrder(emailDomainClaims);
         order.verify(emailDomainClaims).revokeVouchedBy("default", 1L);
-        order.verify(emailDomainClaims, atLeastOnce()).verifiedDomainsOf("default");
+        order.verify(emailDomainClaims, atLeastOnce()).provedDomainsOf("default");
     }
 
     /** The SAML-draft branch clears the stamp too, and a draft is one metadata field away from being brokered. */
@@ -2733,7 +2738,7 @@ class SsoConnectionServiceTest {
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example"), "acme-okta").toBuilder()
                 .provider(IdpProvider.ENTRA).samlTrustRoot(SamlTrustRoot.DESCRIPTOR_URL)
                 .samlMetadataUrl("https://idp.acme/federationmetadata.xml").build();
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         when(repository.findByOrganizationIdAndId("default", 1L)).thenReturn(Optional.of(entity));
         when(identityBrokerAdmin.verifyConnection(any())).thenReturn(IdentityBrokerAdmin.ConnectionCheck.ok());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -2784,7 +2789,7 @@ class SsoConnectionServiceTest {
     void create_verifiedEmailDomain_isReconciledToKeycloak() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         var request = oidcRequest("Acme Okta", List.of("acme.example"), "https://acme.okta.com", "cid", "sec");
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
 
@@ -2794,14 +2799,14 @@ class SsoConnectionServiceTest {
         // then
         assertThat(lastBrokerSpec().organizationDomains()).containsExactly("acme.example");
         assertThat(lastBrokerSpec().routes())
-                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", "default-acme-okta"));
+                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", lastBrokerSpec().baseAlias()));
     }
 
     @Test
     void create_reconcilesOnlyTheVerifiedSubsetOfWhatWasTyped() {
 
         // given - one domain proved, one merely claimed
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         var request = oidcRequest("Acme Okta", List.of("acme.example", "gmail.com"), "https://acme.okta.com", "cid",
                 "sec");
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
@@ -2813,14 +2818,14 @@ class SsoConnectionServiceTest {
         assertThat(lastBrokerSpec().organizationDomains()).containsExactly("acme.example");
         // gmail.com must never surface as a route either - the same unverified-domain squat.
         assertThat(lastBrokerSpec().routes())
-                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", "default-acme-okta"));
+                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", lastBrokerSpec().baseAlias()));
     }
 
     @Test
     void create_verifiedDomainTypedInAnotherCase_stillRoutes() {
 
         // given - claims are stored lower-cased, connections carry whatever was typed
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         var request = oidcRequest("Acme Okta", List.of("ACME.Example"), "https://acme.okta.com", "cid", "sec");
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
 
@@ -2830,7 +2835,7 @@ class SsoConnectionServiceTest {
         // then
         assertThat(lastBrokerSpec().organizationDomains()).containsExactly("acme.example");
         assertThat(lastBrokerSpec().routes())
-                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", "default-acme-okta"));
+                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("acme.example", lastBrokerSpec().baseAlias()));
     }
 
     @Test
@@ -2905,7 +2910,7 @@ class SsoConnectionServiceTest {
     void verify_checksTheSameRouteSetAWriteWouldProvision() {
 
         // given a connection declaring two domains, both proved
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example", "acme.co.uk"), "acme-okta");
         when(repository.findByOrganizationIdAndId("default", 1L)).thenReturn(Optional.of(entity));
         when(identityBrokerAdmin.verifyConnection(any())).thenReturn(IdentityBrokerAdmin.ConnectionCheck.ok());
@@ -2942,7 +2947,7 @@ class SsoConnectionServiceTest {
     void create_routesEveryVerifiedDomainTheAdministratorDeclared() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
 
         // when
@@ -2952,8 +2957,8 @@ class SsoConnectionServiceTest {
         // then - the base alias goes to the first domain, which is the alias federated identities already hang off;
         // every other domain gets one derived from it
         assertThat(lastBrokerSpec().routes()).containsExactly(
-                new IdentityBrokerAdmin.BrokerRoute("acme.example", "default-acme-okta"),
-                new IdentityBrokerAdmin.BrokerRoute("acme.co.uk", "default-acme-okta--acme-co-uk"));
+                new IdentityBrokerAdmin.BrokerRoute("acme.example", lastBrokerSpec().baseAlias()),
+                new IdentityBrokerAdmin.BrokerRoute("acme.co.uk", lastBrokerSpec().baseAlias() + "--acme-co-uk"));
     }
 
     /**
@@ -2966,7 +2971,7 @@ class SsoConnectionServiceTest {
     void list_reportsRoutedDomainsAsOnlyTheDomainsCurrentlyRouting() {
 
         // given - acme.example's proof has lapsed but its base-alias row survives; acme.co.uk is still proved
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.co.uk"));
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example", "acme.co.uk"), "acme-okta");
         when(repository.findByOrganizationId("default")).thenReturn(List.of(entity));
         when(routeRepository.findBySsoConnectionId(1L)).thenReturn(List.of(routeRow(1L, "acme.example", "acme-okta"),
@@ -2990,7 +2995,7 @@ class SsoConnectionServiceTest {
     void list_doesNotReportADomainProvedSinceTheLastWriteAsRouting() {
 
         // given - both domains are declared and proved, but only acme.example has ever been provisioned
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         var entity = enabledOidcEntity(1L, "Acme Okta", List.of("acme.example", "acme.co.uk"), "acme-okta");
         when(repository.findByOrganizationId("default")).thenReturn(List.of(entity));
         when(routeRepository.findBySsoConnectionId(1L)).thenReturn(List.of(routeRow(1L, "acme.example", "acme-okta")));
@@ -3007,7 +3012,7 @@ class SsoConnectionServiceTest {
     void create_persistsOneRouteRowPerRoutedDomain() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
 
         // when
@@ -3021,8 +3026,8 @@ class SsoConnectionServiceTest {
         assertThat(saved.getValue())
                 .extracting(SsoConnectionDomainRecord::getDomain, SsoConnectionDomainRecord::getKeycloakIdpAlias,
                         SsoConnectionDomainRecord::getSsoConnectionId)
-                .containsExactly(tuple("acme.example", "default-acme-okta", 20L),
-                        tuple("acme.co.uk", "default-acme-okta--acme-co-uk", 20L));
+                .containsExactly(tuple("acme.example", lastBrokerSpec().baseAlias(), 20L),
+                        tuple("acme.co.uk", lastBrokerSpec().baseAlias() + "--acme-co-uk", 20L));
     }
 
     /**
@@ -3034,7 +3039,8 @@ class SsoConnectionServiceTest {
     void create_passesTheUnionOfEveryConnectionsDomainsAsTheOrganizationDomains() {
 
         // given - a sibling connection already routes first.example
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("first.example", "second.example"));
+        when(emailDomainClaims.provedDomainsOf("default"))
+                .thenReturn(provedByRecord("first.example", "second.example"));
         when(routeRepository.findByOrganizationId("default"))
                 .thenReturn(List.of(routeRow(9L, "first.example", "default-first")));
         stubDraftThenEnabled(SsoProtocol.OIDC, "acme-okta");
@@ -3045,14 +3051,14 @@ class SsoConnectionServiceTest {
         // then
         assertThat(lastBrokerSpec().organizationDomains()).containsExactlyInAnyOrder("first.example", "second.example");
         assertThat(lastBrokerSpec().routes())
-                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("second.example", "default-acme-okta"));
+                .containsExactly(new IdentityBrokerAdmin.BrokerRoute("second.example", lastBrokerSpec().baseAlias()));
     }
 
     @Test
     void update_dropsTheRouteOfADomainNoLongerDeclared() {
 
         // given - a connection routing two domains, of which the administrator keeps one
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         var dropped = routeRow(1L, "acme.co.uk", "acme-okta--acme-co-uk");
         stubExistingRoutes(routeRow(1L, "acme.example", "acme-okta"), dropped);
         stubUpdatableConnection("acme-okta");
@@ -3081,7 +3087,7 @@ class SsoConnectionServiceTest {
     void update_namesEveryAliasTheConnectionAlreadyProvisionedAsItsOwn() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         stubExistingRoutes(routeRow(1L, "acme.example", "acme-okta"),
                 routeRow(1L, "acme.co.uk", "acme-okta--acme-co-uk"));
         stubUpdatableConnection("acme-okta");
@@ -3102,7 +3108,7 @@ class SsoConnectionServiceTest {
     void update_keepsTheAliasADomainIsAlreadyRoutedUnder() {
 
         // given - a legacy row whose alias no derivation would ever produce
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example", "acme.co.uk"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example", "acme.co.uk"));
         stubExistingRoutes(routeRow(1L, "acme.co.uk", "legacy-ping"));
         stubUpdatableConnection("acme-okta");
 
@@ -3129,8 +3135,8 @@ class SsoConnectionServiceTest {
     void update_excludesTheConnectionsOwnOldRowsFromTheOrganizationUnion() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default"))
-                .thenReturn(List.of("kept.example", "sibling.example", "stale.example"));
+        when(emailDomainClaims.provedDomainsOf("default"))
+                .thenReturn(provedByRecord("kept.example", "sibling.example", "stale.example"));
         var stale = routeRow(1L, "stale.example", "acme-okta");
         when(routeRepository.findBySsoConnectionId(1L)).thenReturn(List.of(stale));
         when(routeRepository.findByOrganizationId("default"))
@@ -3156,7 +3162,7 @@ class SsoConnectionServiceTest {
     void update_malformedVerifiedDomain_isNotRoutedAndNeverReachesAliasDerivation() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("ab-.cd.com", "acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("ab-.cd.com", "acme.example"));
         stubUpdatableConnection("acme-okta");
 
         // when
@@ -3197,7 +3203,7 @@ class SsoConnectionServiceTest {
     void update_asksWhetherEveryAliasTheConnectionHoldsIsSolelyHeld() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         stubExistingRoutes(routeRow(1L, "acme.co.uk", "acme-okta--acme-co-uk"));
         stubUpdatableConnection("acme-okta");
 
@@ -3225,15 +3231,15 @@ class SsoConnectionServiceTest {
     void update_provingASecondDomainNeverRetiresTheAliasTheFirstOneHolds() {
 
         // given only the second domain is proved, and the connection still declares both
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("second.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("second.example"));
         stubExistingRoutes(routeRow(1L, "first.example", "okta"));
         stubUpdatableConnection("okta");
 
         // when
         sut.update(1L, oidcUpdateRequest("Acme Okta", List.of("first.example", "second.example")));
 
-        // then nothing is handed to the adapter for deletion ...
-        assertThat(lastBrokerSpec().retiredAliases()).isEmpty();
+        // then neither of them is handed to the adapter for deletion ...
+        assertThat(lastBrokerSpec().retiredAliases()).doesNotContain("okta", "okta--first-example");
         assertThat(lastBrokerSpec().routes())
                 .containsExactly(new IdentityBrokerAdmin.BrokerRoute("second.example", "okta--second-example"));
 
@@ -3251,7 +3257,7 @@ class SsoConnectionServiceTest {
     void update_aDomainWhoseProofLapsedIsNotRetired() {
 
         // given two domains declared, of which only one is still proved
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("acme.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("acme.example"));
         stubExistingRoutes(routeRow(1L, "acme.example", "acme-okta"),
                 routeRow(1L, "acme.co.uk", "acme-okta--acme-co-uk"));
         stubUpdatableConnection("acme-okta");
@@ -3296,7 +3302,8 @@ class SsoConnectionServiceTest {
     void update_removingTheDomainHoldingTheBaseAlias_dropsItsRowButNeverRetiresTheAlias() {
 
         // given
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("first.example", "second.example"));
+        when(emailDomainClaims.provedDomainsOf("default"))
+                .thenReturn(provedByRecord("first.example", "second.example"));
         var base = routeRow(1L, "first.example", "acme-okta");
         stubExistingRoutes(base, routeRow(1L, "second.example", "acme-okta--second-example"));
         stubUpdatableConnection("acme-okta");
@@ -3307,7 +3314,7 @@ class SsoConnectionServiceTest {
         // then the row goes, because the customer no longer declares the domain ...
         assertThat(deletedRoutes()).containsExactly(base);
         // ... but the provider does not
-        assertThat(lastBrokerSpec().retiredAliases()).isEmpty();
+        assertThat(lastBrokerSpec().retiredAliases()).doesNotContain("acme-okta");
     }
 
     /**
@@ -3320,7 +3327,7 @@ class SsoConnectionServiceTest {
     void update_aSiblingsRowForADomainNobodyProvesAnyMoreIsNotAdvertised() {
 
         // given a sibling connection still holding a row for a domain whose claim has since been revoked
-        when(emailDomainClaims.verifiedDomainsOf("default")).thenReturn(List.of("kept.example"));
+        when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord("kept.example"));
         when(routeRepository.findByOrganizationId("default"))
                 .thenReturn(List.of(routeRow(9L, "lapsed.example", "default-sibling")));
         stubUpdatableConnection("acme-okta");
@@ -3507,7 +3514,7 @@ class SsoConnectionServiceTest {
         // then - stored as DRAFT, and the broker / re-key / tenant guard were never touched
         assertThat(actual.status()).isEqualTo(SsoConnectionStatus.DRAFT);
         assertThat(captor.getValue().getStatus()).isEqualTo(SsoConnectionStatus.DRAFT);
-        assertThat(captor.getValue().getKeycloakIdpAlias()).isEqualTo("default-acme-saml");
+        assertThat(captor.getValue().getKeycloakIdpAlias()).startsWith("default-acme-saml-");
         verify(identityBrokerAdmin, never()).upsertConnection(any());
         verify(rekeyer, never()).rekeyTo(any(), any());
     }
@@ -4534,5 +4541,9 @@ class SsoConnectionServiceTest {
 
         return new CreateSsoConnectionRequest(SsoProtocol.OIDC, displayName, emailDomains, null, null,
                 new SsoProviderConfig(new SsoProviderConfig.OidcConfig(issuer, clientId, clientSecret, scopes), null));
+    }
+
+    private static List<ProvedDomain> provedByRecord(String... domains) {
+        return Stream.of(domains).map(ProvedDomain::byRecord).toList();
     }
 }

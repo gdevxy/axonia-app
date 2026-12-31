@@ -107,6 +107,8 @@ public final class SharedKeycloak {
             .withCopyFileToContainer(fromRepository("backend/keycloak/extension/target/axonia-keycloak-linking.jar"),
                     "/opt/keycloak/providers/axonia-keycloak-linking.jar")
             .withExposedPorts(HTTP_PORT)
+            // For a class that stands in for a provider on this machine, which it can only do after the start.
+            .withAccessToHost(true)
             // Import order across the two files is not guaranteed, so waiting on one realm would let a class start
             // against a Keycloak that has not yet imported the realm it needs. Wait for both.
             .waitingFor(new WaitAllStrategy()

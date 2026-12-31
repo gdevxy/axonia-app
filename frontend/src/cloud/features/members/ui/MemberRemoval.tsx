@@ -12,9 +12,10 @@ import type { MembershipStanding } from "../domain/membership-standing";
 import {
   isRefusedToCaller,
   LAST_OWNER_STAYS,
+  letBackInErrorMessage,
   OWNERS_ONLY,
-  removalErrorMessage,
   REMOVED_IN_DIRECTORY,
+  SWITCHED_OFF,
 } from "./membership-errors";
 import { RemoveMemberDialog } from "./RemoveMemberDialog";
 
@@ -45,6 +46,9 @@ function Standing({ userId, name }: MemberRemovalProps) {
     );
   }
   if (query.data === undefined) return <Skeleton className="h-8 w-24" />;
+  if (query.data.state === "SWITCHED_OFF" && query.data.directoryManaged) {
+    return <Fact>{SWITCHED_OFF}</Fact>;
+  }
   if (query.data.state !== "PRESENT") {
     return <Departed userId={userId} state={query.data.state} />;
   }
@@ -81,14 +85,27 @@ function Present({
   );
 }
 
+type DepartedState = Exclude<MembershipStanding["state"], "PRESENT">;
+
+function departureOf(state: DepartedState): string {
+  switch (state) {
+    case "REMOVED":
+      return "Removed by an Owner.";
+    case "LEFT":
+      return "Left.";
+    case "SWITCHED_OFF":
+      return SWITCHED_OFF;
+  }
+}
+
 function Departed({
   userId,
   state,
-}: Readonly<{ userId: string; state: "REMOVED" | "LEFT" }>) {
+}: Readonly<{ userId: string; state: DepartedState }>) {
   const letBackIn = useLetBackIn();
   return (
     <>
-      <Fact>{state === "REMOVED" ? "Removed by an Owner." : "Left."}</Fact>
+      <Fact>{departureOf(state)}</Fact>
       <Button
         variant="outline"
         size="sm"
@@ -99,7 +116,7 @@ function Departed({
       </Button>
       {letBackIn.isError && (
         <p role="alert" className="text-danger-ink text-sm">
-          {removalErrorMessage(letBackIn.error)}
+          {letBackInErrorMessage(letBackIn.error)}
         </p>
       )}
     </>

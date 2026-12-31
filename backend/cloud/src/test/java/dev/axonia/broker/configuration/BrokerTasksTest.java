@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import dev.axonia.broker.application.EmailDomainReleaseSweep;
 import dev.axonia.broker.application.SsoWatchSweep;
 import dev.axonia.broker.application.SuccessionRetentionSweep;
 import dev.axonia.shared.api.schedule.ClusteredTask;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class BrokerTasksTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withBean(EmailDomainReleaseSweep.class, () -> mock(EmailDomainReleaseSweep.class))
             .withBean(SsoWatchSweep.class, () -> mock(SsoWatchSweep.class))
             .withBean(SuccessionRetentionSweep.class, () -> mock(SuccessionRetentionSweep.class))
             .withUserConfiguration(BrokerTasks.class);
@@ -41,11 +43,21 @@ class BrokerTasksTest {
     }
 
     @Test
+    void domainsAreSettledEveryFiveMinutesAfterTwo() {
+
+        runner.run(context -> assertThat(schedule(context, "emailDomainReleaseTask"))
+                .isEqualTo(new ClusteredTask.Every(Duration.ofMinutes(5), Duration.ofMinutes(2))));
+    }
+
+    @Test
     void eachCadenceReadsItsOwnKeys() {
 
-        runner.withPropertyValues("axonia.identity.sso-watch.interval=12h",
+        runner.withPropertyValues("axonia.identity.email-domain-release.interval=7m",
+                "axonia.identity.email-domain-release.initial-delay=3m", "axonia.identity.sso-watch.interval=12h",
                 "axonia.identity.sso-watch.initial-delay=1m", "axonia.identity.succession-retention.interval=48h",
                 "axonia.identity.succession-retention.initial-delay=2m").run(context -> {
+                    assertThat(schedule(context, "emailDomainReleaseTask"))
+                            .isEqualTo(new ClusteredTask.Every(Duration.ofMinutes(7), Duration.ofMinutes(3)));
                     assertThat(schedule(context, "ssoWatchTask"))
                             .isEqualTo(new ClusteredTask.Every(Duration.ofHours(12), Duration.ofMinutes(1)));
                     assertThat(schedule(context, "successionRetentionTask"))
@@ -57,6 +69,8 @@ class BrokerTasksTest {
     void eachTaskIsNamedAfterItsSweep() {
 
         runner.run(context -> {
+            assertThat(context.getBean("emailDomainReleaseTask", ClusteredTask.class).name())
+                    .isEqualTo("email-domain-release");
             assertThat(context.getBean("ssoWatchTask", ClusteredTask.class).name()).isEqualTo("sso-watch");
             assertThat(context.getBean("successionRetentionTask", ClusteredTask.class).name())
                     .isEqualTo("succession-retention");
@@ -76,6 +90,11 @@ class BrokerTasksTest {
 
             context.getBean("successionRetentionTask", ClusteredTask.class).run().run();
             verify(retention).tick();
+
+            var release = context.getBean(EmailDomainReleaseSweep.class);
+            verifyNoInteractions(release);
+            context.getBean("emailDomainReleaseTask", ClusteredTask.class).run().run();
+            verify(release).tick();
         });
     }
 

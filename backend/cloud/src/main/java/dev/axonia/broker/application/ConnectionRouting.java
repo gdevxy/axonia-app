@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -17,6 +18,7 @@ import dev.axonia.broker.application.port.out.OrganizationRoutingLock;
 import dev.axonia.broker.application.port.out.SsoConnectionDomainStore;
 import dev.axonia.broker.domain.ConnectionRoute;
 import dev.axonia.broker.domain.ConnectionTestFailure;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoAliases;
 import dev.axonia.broker.domain.SsoConnectionDomainRecord;
 import dev.axonia.broker.domain.SsoConnectionRecord;
@@ -57,6 +59,7 @@ public class ConnectionRouting {
     private final SsoConnectionDomainStore repository;
     private final EmailDomainClaims emailDomainClaims;
     private final OrganizationRoutingLock lock;
+    private final EmailDomainRelease release;
 
     /**
      * The routes the connection should be serving, and nothing else - what on-demand verification asserts against.
@@ -68,7 +71,7 @@ public class ConnectionRouting {
     @Transactional(readOnly = true)
     public List<BrokerRoute> routesOf(RoutePlanRequest request) {
 
-        return routesOf(request, repository.findBySsoConnectionId(request.connectionId()), verifiedDomainsOf(request));
+        return routesOf(request, repository.findBySsoConnectionId(request.connectionId()), provedDomainsOf(request));
     }
 
     /**
@@ -76,9 +79,9 @@ public class ConnectionRouting {
      *
      * <p>
      * {@code ownedAliases} is deliberately empty: the base alias was minted moments ago and belongs to no row of ours,
-     * so an identity provider already answering to it is somebody else's and must be refused rather than overwritten. A
-     * leftover orphan from this same Organization's earlier failed create is refused by the same rule; the recovery is
-     * an operator deleting the orphaned identity provider, not a silent takeover.
+     * so an identity provider already answering to it is somebody else's and must be refused rather than overwritten.
+     * What a create that did not complete left behind is never met here, because every alias is new, and
+     * {@link EmailDomainRelease} removes it.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public ConnectionRoutePlan planForCreate(RoutePlanRequest request) {
@@ -115,10 +118,9 @@ public class ConnectionRouting {
      * Read from the rows a successful write left behind, intersected with what the Organization currently proves. Both
      * halves are load-bearing, and each one alone gets it wrong in a different direction. A row without the
      * intersection over-reports: {@link #persist} keeps a base-alias row while its domain is still declared even after
-     * the proof lapses, and that reservation routes nobody. The proved set without the rows over-reports too, and more
-     * reachably: proving a domain stamps a claim and nothing more, because only a connection write reaches Keycloak, so
-     * between the administrator clicking Verify and their next save the domain is proved and still routes nobody.
-     * Reporting either as routing is the same lie this console exists to stop telling, told one write earlier.
+     * the proof lapses, and that reservation routes nobody. The proved set without the rows over-reports too: a proof
+     * routes a domain at once only where the connection kept its row, and a domain without a row is proved and routes
+     * nobody until the next save.
      *
      * <p>
      * One route per row: {@code uq_sso_connection_domain} makes the domain unique and {@link #persist} writes it
@@ -127,7 +129,8 @@ public class ConnectionRouting {
     @Transactional(readOnly = true)
     public List<ConnectionRoute> routesOf(SsoConnectionRecord connection) {
 
-        var proved = Set.copyOf(emailDomainClaims.verifiedDomainsOf(connection.getOrganizationId()));
+        var proved = namesCovering(connection.getId(),
+                emailDomainClaims.provedDomainsOf(connection.getOrganizationId()));
         return repository.findBySsoConnectionId(connection.getId()).stream()
                 .filter(row -> proved.contains(EmailDomainClaims.normalised(row.getDomain())))
                 .map(row -> routeOf(connection, row)).toList();
@@ -179,6 +182,16 @@ public class ConnectionRouting {
     public List<String> everyAliasOf(SsoConnectionRecord connection) {
 
         return everyAliasOf(connection.getId(), connection.getKeycloakIdpAlias());
+    }
+
+    /** Every alias a deletion takes along: the ones it holds, and those of declared domains that lost their row. */
+    @Transactional(readOnly = true)
+    public List<String> aliasesToRemoveWith(SsoConnectionRecord connection) {
+
+        var request = RoutePlanRequest.updating(connection, List.of());
+        var existing = repository.findBySsoConnectionId(connection.getId());
+        return Stream.concat(everyAliasOf(connection).stream(),
+                aliasesWithoutARow(request, request.previousDomains(), existing)).distinct().toList();
     }
 
     /**
@@ -254,19 +267,48 @@ public class ConnectionRouting {
     private ConnectionRoutePlan plan(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,
             List<String> ownedAliases) {
 
-        var verified = verifiedDomainsOf(request);
-        var routes = routesOf(request, existing, verified);
+        var proved = provedDomainsOf(request);
+        var routes = routesOf(request, existing, proved);
         var written = routes.stream().map(BrokerRoute::alias).collect(Collectors.toSet());
+        release.connectionWritten(request.organizationId(), provedDomainsTouched(request, existing, proved),
+                createdAliases(request, existing, ownedAliases, written));
         return ConnectionRoutePlan.builder().routes(routes).retiredAliases(retiredAliases(request, existing, written))
-                .ownedAliases(ownedAliases).organizationDomains(organizationDomains(request, routes, verified)).build();
+                .ownedAliases(ownedAliases).organizationDomains(organizationDomains(request, routes, proved))
+                .provedByRecord(proved.stream().filter(ProvedDomain::isProvedByRecord).map(ProvedDomain::name)
+                        .collect(Collectors.toSet()))
+                .build();
+    }
+
+    /**
+     * The aliases this write may bring into being: neither one the connection holds, nor the one of a declared domain
+     * whose claim was withdrawn, which still has the provider its members are linked to.
+     */
+    private static Set<String> createdAliases(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,
+            List<String> ownedAliases, Set<String> written) {
+
+        var there = Stream
+                .concat(ownedAliases.stream(), aliasesWithoutARow(request, request.previousDomains(), existing))
+                .collect(Collectors.toSet());
+        return Stream.concat(Stream.of(request.baseAlias()), written.stream()).filter(alias -> !there.contains(alias))
+                .collect(Collectors.toSet());
+    }
+
+    private static List<String> provedDomainsTouched(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,
+            List<ProvedDomain> proved) {
+
+        var touched = Stream
+                .of(request.typedDomains().stream(), request.previousDomains().stream(),
+                        existing.stream().map(SsoConnectionDomainRecord::getDomain))
+                .flatMap(Function.identity()).map(EmailDomainClaims::normalised).collect(Collectors.toSet());
+        return proved.stream().map(ProvedDomain::name).filter(touched::contains).toList();
     }
 
     private List<BrokerRoute> routesOf(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,
-            List<String> verified) {
+            List<ProvedDomain> proved) {
 
         return withSucceededDomains(ConnectionRoutes.assign(ConnectionRoutes.ConnectionRoutesRequest.builder()
                 .organizationId(request.organizationId()).baseAlias(request.baseAlias())
-                .routableDomains(routableDomains(request, verified)).existing(existing).build()), existing);
+                .routableDomains(routableDomains(request, proved)).existing(existing).build()), existing);
     }
 
     /**
@@ -331,9 +373,28 @@ public class ConnectionRouting {
             Set<String> written) {
 
         var declared = declaredDomains(request);
-        return existing.stream().filter(row -> !declared.contains(EmailDomainClaims.normalised(row.getDomain())))
-                .map(SsoConnectionDomainRecord::getKeycloakIdpAlias)
+        var given = request.previousDomains().stream()
+                .filter(domain -> !declared.contains(EmailDomainClaims.normalised(domain))).toList();
+        return Stream
+                .concat(existing.stream()
+                        .filter(row -> !declared.contains(EmailDomainClaims.normalised(row.getDomain())))
+                        .map(SsoConnectionDomainRecord::getKeycloakIdpAlias),
+                        aliasesWithoutARow(request, given, existing))
                 .filter(alias -> !written.contains(alias) && !alias.equals(request.baseAlias())).distinct().toList();
+    }
+
+    /**
+     * A claim that is withdrawn takes its route row along and leaves the provider, so the alias of a domain without a
+     * row is derived again.
+     */
+    private static Stream<String> aliasesWithoutARow(RoutePlanRequest request, List<String> domains,
+            List<SsoConnectionDomainRecord> existing) {
+
+        var held = existing.stream().map(row -> EmailDomainClaims.normalised(row.getDomain()))
+                .collect(Collectors.toSet());
+        return domains.stream().map(EmailDomainClaims::normalised)
+                .filter(domain -> !held.contains(domain) && EmailDomainClaims.isWellFormed(domain))
+                .map(domain -> SsoAliases.forDomain(request.organizationId(), request.baseAlias(), domain));
     }
 
     /**
@@ -354,12 +415,13 @@ public class ConnectionRouting {
      * row intersected with what the Organization has proved is exactly that sibling's routes.
      */
     private List<String> organizationDomains(RoutePlanRequest request, List<BrokerRoute> routes,
-            List<String> verified) {
+            List<ProvedDomain> proved) {
 
-        var proved = Set.copyOf(verified);
         var domains = repository.findByOrganizationId(request.organizationId()).stream()
                 .filter(row -> !row.getSsoConnectionId().equals(request.connectionId()))
-                .map(SsoConnectionDomainRecord::getDomain).map(EmailDomainClaims::normalised).filter(proved::contains)
+                .filter(row -> namesCovering(row.getSsoConnectionId(), proved)
+                        .contains(EmailDomainClaims.normalised(row.getDomain())))
+                .map(SsoConnectionDomainRecord::getDomain).map(EmailDomainClaims::normalised)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         routes.forEach(route -> domains.add(route.domain()));
         return domains.stream().toList();
@@ -380,9 +442,15 @@ public class ConnectionRouting {
         return routed.contains(domain) || (baseAlias.equals(row.getKeycloakIdpAlias()) && declared.contains(domain));
     }
 
-    private List<String> verifiedDomainsOf(RoutePlanRequest request) {
+    private List<ProvedDomain> provedDomainsOf(RoutePlanRequest request) {
 
-        return emailDomainClaims.verifiedDomainsOf(request.organizationId());
+        return emailDomainClaims.provedDomainsOf(request.organizationId());
+    }
+
+    private static Set<String> namesCovering(Long connectionId, List<ProvedDomain> proved) {
+
+        return proved.stream().filter(domain -> domain.covers(connectionId)).map(ProvedDomain::name)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** What the administrator typed on the connection, in the form the claim table and the route rows compare in. */
@@ -392,8 +460,8 @@ public class ConnectionRouting {
     }
 
     /**
-     * The subset of the declared domains this Organization has proved it owns with a DNS TXT record and that can safely
-     * become an alias, and the only domains ever handed to Keycloak.
+     * The subset of the declared domains whose proof covers this connection and that can safely become an alias, and
+     * the only domains ever handed to Keycloak.
      *
      * <p>
      * Existing connections are not grandfathered: a row saved before verification existed keeps every domain it was
@@ -405,11 +473,8 @@ public class ConnectionRouting {
      * customer's declaration instead.
      *
      * <p>
-     * What that leaves open is the state already inside Keycloak. This filter runs on a write and nowhere else, so a
-     * connection nobody ever edits again keeps whatever domain routing it was given, and an Organization whose verified
-     * set is empty keeps its registered organization domains - the Organization reconciler will not blank a domain list
-     * that every other connection on the same Organization is also routing by. Neither is repairable from here; both
-     * are audited and resolved by hand.
+     * This filter runs on a write. What Keycloak holds from an earlier one is settled with the claims by
+     * {@link EmailDomainRelease}.
      *
      * <p>
      * Both sides are compared in their normalised form. The claim table stores a domain lower-cased, and a connection
@@ -425,10 +490,11 @@ public class ConnectionRouting {
      * the connection form, and would make {@code verify} throw instead of reporting. Dropping costs that one domain its
      * routing, which is the same outcome an unverified domain already has.
      */
-    private static List<String> routableDomains(RoutePlanRequest request, List<String> verified) {
+    private static List<String> routableDomains(RoutePlanRequest request, List<ProvedDomain> proved) {
 
         var declared = declaredDomains(request);
-        return verified.stream().filter(declared::contains).filter(EmailDomainClaims::isWellFormed).toList();
+        return namesCovering(request.connectionId(), proved).stream().filter(declared::contains)
+                .filter(EmailDomainClaims::isWellFormed).toList();
     }
 
     private static SsoConnectionDomainRecord row(RoutePlanRequest request, BrokerRoute route) {
@@ -451,10 +517,24 @@ public class ConnectionRouting {
      * @param typedDomains
      *            what the administrator typed on the connection, proved or not. This is the customer's declaration, and
      *            the only thing allowed to decide that a provider may be destroyed
+     * @param previousDomains
+     *            what the connection declared until now, empty when nothing is being taken off it
      */
     @Builder
     public record RoutePlanRequest(Long connectionId, String organizationId, String baseAlias,
-            List<String> typedDomains) {
+            List<String> typedDomains, List<String> previousDomains) {
+
+        public RoutePlanRequest {
+            previousDomains = previousDomains == null ? List.of() : previousDomains;
+        }
+
+        /** An update of {@code connection} that leaves it declaring {@code typedDomains}. */
+        public static RoutePlanRequest updating(SsoConnectionRecord connection, List<String> typedDomains) {
+
+            return RoutePlanRequest.builder().connectionId(connection.getId())
+                    .organizationId(connection.getOrganizationId()).baseAlias(connection.getKeycloakIdpAlias())
+                    .typedDomains(typedDomains).previousDomains(connection.getEmailDomains()).build();
+        }
 
         /**
          * The four values in the order every caller has them, so a service composing one needs no helper of its own.
@@ -479,9 +559,11 @@ public class ConnectionRouting {
      *            the aliases this connection may write over when a provider already exists under them
      * @param organizationDomains
      *            every domain the Organization should carry, across all of its connections
+     * @param provedByRecord
+     *            the domains a DNS record proves, which cover every connection of the Organization
      */
     @Builder
     public record ConnectionRoutePlan(List<BrokerRoute> routes, List<String> retiredAliases, List<String> ownedAliases,
-            List<String> organizationDomains) {
+            List<String> organizationDomains, Set<String> provedByRecord) {
     }
 }

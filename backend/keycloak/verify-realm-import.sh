@@ -61,20 +61,6 @@ assert "groups" in attrs, "groups is not declared: enterprise group imports are 
 assert attrs["groups"].get("multivalued") is True, "groups must be multivalued or the import mangles"
 '
 
-echo "== groups claim still carries local group membership =="
-curl -sf -X POST "$KC/realms/axonia-dev/protocol/openid-connect/token" \
-  -d client_id=axonia-frontend -d client_secret=local-dev-client-secret \
-  -d username=alice -d password=password \
-  -d grant_type=password -d "scope=openid profile email" |
-  python3 -c '
-import sys, json, base64
-p = json.load(sys.stdin)["access_token"].split(".")[1]
-p += "=" * (-len(p) % 4)
-c = json.loads(base64.urlsafe_b64decode(p))
-print("  groups =", c.get("groups"))
-assert c.get("groups") == ["axonia-org-admins"], "local group membership must still reach the groups claim"
-'
-
 echo "== both groups mappers present on axonia-frontend =="
 curl -sf -H "Authorization: Bearer $(tok)" "$KC/admin/realms/axonia-dev/clients?clientId=axonia-frontend" | python3 -c '
 import sys, json

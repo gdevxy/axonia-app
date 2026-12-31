@@ -8,7 +8,7 @@
   Reading **which roles one holds** in the active Organization is a baseline right answered without any administrative permission, and it is named on the member's own account profile.
 - **Context:** `dev.axonia.access` (backend) · `src/features/admin` (frontend) · `src/cloud/features/sso` (login methods and domain claims) · `dev.axonia.broker.adapter.out.access.SsoPermissions`, `src/cloud/features/sso/permission-group.ts` (the Cloud's contributed permissions)
 - **Roadmap:** [[docs/roadmap/0006-enterprise-foundation]] · [[docs/roadmap/0048-the-periodic-roundup]] · [[docs/roadmap/0080-a-limit-nobody-could-see-and-a-role-nobody-could-read]]
-- **Updated:** 2026-12-30
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -101,7 +101,7 @@ are in*.
   passes through. It only ever asks "do you hold this permission?", never "are you an
   admin?".
 - **IdP group binding** - granting a role to an identity-provider group, so every
-  member of that group inherits it. Honoured live from the group membership asserted
+  member of that group inherits it. In the Cloud, a group counts only when a connection of the same Organization asserted it. Honoured live from the group membership asserted
   on each request - no overnight sync stands between a binding and its effect.
   Enterprise only: a self-serve hub brokers no directory, so nothing signing in there can
   assert a group, and the surface is not offered at all.
@@ -291,7 +291,10 @@ Founding an enterprise Organization whole is recorded in [[docs/adr/0012-enterpr
   made.
 - **A role is not granted to somebody who is out.** Whoever was removed or has left holds no role, and none can be waiting for them.
 - **An Organization always has an Owner.** The last person bound directly to Owner cannot
-  have that binding revoked, and can neither leave nor be removed. A group that also carries Owner does not count towards it: this
+  have that binding revoked, and can neither leave nor be removed.
+  An Owner whose profile is inactive or whose membership has ended does not count as another one, because they cannot act.
+  Their binding stays while a directory has them switched off, and ends when they erase their account.
+  A group that also carries Owner does not count towards it: this
   context's own notion of who owns an Organization only ever names people, so counting a
   group would let the Organization be left with an owner nobody can name. A Self-hosted
   installation is the exception: its configured owner group is bound to Owner again at every
@@ -329,7 +332,7 @@ plus the admin console that administers all of the above. It deliberately does
   owned by [[docs/product/identity]]; access reads them through a `DirectoryGroups`
   port for the directory-driven Users roster, provenance, assignee counts, and a
   user's groups. The **assertion stays the authority** for the live authorization gate: it
-  resolves the acting caller's groups from what their identity provider stated at sign-in.
+  resolves the acting caller's groups from what this Organization's identity provider stated at sign-in.
   The synced directory stands in for that only where the assertion is empty and the
   Organization's provider is one that can drop the claim entirely, which is a silent denial
   otherwise - and never for an agent's token, which reads no groups at all. A Self-hosted

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.axonia.broker.application.port.out.EmailDomainClaimStore;
 import dev.axonia.broker.application.port.out.TxtRecords;
 import dev.axonia.broker.domain.EmailDomainClaimRecord;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoAliases;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.NotFoundException;
@@ -82,6 +83,7 @@ public class EmailDomainClaims {
     private final TxtRecords txtRecords;
     private final EmailDomainProof proof;
     private final DirectoryDomainProof directoryProof;
+    private final EmailDomainRelease release;
 
     /** Every domain this Organization has claimed, proved or not, so the UI can show what is still outstanding. */
     @Transactional(readOnly = true)
@@ -93,9 +95,9 @@ public class EmailDomainClaims {
 
     /** The domains this Organization has proved. The only domains that may ever reach Keycloak. */
     @Transactional(readOnly = true)
-    public List<String> verifiedDomainsOf(String organizationId) {
+    public List<ProvedDomain> provedDomainsOf(String organizationId) {
 
-        return repository.findVerifiedDomains(organizationId);
+        return repository.findProved(organizationId).stream().map(EmailDomainClaimRecord::provedDomain).toList();
     }
 
     /**
@@ -149,18 +151,18 @@ public class EmailDomainClaims {
         return directoryProof.prove(organizationId, validated(domain));
     }
 
-    /**
-     * Drops the claim. The domain stops being routable from the next connection write onwards, which is when Keycloak
-     * is next told what this Organization's connections route.
-     */
+    /** Drops the claim and frees the domain, so another Organization can prove it. */
     @Transactional
     public void revoke(String organizationId, String domain) {
 
-        repository.deleteByOrganizationIdAndDomain(organizationId, validated(domain));
+        var withdrawn = validated(domain);
+        release.lock(organizationId);
+        repository.deleteByOrganizationIdAndDomain(organizationId, withdrawn);
+        release.free(organizationId, List.of(withdrawn));
     }
 
     /**
-     * Un-verifies every domain {@code ssoConnectionId} vouched for, leaving the claims themselves on file so an
+     * Un-verifies and frees every domain {@code ssoConnectionId} vouched for, leaving the claims on file so an
      * administrator can prove them again by whichever route is still open to them.
      *
      * <p>
@@ -182,10 +184,15 @@ public class EmailDomainClaims {
     @Transactional
     public void revokeVouchedBy(String organizationId, Long ssoConnectionId) {
 
-        repository.saveAll(repository.findByOrganizationIdAndVouchedByConnectionId(organizationId, ssoConnectionId)
-                .stream()
+        release.lock(organizationId);
+        var vouched = repository.findByOrganizationIdAndVouchedByConnectionId(organizationId, ssoConnectionId);
+        if (vouched.isEmpty()) {
+            return;
+        }
+        repository.saveAll(vouched.stream()
                 .map(claim -> claim.toBuilder().verifiedAt(null).proofMethod(null).vouchedByConnectionId(null).build())
                 .toList());
+        release.free(organizationId, vouched.stream().map(EmailDomainClaimRecord::getDomain).toList());
     }
 
     /**

@@ -38,7 +38,7 @@ class JwtSeamsTest {
 
         // given
         authenticate();
-        var sut = new CurrentTokenCallerIdentity(mock(DirectoryGroups.class));
+        var sut = new CurrentTokenCallerIdentity(mock(DirectoryGroups.class), List.of());
 
         // when / then
         assertThat(sut.subject()).isEqualTo("alice-sub");
@@ -49,7 +49,7 @@ class JwtSeamsTest {
 
         // given
         authenticate();
-        var sut = new CurrentTokenCallerIdentity(mock(DirectoryGroups.class));
+        var sut = new CurrentTokenCallerIdentity(mock(DirectoryGroups.class), List.of());
 
         // when / then
         assertThat(sut.organizationId()).isEqualTo("acme");
@@ -63,7 +63,7 @@ class JwtSeamsTest {
         var directoryGroups = mock(DirectoryGroups.class);
         when(directoryGroups.groupKeysFor("acme", "alice-sub", List.of("Engineering")))
                 .thenReturn(List.of("Engineering"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when / then
         assertThat(sut.groups()).containsExactly("Engineering");

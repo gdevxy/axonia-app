@@ -4,7 +4,7 @@
 - **Context:** `dev.axonia.organization` + `dev.axonia.identity` (backend) · `src/features/identity` + `src/features/admin` (frontend) · `src/cloud/features/sso` (login methods and domain claims)
 - **Roadmap:** [[docs/roadmap/0006-enterprise-foundation]] · [[docs/roadmap/0021-self-serve-social-signup-and-community-hubs]] · [[docs/roadmap/0040-soft-disable-suspend-or-archive-an-organization]]
 - **Decision:** [[docs/adr/0011-organization-as-the-single-tenancy-boundary]] · [[docs/adr/0012-enterprise-organizations-are-provisioned]] · [[docs/adr/0016-the-off-switch-is-enforced-at-axonias-request-edge]] · [[docs/adr/0067-axonia-online-has-no-back-office]] · [[backend/docs/adr/0002-cross-organization-identity-and-token-scoped-switching]]
-- **Updated:** 2026-12-30
+- **Updated:** 2026-12-31
 
 ## Purpose
 
@@ -56,7 +56,7 @@ Confluent.
   one realm. Membership is the prerequisite for being issued an Org-scoped token.
 - **Per-Organization profile** — the downstream directory row (`identity_user`, keyed by
   `(organization_id, sub)`) that each Organization holds for a person: display name, email,
-  groups, org-unit. Provisioned independently per Organization, JIT or via SCIM. Distinct from
+  groups, org-unit. What the Organization's own connection asserts about groups is read here and in no other Organization. Provisioned independently per Organization, JIT or via SCIM. Distinct from
   membership, which lives in Keycloak.
 - **Switcher** — the account-area control that lists the Organizations a person can switch
   into, driven by `GET /me/organizations`. Unobtrusive for a single-Organization user; a
@@ -126,6 +126,11 @@ Confluent.
   Leaving sets no block, so an Owner can let them back in and, in a hub, an invite or Discover works again.
 - **Meet one calm screen when a membership has ended.** Whoever still has a tab open sees that the membership ended and a way to the lobby, never a sign-in loop.
 - **Leave directory-managed people to the directory.** A person the customer's directory manages is neither removed nor able to leave here, since the next sync would undo it.
+  When the directory switches them off, their membership ends as well: their next request is refused and the Organization leaves their list.
+  Their roles and communities stay, and are theirs again once the directory switches them on.
+  The users list shows them as switched off in the directory, which is where they are switched on.
+  This holds while the directory has a SCIM token that is neither revoked nor expired.
+  Without one an Owner decides: they let a switched-off person back in, and remove somebody the directory used to manage.
 
 - **Be switched off, and switched back on.** A suspended or closed Organization serves nothing.
   Every request naming it is refused, whatever credential it arrives on: a member's token, an agent's personal access token, or a directory-sync token.
@@ -148,9 +153,14 @@ through `backend/cloud/src/main/resources/db/devseed/R__dev_seed.sql` for local 
   least one Owner, and its three starting vocabularies are created together, in one stroke,
   never a bare registry row with nothing behind it. A half-built Organization is worse than
   none, because it looks reachable and is not.
-- **The departure is a record of its own.** It names the Organization, the person, whether they were removed or left, and when.
-  Directory sync cannot lift it, because it is not a flag on the profile, and it does not say who did the removing.
+- **The departure is a record of its own.** It names the Organization, the person, whether they were removed, left or were switched off by the directory, and when.
+  It is not a flag on the profile, and it does not say who did the removing.
+  A removal by an Owner stands whatever the directory says, and only an Owner lifts it.
+  Where the directory has switched a removed person off as well, it switches them on first.
+  The directory lifts its own switch-off, and brings back somebody who left when it switches them on.
 - **An Organization keeps an Owner.** The last Owner can neither leave nor be removed, and nobody removes themselves.
+  An Owner who is switched off is no other Owner.
+  The directory itself is never refused, so it can switch off the last one.
   Changes to who belongs wait for each other per Organization, so two Owners acting on one another at the same moment still leave one.
 - **An enterprise Organization's first Owner is a directory group, not a person.** Whoever the
   customer's identity provider places in that group is Owner from their first sign-in, resolved

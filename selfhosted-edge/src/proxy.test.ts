@@ -64,6 +64,15 @@ describe("the paths the backend answers", () => {
 });
 
 describe("a forwarded request", () => {
+  it("carries an access token listing hundreds of groups", async () => {
+    const authorization = `Bearer ${"a".repeat(40_000)}`;
+
+    const answer = await send(edge.origin, { path: "/axonia/me", headers: { authorization } });
+
+    expect(answer.status).toBe(200);
+    expect(backend.received[0]?.headers.authorization).toBe(authorization);
+  });
+
   it("carries the edge's two stamps over anything the caller wrote", async () => {
     await send(edge.origin, {
       path: "/axonia/me",

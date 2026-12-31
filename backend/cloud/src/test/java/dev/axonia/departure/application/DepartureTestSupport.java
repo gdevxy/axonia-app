@@ -30,6 +30,7 @@ import dev.axonia.hub.application.HubService;
 import dev.axonia.hub.domain.HubVisibility;
 import dev.axonia.identity.api.spi.IdentityAccounts;
 import dev.axonia.identity.api.spi.OrganizationMembershipSource;
+import dev.axonia.identity.application.scim.ScimTokens;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +53,9 @@ public abstract class DepartureTestSupport extends RoleConnectedTestSupport {
 
     @Autowired
     protected HubService hubService;
+
+    @Autowired
+    private ScimTokens scimTokens;
 
     @Autowired
     private AccessSeeding accessSeeding;
@@ -133,6 +137,12 @@ public abstract class DepartureTestSupport extends RoleConnectedTestSupport {
                 + "'%s', 'FIRST_SIGN_IN', now(), now(), 0)".formatted(UUID.randomUUID()));
     }
 
+    /** Gives an Organization's directory the key it writes with. */
+    protected String directoryKey(String organizationId) {
+
+        return OrganizationScope.runAs(organizationId, () -> scimTokens.generate(organizationId, "directory", null));
+    }
+
     /** A second Owner, bound as granting the role in the product binds one. */
     protected static void owner(String organizationId, String subject) throws SQLException {
 
@@ -202,5 +212,13 @@ public abstract class DepartureTestSupport extends RoleConnectedTestSupport {
         } catch (SQLException ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    protected String hubWithAlice(HubVisibility visibility) throws SQLException {
+
+        var hub = hub(visibility);
+        member(hub, ALICE);
+        asOwner("UPDATE hub_card SET member_count = 2 WHERE organization_id = '%s'".formatted(hub));
+        return hub;
     }
 }

@@ -1,6 +1,7 @@
 package dev.axonia.identity.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +22,12 @@ import dev.axonia.identity.api.MembershipGate;
 import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.identity.api.spi.SignInProviderResolver;
 import dev.axonia.identity.application.port.out.UserStore;
+import dev.axonia.identity.domain.ArrivingProfile;
 import dev.axonia.identity.domain.UserAccount;
 import dev.axonia.identity.domain.UserTimeZoneRow;
 import dev.axonia.identity.domain.UserUpsert;
 import dev.axonia.media.api.MediaLinks;
+import dev.axonia.shared.api.error.ForbiddenException;
 import dev.axonia.shared.api.metrics.UsageCounters;
 import lombok.RequiredArgsConstructor;
 
@@ -42,11 +45,12 @@ public class UserService implements MemberProfiles {
     private final Clock clock;
     private final MembershipGate membershipGate;
     private final EndedMemberships endedMemberships;
+    private final ArrivingProfiles arrivingProfiles;
 
     /**
      * Upserts a profile from token claims - the JIT-provisioning write. {@code @Transactional} here collapses what
      * {@link #upsertProfile} actually does - up to four repository calls: the {@code findByOrganizationIdAndUserId}
-     * guard, {@code findActiveSublessByEmail} and {@code attachSub} on the reconciliation arm, or {@code upsert}
+     * guard, the {@link ArrivingProfiles} match and {@code attachSub} on the reconciliation arm, or {@code upsert}
      * followed by a read-back on the JIT arm - into one connection, and it closes a real gap the unannotated version
      * had: the blind {@code upsert} and its read-back used to be two separately autocommitted statements, so a crash
      * between them could have left the row written but never observed.
@@ -83,11 +87,7 @@ public class UserService implements MemberProfiles {
     private User upsertProfile(IdentityClaims claims) {
 
         var seenAt = clock.instant();
-        var email = claims.email();
         var firstVisit = userStore.findByOrganizationIdAndUserId(claims.organizationId(), claims.userId()).isEmpty();
-        if (firstVisit) {
-            membershipGate.requireNotEnded(claims.organizationId(), claims.userId());
-        }
         // Reconciliation is for a person who has no row under this subject yet. When they already have one, the
         // sub-less row at this address is a SECOND row for that same person - a replacement directory's push under a
         // new address - and attaching the subject to it would move the subject off the row already holding it,
@@ -105,19 +105,12 @@ public class UserService implements MemberProfiles {
         // businessUnit and team, and whatever the directory pushed at the new address never reaches them. Nothing
         // logs or counts that a reconciliation was suppressed. Merging the two is a separate piece of work, not this
         // guard's; SCIM adoption removes the way in for customers who have it, and for nobody else.
-        if (firstVisit && email != null && !email.isBlank()) {
-            var reconcilable = userStore.findActiveSublessByEmail(claims.organizationId(), email);
-            if (reconcilable.isPresent()) {
-                var record = reconcilable.get();
-                userStore.attachSub(record.id(), claims.userId(), seenAt);
-                // memberSince and avatarIsOwn come straight off the reconciled row; lastActive is seenAt itself -
-                // the instant attachSub just wrote - not record.lastSeenAt(), which this call has made stale.
-                return User.builder().id(claims.userId()).displayName(record.displayName()).email(record.email())
-                        .avatarUrl(resolveAvatarUrl(record)).memberStatus(UserDirectory.MemberStatus.PRESENT)
-                        .memberSince(record.createdAt()).lastActive(seenAt)
-                        .avatarIsOwn(record.avatarOverrideKey() != null).timeZone(resolveTimeZone(record))
-                        .observedTimeZone(record.observedTimeZone()).timeZoneIsOwn(record.declaredTimeZone() != null)
-                        .build();
+        if (firstVisit) {
+            membershipGate.requireNotEnded(claims.organizationId(), claims.userId());
+            var arriving = arrivingProfiles.of(claims.organizationId(), claims);
+            requireNotSwitchedOff(arriving);
+            if (arriving.unclaimed().isPresent()) {
+                return claim(arriving.unclaimed().get(), claims.userId(), seenAt);
             }
         }
         var name = memberNames.read(claims.organizationId(), claims.displayName());
@@ -131,6 +124,28 @@ public class UserService implements MemberProfiles {
             usageCounters.record(UsageCounters.Event.SIGN_UP);
         }
         return toUser(row);
+    }
+
+    /**
+     * memberSince and avatarIsOwn come straight off the reconciled row; lastActive is the instant just written, not the
+     * record's own lastSeenAt, which this call has made stale.
+     */
+    private User claim(UserAccount profile, String userId, Instant seenAt) {
+
+        userStore.attachSub(profile.id(), userId, seenAt);
+        return User.builder().id(userId).displayName(profile.displayName()).email(profile.email())
+                .avatarUrl(resolveAvatarUrl(profile)).memberStatus(UserDirectory.MemberStatus.PRESENT)
+                .memberSince(profile.createdAt()).lastActive(seenAt).avatarIsOwn(profile.avatarOverrideKey() != null)
+                .timeZone(resolveTimeZone(profile)).observedTimeZone(profile.observedTimeZone())
+                .timeZoneIsOwn(profile.declaredTimeZone() != null).build();
+    }
+
+    /** The directory may have switched them off since the request was let in. */
+    private static void requireNotSwitchedOff(ArrivingProfile arriving) {
+
+        if (arriving.switchedOff()) {
+            throw new ForbiddenException("membership_ended", "This membership has ended.");
+        }
     }
 
     /**

@@ -150,7 +150,7 @@ public class CalendarSubscriptionService {
         var organizationId = subscription.getOrganizationId();
         var communityId = subscription.getCommunityId();
         if (!organizationAccess.isActive(organizationId)
-                || organizationAccess.hasEnded(organizationId, subscription.getUserId())
+                || organizationAccess.isOut(organizationId, subscription.getUserId())
                 || !communityAccess.isMember(organizationId, communityId, subscription.getUserId())) {
             throw notFound();
         }

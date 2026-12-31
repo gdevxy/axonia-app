@@ -49,6 +49,16 @@ public final class BrokerConfigAssertions {
         return null;
     }
 
+    static ConnectionCheck mappersCurrent(BrokerVerification v) {
+        for (var mapper : v.intended()) {
+            if (v.installed().stream().noneMatch(m -> mapper.name().equals(m.name()) && mapper.matchedBy(m))) {
+                return ConnectionCheck.unhealthy("mapper " + mapper.name() + " on " + v.alias()
+                        + " is not set up as provisioning writes it; saving the connection renews it");
+            }
+        }
+        return null;
+    }
+
     static ConnectionCheck mappersHealthy(BrokerVerification v, Set<String> supportedTypes,
             Map<String, Boolean> declaredMultivalued) {
         for (var mapper : v.installed()) {
@@ -91,7 +101,7 @@ public final class BrokerConfigAssertions {
     static ConnectionCheck providerConfig(BrokerVerification v, Map<String, Object> idp,
             String keycloakOrganizationId) {
         var config = configOf(idp);
-        return firstViolation(List.of(() -> organizationBinding(v, idp, keycloakOrganizationId),
+        return firstViolation(List.of(() -> enabled(v, idp), () -> organizationBinding(v, idp, keycloakOrganizationId),
                 () -> connectionMarker(v, config), () -> BrokerSuccessionKeys.consistent(v, config),
                 () -> SamlBrokerConfigAssertions.of(v, config), () -> OidcBrokerConfigAssertions.of(v, config)));
     }
@@ -132,6 +142,14 @@ public final class BrokerConfigAssertions {
      */
     private static ConnectionCheck connectionMarker(BrokerVerification v, Map<String, String> config) {
         return requireConfig(v, config, KeycloakIdentityBrokerAdapter.CONNECTION_KEY, v.spec().baseAlias());
+    }
+
+    private static ConnectionCheck enabled(BrokerVerification v, Map<String, Object> idp) {
+
+        return v.inUse() && Boolean.FALSE.equals(idp.get("enabled"))
+                ? ConnectionCheck.unhealthy("identity provider " + v.alias()
+                        + " is disabled, so it signs nobody in; saving its sign-in settings enables it")
+                : null;
     }
 
     static ConnectionCheck requireConfig(BrokerVerification v, Map<String, String> config, String key,

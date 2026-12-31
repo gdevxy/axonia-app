@@ -29,8 +29,9 @@ class CloudMeterVocabularyTest {
     void registersEverySweepTheHostedEditionRuns() {
 
         assertThat(tags("axonia.sweep.runs", "sweep")).containsExactly("agent-connection-retention",
-                "communication-drain", "communication-produce", "communication-retention", "identity-removal",
-                "mentoring-listing", "mentoring-meeting-reminder", "sso-watch", "succession-retention");
+                "communication-drain", "communication-produce", "communication-retention", "email-domain-release",
+                "identity-removal", "mentoring-listing", "mentoring-meeting-reminder", "sso-watch",
+                "succession-retention");
     }
 
     @Test

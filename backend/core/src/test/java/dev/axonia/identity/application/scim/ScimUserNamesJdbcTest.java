@@ -16,6 +16,7 @@ import dev.axonia.identity.api.spi.DirectorySubjects;
 import dev.axonia.identity.api.spi.SuccessionAddresses;
 import dev.axonia.identity.application.FixedNamePatterns;
 import dev.axonia.identity.application.SuccessionAdoption;
+import dev.axonia.organization.api.OrganizationRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,7 +49,8 @@ class ScimUserNamesJdbcTest extends CoreJdbcTestSupport {
         var subjects = mock(DirectorySubjects.class);
         when(subjects.subjectOf(any())).thenReturn(Optional.empty());
         sut = new ScimUserService(store, new ScimUserMapper(), new SuccessionAdoption(successions, store, names),
-                new DirectorySubjectClaim(subjects, store), mock(ApplicationEventPublisher.class), names);
+                new DirectorySubjectClaim(subjects, store), mock(ApplicationEventPublisher.class), names,
+                mock(OrganizationRegistry.class));
     }
 
     @Test

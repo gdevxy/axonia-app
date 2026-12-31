@@ -456,10 +456,11 @@ public class SuccessionService {
                 SsoConnectionService.emailDomainsOf(connection)));
         var succession = DeclaredSuccession.on(connection, organizationId, repository);
         identityBrokerAdmin.rerouteConnection(BrokerRerouteSpec.builder().organizationId(organizationId)
-                .baseAlias(alias).routes(plan.routes()).retiredAliases(plan.retiredAliases())
-                .organizationDomains(plan.organizationDomains()).ownedAliases(plan.ownedAliases())
-                .displayName(connection.getDisplayName()).succeedsBaseAlias(succession.predecessorBaseAlias())
-                .successionUntil(succession.until()).build());
+                .protocol(connection.getProtocol()).provider(connection.getProvider()).baseAlias(alias)
+                .routes(plan.routes()).retiredAliases(plan.retiredAliases())
+                .organizationDomains(plan.organizationDomains()).provedByRecord(plan.provedByRecord())
+                .ownedAliases(plan.ownedAliases()).displayName(connection.getDisplayName())
+                .succeedsBaseAlias(succession.predecessorBaseAlias()).successionUntil(succession.until()).build());
     }
 
     private Map<String, String> rewritesOf(Long connectionId) {

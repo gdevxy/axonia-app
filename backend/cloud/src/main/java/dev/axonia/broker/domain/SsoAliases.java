@@ -2,6 +2,8 @@ package dev.axonia.broker.domain;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The realm-global name a brokered connection takes inside Keycloak.
@@ -62,14 +64,21 @@ public final class SsoAliases {
      */
     private static final String DERIVED_MARKER = "--";
 
+    private static final int UNIQUE_LENGTH = 8;
+
     private SsoAliases() {
     }
 
-    /** The alias a connection created now takes: the owning Organization, a hyphen, then the slugified display name. */
+    /**
+     * The alias a connection created now takes: the owning Organization, the slugified display name, and a random part,
+     * so what a deleted connection left behind under its alias never becomes the next one's.
+     */
     public static String forNewConnection(String organizationId, String displayName) {
 
-        var maxSlugLength = Math.max(0, MAX_LENGTH - organizationId.length() - 1);
-        return organizationId + "-" + truncate(slug(displayName), maxSlugLength);
+        var unique = UUID.randomUUID().toString().substring(0, UNIQUE_LENGTH);
+        var maxSlugLength = Math.max(0, MAX_LENGTH - organizationId.length() - UNIQUE_LENGTH - 2);
+        return Stream.of(organizationId, trimmed(truncate(slug(displayName), maxSlugLength)), unique)
+                .filter(part -> !part.isEmpty()).collect(Collectors.joining("-"));
     }
 
     /**
@@ -114,8 +123,12 @@ public final class SsoAliases {
 
     private static String slug(String displayName) {
 
-        var slug = displayName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
-        return slug.isEmpty() ? "sso-" + UUID.randomUUID().toString().substring(0, 8) : slug;
+        var slug = trimmed(displayName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-"));
+        return slug.isEmpty() ? "sso" : slug;
+    }
+
+    private static String trimmed(String slug) {
+        return slug.replaceAll("^-|-$", "");
     }
 
     /**

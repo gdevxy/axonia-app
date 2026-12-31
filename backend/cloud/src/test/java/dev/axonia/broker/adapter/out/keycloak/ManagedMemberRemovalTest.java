@@ -85,7 +85,7 @@ class ManagedMemberRemovalTest {
         var organizations = new KeycloakOrganizations(SERVICE_ACCOUNT, PROPS);
         organizations.linkIdentityProvider(companyId, PROVIDER);
         organizations.route(companyId,
-                new OrganizationRouting(List.of(DOMAIN), Map.of(DOMAIN, PROVIDER), Set.of(PROVIDER)));
+                new OrganizationRouting(List.of(DOMAIN), Set.of(DOMAIN), Map.of(DOMAIN, PROVIDER), Set.of(PROVIDER)));
     }
 
     @AfterAll

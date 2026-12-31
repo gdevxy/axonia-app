@@ -16,7 +16,7 @@ class SsoAliasesTest {
     @Test
     void anAliasIsNamespacedByTheOrganizationThatOwnsIt() {
 
-        assertThat(SsoAliases.forNewConnection("acme", "Okta")).isEqualTo("acme-okta");
+        assertThat(SsoAliases.forNewConnection("acme", "Okta")).matches("acme-okta-[0-9a-f]{8}");
     }
 
     @Test
@@ -30,7 +30,20 @@ class SsoAliasesTest {
     @Test
     void aConnectionNamedGoogleCannotProduceTheRealmSocialBrokerAlias() {
 
-        assertThat(SsoAliases.forNewConnection("acme", "Google")).isEqualTo("acme-google").isNotEqualTo("google");
+        assertThat(SsoAliases.forNewConnection("acme", "Google")).startsWith("acme-google-");
+    }
+
+    @Test
+    void twoConnectionsOfTheSameNameNeverShareAnAlias() {
+
+        assertThat(SsoAliases.forNewConnection("acme", "Okta"))
+                .isNotEqualTo(SsoAliases.forNewConnection("acme", "Okta"));
+    }
+
+    @Test
+    void aNameCutAtAHyphenDoesNotReachTheDerivedNamespace() {
+
+        assertThat(SsoAliases.forNewConnection("o".repeat(188), "a b")).doesNotContain("--");
     }
 
     @Test

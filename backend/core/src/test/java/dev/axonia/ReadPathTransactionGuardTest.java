@@ -216,9 +216,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * reason none of the patterns above expresses, is exempted by fully-qualified name: one entry, one reason, never a
  * broadened pattern. There is no narrow, non-gameable textual marker for such a hazard the way
  * {@code OrganizationScope.runAs(} is one for the RLS-ordering hazard, so each new case earns a named entry with its
- * own reasons. This half holds one, {@link #GROUP_BINDING_SERVICE_LIST}, which would otherwise pin a pooled connection
- * across a Microsoft Graph exchange; {@link #namedExemptionsStillMakeTheOutboundCallTheirReasonNames} fails the build
- * if the call its reason names goes.
+ * own reasons. This half holds two such outbound ones, {@link #GROUP_BINDING_SERVICE_LIST}, which would otherwise pin a
+ * pooled connection across a Microsoft Graph exchange, and {@link #ARRIVING_PROFILES_OF};
+ * {@link #namedExemptionsStillMakeTheOutboundCallTheirReasonNames} fails the build if the call its reason names goes.
  *
  * <p>
  * Each build unit scans its own {@code src/main/java}: this class core's, with its exemptions and pool; the hosted
@@ -393,13 +393,14 @@ class ReadPathTransactionGuardTest {
     /** The named exemptions this half holds. Never a pattern here - only another reasoned entry. */
     protected Set<String> namedExemptions() {
 
-        return Set.of(GROUP_BINDING_SERVICE_LIST, SESSION_FEEDBACK_SERVICE_GIVE);
+        return Set.of(GROUP_BINDING_SERVICE_LIST, SESSION_FEEDBACK_SERVICE_GIVE, ARRIVING_PROFILES_OF);
     }
 
     /** Each named exemption resting on an outbound call, by the call that is its whole reason. */
     protected Map<String, String> outboundCallsOfNamedExemptions() {
 
-        return Map.of(GROUP_BINDING_SERVICE_LIST, "directory.listGroups(");
+        return Map.of(GROUP_BINDING_SERVICE_LIST, "directory.listGroups(", ARRIVING_PROFILES_OF,
+                "vouchedAddresses.of(");
     }
 
     /**
@@ -474,6 +475,13 @@ class ReadPathTransactionGuardTest {
      * failed insert ran in, so the retry needs a fresh one; one around the whole method would make the retry fail too.
      */
     private static final String SESSION_FEEDBACK_SERVICE_GIVE = "src/main/java/dev/axonia/events/application/SessionFeedbackService.java#give";
+
+    /**
+     * {@code ArrivingProfiles.of} asks an edition for the addresses an Organization vouches for, which may be a call to
+     * a remote identity provider, on the first request of somebody who arrives. A transaction around it would hold a
+     * pooled connection through that call and its timeout.
+     */
+    private static final String ARRIVING_PROFILES_OF = "src/main/java/dev/axonia/identity/application/ArrivingProfiles.java#of";
 
     /**
      * A {@code @Bean} method returning a transaction manager, anywhere in {@code src/main} - the one change that makes

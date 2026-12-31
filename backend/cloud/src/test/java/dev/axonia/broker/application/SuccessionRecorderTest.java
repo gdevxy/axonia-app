@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -90,7 +91,7 @@ class SuccessionRecorderTest {
     void setUp() {
 
         sut = new SuccessionRecorder(connections, new ConnectionRouting(domains, emailDomainClaims, organizationId -> {
-        }), links, directory, aliasOwner, broker, clock, new UnmatchedArrivals(clock));
+        }, mock(EmailDomainRelease.class)), links, directory, aliasOwner, broker, clock, new UnmatchedArrivals(clock));
 
         lenient().when(connections.findByOrganizationIdAndId(anyString(), anyLong()))
                 .thenAnswer(call -> Optional.ofNullable(stored.get((Long) call.getArgument(1)))

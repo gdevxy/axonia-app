@@ -34,6 +34,9 @@ class LettingBackInRaceTest {
     private DepartureStore departures;
 
     @Mock
+    private CurrentDepartures current;
+
+    @Mock
     private OrganizationRegistry organizations;
 
     @Mock
@@ -64,7 +67,7 @@ class LettingBackInRaceTest {
     void anOrganizationDeletedMeanwhileIsNotFound() {
 
         // given
-        when(departures.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
+        when(current.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
         when(organizations.organization("rust-hub")).thenReturn(Optional.empty());
 
         // when / then
@@ -77,7 +80,7 @@ class LettingBackInRaceTest {
     void aFailedConfirmationDoesNotFailTheReturn() {
 
         // given
-        when(departures.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
+        when(current.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
         when(organizations.organization("rust-hub"))
                 .thenReturn(Optional.of(Organization.builder().id("rust-hub").name("Rust Hub").build()));
         when(identityOrganizations.ensureHubOrganization("rust-hub", "Rust Hub")).thenReturn("kc-1");

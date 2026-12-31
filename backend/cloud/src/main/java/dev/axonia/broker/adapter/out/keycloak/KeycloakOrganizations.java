@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
@@ -14,7 +16,9 @@ import org.springframework.web.client.RestClientException;
 
 import dev.axonia.broker.application.OrganizationRouting;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
+import dev.axonia.broker.domain.DomainSettlement;
 import dev.axonia.broker.domain.OrganizationDomain;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * The Keycloak Organizations half of broker provisioning: locating or creating an Organization, linking an identity
@@ -42,6 +46,7 @@ import dev.axonia.broker.domain.OrganizationDomain;
  * {@code SsoBrokerIntegrationTest} the managed link; the 400 is what {@link #route} running last avoids, and no test
  * provokes it.
  */
+@Slf4j
 class KeycloakOrganizations {
 
     private final RestClient restClient;
@@ -151,6 +156,42 @@ class KeycloakOrganizations {
      * which is what gives home-domain discovery a real domain to match.
      */
     void route(String orgId, OrganizationRouting routing) {
+        rewriteDomains(orgId, routing::applyTo);
+    }
+
+    /** See {@link dev.axonia.broker.application.port.out.IdentityBrokerAdmin#settle}. */
+    void settle(String organizationId, DomainSettlement settlement) {
+
+        findByAlias(restClient, props.realm(), organizationId).map(org -> (String) org.get("id")).ifPresent(orgId -> {
+            var providers = providersOf(orgId);
+            var servable = settlement.servedBy(
+                    providers.stream().map(provider -> (String) provider.get("alias")).collect(Collectors.toSet()));
+            rewriteDomains(orgId, held -> {
+                settlement.unclaimedAmong(held).forEach(domain -> log.warn(
+                        "Organization {} holds {} at Keycloak without a claim, and keeps it", organizationId, domain));
+                return servable.applyTo(organizationId, held);
+            });
+            leftovers(providers, settlement).forEach(this::remove);
+        });
+    }
+
+    private static List<String> leftovers(List<Map<String, Object>> providers, DomainSettlement settlement) {
+
+        return providers.stream()
+                .filter(provider -> provider.get("config") instanceof Map<?, ?> config
+                        && config.containsKey(KeycloakIdentityBrokerAdapter.CONNECTION_KEY))
+                .map(provider -> (String) provider.get("alias")).filter(settlement.leftovers()::contains).toList();
+    }
+
+    private void remove(String alias) {
+
+        log.warn("Removing identity provider {}, which a write to a connection left behind", alias);
+        KeycloakDeletion.whereAbsenceIsSuccess(restClient.delete()
+                .uri("/admin/realms/{realm}/identity-provider/instances/{alias}", props.realm(), alias),
+                "identity-provider/" + alias);
+    }
+
+    private void rewriteDomains(String orgId, UnaryOperator<List<OrganizationDomain>> rewrite) {
         var current = restClient.get().uri("/admin/realms/{realm}/organizations/{orgId}", props.realm(), orgId)
                 .retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() {
                 });
@@ -158,7 +199,7 @@ class KeycloakOrganizations {
             throw new RestClientException("GET organization " + orgId + " returned no body");
         }
         var held = OrganizationDomain.of(current);
-        var desired = routing.applyTo(held);
+        var desired = rewrite.apply(held);
         if (Set.copyOf(desired).equals(Set.copyOf(held))) {
             return;
         }
@@ -215,15 +256,18 @@ class KeycloakOrganizations {
                 .toBodilessEntity();
     }
 
-    /** This organization's link to {@code alias}, or empty when the provider is not linked to it. */
-    private Optional<OrganizationLink> linkOf(String orgId, String alias) {
+    private List<Map<String, Object>> providersOf(String orgId) {
+
         var linked = restClient.get()
                 .uri("/admin/realms/{realm}/organizations/{orgId}/identity-providers", props.realm(), orgId).retrieve()
                 .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {
                 });
-        var provider = linked == null
-                ? Optional.<Map<String, Object>>empty()
-                : linked.stream().filter(idp -> alias.equals(idp.get("alias"))).findFirst();
+        return linked == null ? List.of() : linked;
+    }
+
+    /** This organization's link to {@code alias}, or empty when the provider is not linked to it. */
+    private Optional<OrganizationLink> linkOf(String orgId, String alias) {
+        var provider = providersOf(orgId).stream().filter(idp -> alias.equals(idp.get("alias"))).findFirst();
         return provider.map(idp -> OrganizationLink.of(idp).stream().filter(link -> orgId.equals(link.organizationId()))
                 .findFirst().orElse(new OrganizationLink(orgId, false, null)));
     }

@@ -9,14 +9,20 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.axonia.identity.api.DirectoryDecision;
 import dev.axonia.identity.api.MemberDeactivated;
 import dev.axonia.identity.application.MemberNames;
 import dev.axonia.identity.application.SuccessionAdoption;
 import dev.axonia.identity.application.port.out.UserStore;
 import dev.axonia.identity.domain.UserAccount;
 import dev.axonia.identity.domain.UserArrival;
+import dev.axonia.organization.api.OrganizationRegistry;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * What a directory writes about people. Every write takes the Organization's membership lock before it reads a row, the
+ * order every change of who belongs takes them in.
+ */
 @Service
 @RequiredArgsConstructor
 public class ScimUserService {
@@ -24,7 +30,6 @@ public class ScimUserService {
     private static final int DEFAULT_PAGE_SIZE = 100;
     private static final Pattern EQ_FILTER = Pattern.compile("^(\\w+)\\s+eq\\s+\"([^\"]+)\"$",
             Pattern.CASE_INSENSITIVE);
-    private static final String ENT = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:";
 
     private final UserStore userStore;
     private final ScimUserMapper mapper;
@@ -32,10 +37,12 @@ public class ScimUserService {
     private final DirectorySubjectClaim subjects;
     private final ApplicationEventPublisher events;
     private final MemberNames memberNames;
+    private final OrganizationRegistry organizations;
 
     @Transactional
     public ScimUser create(ScimPrincipal p, ScimUser in) {
 
+        organizations.lockMembership(p.organizationId());
         String externalId = mapper.getExternalId(in);
         String email = mapper.getUserName(in);
 
@@ -61,7 +68,7 @@ public class ScimUserService {
                         .displayName(mapper.getDisplayName(in)).businessUnit(mapper.getBusinessUnit(in))
                         .department(mapper.getDepartment(in)).team(mapper.getTeam(in)).build());
         if (adopted.isPresent()) {
-            return mapper.toScim(adopted.get());
+            return mapper.toScim(in.switchedOff() ? switchOff(adopted.get()) : kept(adopted.get(), in));
         }
 
         if (email != null) {
@@ -72,13 +79,13 @@ public class ScimUserService {
 
         String scimId = UUID.randomUUID().toString();
 
-        UserAccount toSave = memberNames.named(
-                UserAccount.builder().organizationId(p.organizationId()).scimId(scimId).externalId(externalId)
-                        .email(email).active(true).arrival(UserArrival.SYNCED).businessUnit(mapper.getBusinessUnit(in))
-                        .department(mapper.getDepartment(in)).team(mapper.getTeam(in)).build(),
-                mapper.getDisplayName(in));
+        UserAccount toSave = memberNames.named(UserAccount.builder().organizationId(p.organizationId()).scimId(scimId)
+                .externalId(externalId).email(email).active(!in.switchedOff()).arrival(UserArrival.SYNCED)
+                .businessUnit(mapper.getBusinessUnit(in)).department(mapper.getDepartment(in)).team(mapper.getTeam(in))
+                .build(), mapper.getDisplayName(in));
 
         UserAccount saved = userStore.save(subjects.withSubject(p.organizationId(), toSave));
+        announceDecision(saved);
 
         return mapper.toScim(saved);
     }
@@ -111,44 +118,69 @@ public class ScimUserService {
     @Transactional
     public ScimUser replace(ScimPrincipal p, String scimId, ScimUser in) {
 
+        organizations.lockMembership(p.organizationId());
         UserAccount existing = userStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM user found: " + scimId));
 
-        boolean nowActive = mapper.getActive(in);
+        var nowActive = in.active() == null ? existing.active() : in.active();
 
         UserAccount updated = existing.toBuilder().receivedName(mapper.getDisplayName(in)).email(mapper.getUserName(in))
                 .externalId(mapper.getExternalId(in)).active(nowActive).businessUnit(mapper.getBusinessUnit(in))
                 .department(mapper.getDepartment(in)).team(mapper.getTeam(in)).build();
 
-        return mapper.toScim(directoryWrite(p, existing, updated));
+        return mapper.toScim(directoryWrite(p, new Change(existing, updated, in.active() != null)));
     }
 
     @Transactional
     public ScimUser patch(ScimPrincipal p, String scimId, ScimPatchRequest patch) {
 
+        organizations.lockMembership(p.organizationId());
         UserAccount existing = userStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM user found: " + scimId));
 
-        UserAccount.UserAccountBuilder builder = existing.toBuilder();
-
-        // RFC 7644 3.5.2.1: an add on a single-valued attribute replaces it, and Entra sends one for an attribute it
-        // has never sent before.
-        for (ScimPatchOperation op : patch.operations()) {
-            if ("replace".equalsIgnoreCase(op.op()) || "add".equalsIgnoreCase(op.op())) {
-                applyReplaceOp(builder, op.path(), op.value());
-            }
-        }
-
-        return mapper.toScim(directoryWrite(p, existing, builder.build()));
+        var changes = ScimUserPatch.of(patch);
+        return mapper
+                .toScim(directoryWrite(p, new Change(existing, changes.appliedTo(existing), changes.statesActive())));
     }
 
-    private UserAccount directoryWrite(ScimPrincipal p, UserAccount before, UserAccount account) {
+    private record Change(UserAccount before, UserAccount after, boolean statesActive) {
+    }
 
-        var named = memberNames.named(account, account.receivedName());
+    /** Only a push that says whether somebody is in decides it. */
+    private UserAccount directoryWrite(ScimPrincipal p, Change change) {
+
+        var named = memberNames.named(change.after(), change.after().receivedName());
         subjects.requireUnheld(p.organizationId(), named);
         var saved = userStore.save(subjects.withSubject(p.organizationId(), named));
-        announceIfDeactivated(before, saved);
+        announceIfDeactivated(change.before(), saved);
+        if (change.statesActive()) {
+            announceDecision(saved);
+        }
         return saved;
+    }
+
+    private UserAccount kept(UserAccount adopted, ScimUser in) {
+
+        if (in.active() != null) {
+            announceDecision(adopted);
+        }
+        return adopted;
+    }
+
+    private UserAccount switchOff(UserAccount account) {
+
+        var saved = userStore.save(account.toBuilder().active(false).build());
+        announceIfDeactivated(account, saved);
+        announceDecision(saved);
+        return saved;
+    }
+
+    private void announceDecision(UserAccount account) {
+
+        if (account.userId() != null) {
+            events.publishEvent(new DirectoryDecision(account.organizationId(), account.userId(),
+                    !Boolean.FALSE.equals(account.active())));
+        }
     }
 
     private void announceIfDeactivated(UserAccount before, UserAccount after) {
@@ -163,41 +195,14 @@ public class ScimUserService {
     @Transactional
     public void delete(ScimPrincipal p, String scimId) {
 
+        organizations.lockMembership(p.organizationId());
         UserAccount existing = userStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM user found: " + scimId));
 
-        announceIfDeactivated(existing, userStore.save(existing.toBuilder().active(false).build()));
+        switchOff(existing);
     }
 
     // --- private helpers ---
-
-    private void applyReplaceOp(UserAccount.UserAccountBuilder builder, String path, Object value) {
-
-        if ("active".equalsIgnoreCase(path)) {
-            // null value means no state change (RFC 7644 §3.5.2)
-            if (value != null) {
-                builder.active(toBoolean(value));
-            }
-        } else if ("displayName".equalsIgnoreCase(path)) {
-            builder.receivedName(value != null ? value.toString() : null);
-        } else if ("externalId".equalsIgnoreCase(path)) {
-            builder.externalId(value != null ? value.toString() : null);
-        } else {
-            applyEnterpriseOp(builder, path, value);
-        }
-    }
-
-    private void applyEnterpriseOp(UserAccount.UserAccountBuilder builder, String path, Object value) {
-
-        String str = value != null ? value.toString() : null;
-        if ((ENT + "organization").equalsIgnoreCase(path)) {
-            builder.businessUnit(str);
-        } else if ((ENT + "division").equalsIgnoreCase(path)) {
-            builder.department(str);
-        } else if ((ENT + "department").equalsIgnoreCase(path)) {
-            builder.team(str);
-        }
-    }
 
     private List<UserAccount> applyFilter(String organizationId, String filter) {
 
@@ -216,13 +221,5 @@ public class ScimUserService {
         }
 
         return List.of();
-    }
-
-    private boolean toBoolean(Object value) {
-
-        if (value instanceof Boolean b) {
-            return b;
-        }
-        return Boolean.parseBoolean(value != null ? value.toString() : "false");
     }
 }

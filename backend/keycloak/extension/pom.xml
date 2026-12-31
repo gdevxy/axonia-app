@@ -17,6 +17,8 @@
 		<keycloak.version>26.8.4</keycloak.version>
 		<!-- The image runs Red Hat OpenJDK 21. Java 26 bytecode would not load into it. -->
 		<maven.compiler.release>21</maven.compiler.release>
+		<!-- The one Keycloak brings and publishes its own metrics with. -->
+		<micrometer.version>1.17.1</micrometer.version>
 		<junit.version>6.0.3</junit.version>
 		<assertj.version>3.27.7</assertj.version>
 		<mockito.version>5.23.0</mockito.version>
@@ -40,6 +42,18 @@
 			<groupId>org.keycloak</groupId>
 			<artifactId>keycloak-services</artifactId>
 			<version>${keycloak.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.keycloak</groupId>
+			<artifactId>keycloak-saml-core</artifactId>
+			<version>${keycloak.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-core</artifactId>
+			<version>${micrometer.version}</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>

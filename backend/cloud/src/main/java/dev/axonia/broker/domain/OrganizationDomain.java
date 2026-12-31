@@ -14,10 +14,31 @@ import java.util.Map;
  * still accepted and stored verbatim on a provider, and route nobody.
  *
  * <p>
+ * {@code verified} says a DNS record proved the domain. The Keycloak extension reads it: such a domain covers every
+ * connection of the Organization, and any other domain only the connection it is bound to.
+ *
+ * <p>
  * Spelled as Keycloak's {@code OrganizationDomainRepresentation}, so it is written to the admin API and read back
  * unchanged.
  */
 public record OrganizationDomain(String name, boolean verified, String identityProviderAlias, boolean autoRedirect) {
+
+    /**
+     * What an Organization is given while it has no real domain: Keycloak requires one, and .invalid never resolves.
+     */
+    private static final String PLACEHOLDER_SUFFIX = ".hub.invalid";
+
+    public static OrganizationDomain placeholderOf(String organizationAlias) {
+        return unrouted(organizationAlias + PLACEHOLDER_SUFFIX, false);
+    }
+
+    public static boolean isPlaceholder(OrganizationDomain domain) {
+        return domain.name.endsWith(PLACEHOLDER_SUFFIX);
+    }
+
+    public OrganizationDomain verifiedAs(boolean proved) {
+        return new OrganizationDomain(name, proved, identityProviderAlias, autoRedirect);
+    }
 
     public static OrganizationDomain unrouted(String name, boolean verified) {
         return new OrganizationDomain(name, verified, null, false);

@@ -31,6 +31,9 @@ public interface MemberIdentityLinks {
      */
     List<String> federatedIdentitiesOf(String subject);
 
+    /** The same links, each with the name the identity provider keeps on it, null when it keeps none. */
+    List<MemberLink> linksOf(String subject);
+
     /**
      * Break the brokered link between {@code subject} and one identity provider, leaving the account itself untouched.
      *
@@ -38,4 +41,7 @@ public interface MemberIdentityLinks {
      * An alias the member is not linked on is a no-op, so undoing twice costs a round trip and changes nothing.
      */
     void unlink(String subject, String alias);
+
+    record MemberLink(String alias, String name) {
+    }
 }

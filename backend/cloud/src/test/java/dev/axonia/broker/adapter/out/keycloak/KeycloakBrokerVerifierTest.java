@@ -65,11 +65,11 @@ class KeycloakBrokerVerifierTest {
     private static final String MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","attribute.name":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","attribute.name":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","attribute.name":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"saml-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","attribute.name":"groups"}}
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","attribute.name":"groups"}}
             ]""";
 
     /**
@@ -991,11 +991,11 @@ class KeycloakBrokerVerifierTest {
     private static final String OIDC_MAPPERS_JSON = """
             [
              {"id":"m1","name":"email-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}},
              {"id":"m2","name":"display-name-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"FORCE","user.attribute":"displayName","claim":"name"}},
              {"id":"m3","name":"groups-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
-              "config":{"syncMode":"FORCE","user.attribute":"groups","claim":"groups"}},
+              "config":{"syncMode":"IMPORT","user.attribute":"groups","claim":"groups"}},
              {"id":"m4","name":"picture-importer","identityProviderMapper":"oidc-user-attribute-idp-mapper",
               "config":{"syncMode":"INHERIT","user.attribute":"picture","claim":"picture"}}
             ]""";

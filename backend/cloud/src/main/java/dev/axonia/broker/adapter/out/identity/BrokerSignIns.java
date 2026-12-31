@@ -5,8 +5,8 @@ import org.springframework.stereotype.Component;
 import dev.axonia.broker.api.AccountOwnership;
 import dev.axonia.broker.api.PlatformAccounts;
 import dev.axonia.broker.application.EntraTenantProof;
+import dev.axonia.broker.application.HubMemberships;
 import dev.axonia.broker.application.SuccessionRecorder;
-import dev.axonia.broker.application.WorkforceMemberships;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.spi.SignInObserver;
 import dev.axonia.organization.api.Organization;
@@ -35,11 +35,11 @@ import lombok.extern.slf4j.Slf4j;
  * nothing would be recorded nowhere axonia can see. For an account with no way in of the person's own, the memberships
  * decide: an enterprise's workforce has none, because their data is the enterprise's and leaves with it. So a sign-in
  * into a Community Hub records the account, and one into an enterprise erases a stray one when the person holds no
- * active hub membership. A token that names no Organization is decided by the memberships the identity provider holds,
- * read through {@link WorkforceMemberships}: recorded unless every membership is an enterprise's. Ownership is read
- * only where it can change that outcome. A failed read neither records nor erases. It is told after the profile is
- * provisioned, so a first sign-in already counts the membership it has just written. An unknown Organization, which
- * {@code OrganizationLifecycleFilter} has already refused, settles nothing.
+ * active hub membership. A token that names no Organization is recorded for somebody who belongs to a hub, read through
+ * {@link HubMemberships}, or who owns their account. Ownership is read only where it can change that outcome. A failed
+ * read neither records nor erases. It is told after the profile is provisioned, so a first sign-in already counts the
+ * membership it has just written. An unknown Organization, which {@code OrganizationLifecycleFilter} has already
+ * refused, settles nothing.
  *
  * <p>
  * The succession record and the account are the two whose failure is caught rather than raised: nothing the caller
@@ -64,7 +64,7 @@ public class BrokerSignIns implements SignInObserver {
     private final EntraTenantProof entraTenantProof;
     private final PlatformAccounts platformAccounts;
     private final OrganizationRegistry registry;
-    private final WorkforceMemberships memberships;
+    private final HubMemberships memberships;
     private final AccountOwnership ownership;
 
     /**
@@ -132,7 +132,7 @@ public class BrokerSignIns implements SignInObserver {
     private void settleAccount(IdentityClaims claims) {
 
         if (claims.organizationId() == null) {
-            if (!memberships.isEnterpriseWorkforceOnly(claims.userId()) || ownership.ownedByPerson(claims.userId())) {
+            if (memberships.belongsToAHub(claims.userId()) || ownership.ownedByPerson(claims.userId())) {
                 platformAccounts.recordSignIn(claims);
             }
             return;

@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import dev.axonia.access.api.spi.ClaimedGroupsPolicy;
 import dev.axonia.identity.api.DirectoryGroups;
 import dev.axonia.shared.api.security.CurrentToken;
 
@@ -29,6 +30,9 @@ class CurrentTokenCallerIdentityTest {
     @Mock
     private DirectoryGroups directoryGroups;
 
+    @Mock
+    private ClaimedGroupsPolicy policy;
+
     @AfterEach
     void clearContexts() {
 
@@ -43,7 +47,7 @@ class CurrentTokenCallerIdentityTest {
         authenticate("sub-1", List.of("member"));
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of("member")))
                 .thenReturn(List.of("member", "group-guid-1"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = sut.groups();
@@ -58,7 +62,7 @@ class CurrentTokenCallerIdentityTest {
         // given
         authenticate("sub-1", List.of());
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-1"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = sut.groups();
@@ -78,7 +82,7 @@ class CurrentTokenCallerIdentityTest {
         // given
         authenticateWithoutGroupsClaim();
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-2"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = sut.groups();
@@ -106,7 +110,7 @@ class CurrentTokenCallerIdentityTest {
         // given
         lenient().when(directoryGroups.groupKeysFor("acme", "u-1", List.of())).thenReturn(List.of("platform-admins"));
         authenticateWith(tokenBuilder("u-1").claim("org", "acme").claim("tokenId", 7L));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = sut.groups();
@@ -123,7 +127,7 @@ class CurrentTokenCallerIdentityTest {
         beginRequest();
         authenticate("sub-1", List.of());
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-1"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = List.of(sut.groups(), sut.groups(), sut.groups());
@@ -140,7 +144,7 @@ class CurrentTokenCallerIdentityTest {
         beginRequest();
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-of-one"));
         when(directoryGroups.groupKeysFor("acme", "sub-2", List.of())).thenReturn(List.of("group-of-two"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
         authenticate("sub-1", List.of());
         sut.groups();
 
@@ -159,7 +163,7 @@ class CurrentTokenCallerIdentityTest {
         beginRequest();
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("acme-group"));
         when(directoryGroups.groupKeysFor("globex", "sub-1", List.of())).thenReturn(List.of("globex-group"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
         authenticateWith(tokenBuilder("sub-1").claim("org", "acme").claim("groups", List.of()));
         sut.groups();
 
@@ -178,7 +182,7 @@ class CurrentTokenCallerIdentityTest {
         beginRequest();
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of("member"))).thenReturn(List.of("member"));
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of("owner"))).thenReturn(List.of("owner"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
         authenticate("sub-1", List.of("member"));
         sut.groups();
 
@@ -197,7 +201,7 @@ class CurrentTokenCallerIdentityTest {
         beginRequest();
         authenticate("sub-1", List.of());
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-1"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
         sut.groups();
 
         // when
@@ -215,7 +219,7 @@ class CurrentTokenCallerIdentityTest {
         // given - scheduled and async work runs with no request attributes bound
         authenticate("sub-1", List.of());
         when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-1"));
-        var sut = new CurrentTokenCallerIdentity(directoryGroups);
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of());
 
         // when
         var actual = List.of(sut.groups(), sut.groups());
@@ -223,6 +227,57 @@ class CurrentTokenCallerIdentityTest {
         // then
         assertThat(actual).allSatisfy(groups -> assertThat(groups).containsExactly("group-guid-1"));
         verify(directoryGroups, times(2)).groupKeysFor("acme", "sub-1", List.of());
+    }
+
+    @Test
+    void groups_aContributedPolicy_decidesWhichOfTheClaimCountsBeforeTheDirectoryIsAsked() {
+
+        // given
+        authenticate("sub-1", List.of("a:one", "b:two"));
+        when(directoryGroups.groupKeysFor("acme", "sub-1", List.of("one"))).thenReturn(List.of("one"));
+        ClaimedGroupsPolicy ofA = (organizationId, claimed) -> claimed.stream()
+                .filter(group -> "acme".equals(organizationId) && group.startsWith("a:"))
+                .map(group -> group.substring("a:".length())).toList();
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of(ofA));
+
+        // when
+        var actual = sut.groups();
+
+        // then
+        assertThat(actual).containsExactly("one");
+    }
+
+    @Test
+    void groups_nothingOfTheClaimCounts_supplementsFromTheSyncedDirectory() {
+
+        // given
+        authenticate("sub-1", List.of("b:two"));
+        when(directoryGroups.groupKeysFor("acme", "sub-1", List.of())).thenReturn(List.of("group-guid-1"));
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of((organizationId, claimed) -> List.of()));
+
+        // when
+        var actual = sut.groups();
+
+        // then
+        assertThat(actual).containsExactly("group-guid-1");
+    }
+
+    @Test
+    void groups_repeatedGateCallsWithinOneRequest_asksAPolicyOnce() {
+
+        // given
+        beginRequest();
+        authenticate("sub-1", List.of("a:one"));
+        when(directoryGroups.groupKeysFor("acme", "sub-1", List.of("one"))).thenReturn(List.of("one"));
+        when(policy.counting("acme", List.of("a:one"))).thenReturn(List.of("one"));
+        var sut = new CurrentTokenCallerIdentity(directoryGroups, List.of(policy));
+
+        // when
+        var actual = List.of(sut.groups(), sut.groups());
+
+        // then
+        assertThat(actual).allSatisfy(groups -> assertThat(groups).containsExactly("one"));
+        verify(policy, times(1)).counting("acme", List.of("a:one"));
     }
 
     private static void beginRequest() {

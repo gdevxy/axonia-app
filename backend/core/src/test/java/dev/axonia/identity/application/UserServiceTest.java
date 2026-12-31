@@ -26,6 +26,7 @@ import dev.axonia.identity.api.MembershipGate;
 import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.identity.api.spi.SignInProviderResolver;
 import dev.axonia.identity.application.port.out.UserStore;
+import dev.axonia.identity.domain.ArrivingProfile;
 import dev.axonia.identity.domain.UserAccount;
 import dev.axonia.identity.domain.UserAccountMother;
 import dev.axonia.identity.domain.UserTimeZoneRow;
@@ -95,6 +96,9 @@ class UserServiceTest {
     @Spy
     private EndedMemberships ended = FixedEndedMemberships.of(endedMemberships);
 
+    @Mock
+    private ArrivingProfiles arrivingProfiles;
+
     @InjectMocks
     private UserService sut;
 
@@ -103,6 +107,7 @@ class UserServiceTest {
 
         // Most tests here provision a user and never care about the exact instant; the few that do override this.
         lenient().when(clock.instant()).thenReturn(SEEN_AT);
+        lenient().when(arrivingProfiles.of(any(), any())).thenReturn(ArrivingProfile.NONE);
     }
 
     @Test
@@ -200,7 +205,7 @@ class UserServiceTest {
     void provision_neverLeaksTheClaimAvatarUrlIntoTheReturnedProfile() {
 
         // given - the token asserts an IdP-hosted picture, but this member already has a mirrored avatar.
-        // No findActiveSublessByEmail stub: a member who already has a row under this subject never reaches the
+        // No ArrivingProfiles stub: a member who already has a row under this subject never reaches the
         // sub-less lookup, and strict stubs would fail on one.
         when(userStore.findByOrganizationIdAndUserId("t1", "u1"))
                 .thenReturn(Optional.of(UserAccount.builder().organizationId("t1").userId("u1").displayName("Alex")
@@ -787,7 +792,8 @@ class UserServiceTest {
         var recordWithOverride = UserAccount.builder().id(1L).organizationId("t1").userId("existing-user")
                 .displayName("Alice").email("alice@example.com").active(true).avatarMediaKey("avatars/t1/mirrored.jpg")
                 .avatarOverrideKey("avatars/t1/own.jpg").build();
-        when(userStore.findActiveSublessByEmail("t1", "alice@example.com")).thenReturn(Optional.of(recordWithOverride));
+        when(arrivingProfiles.of(eq("t1"), any()))
+                .thenReturn(new ArrivingProfile(false, Optional.of(recordWithOverride)));
 
         var claims = IdentityClaims.builder().userId("new-sub-id").organizationId("t1").displayName("Alice")
                 .email("alice@example.com").build();
@@ -806,7 +812,8 @@ class UserServiceTest {
         var recordWithOverride = UserAccount.builder().id(1L).organizationId("t1").userId("existing-user")
                 .displayName("Alice").email("alice@example.com").active(true).createdAt(created)
                 .avatarMediaKey("avatars/t1/mirrored.jpg").avatarOverrideKey("avatars/t1/own.jpg").build();
-        when(userStore.findActiveSublessByEmail("t1", "alice@example.com")).thenReturn(Optional.of(recordWithOverride));
+        when(arrivingProfiles.of(eq("t1"), any()))
+                .thenReturn(new ArrivingProfile(false, Optional.of(recordWithOverride)));
 
         var claims = IdentityClaims.builder().userId("new-sub-id").organizationId("t1").displayName("Alice")
                 .email("alice@example.com").build();
@@ -864,5 +871,19 @@ class UserServiceTest {
         // then
         assertThat(actual).extracting(user -> user.memberStatus()).containsExactly(UserDirectory.MemberStatus.PRESENT,
                 UserDirectory.MemberStatus.DEACTIVATED);
+    }
+
+    @Test
+    void aFirstVisitOfSomebodyTheDirectorySwitchedOffWritesNothing() {
+
+        // given
+        when(arrivingProfiles.of("default", CLAIMS))
+                .thenReturn(new ArrivingProfile(true, Optional.of(UserAccount.builder().id(3L).active(false).build())));
+
+        // when / then
+        assertThatThrownBy(() -> sut.provision(CLAIMS)).isInstanceOf(ForbiddenException.class).extracting("code")
+                .isEqualTo("membership_ended");
+        verify(userStore, never()).upsert(any(), any());
+        verify(userStore, never()).attachSub(any(), any(), any());
     }
 }

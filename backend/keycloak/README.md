@@ -109,6 +109,7 @@ The dev realms (`axonia-dev-realm.json`, `customer-acme-realm.json`) are for `co
 
 Declared `false` in both realm files and asserted by `RealmEmailUniquenessTest` against the running test realm.
 Connection succession matches a member by address, so an address naming two people would let one member's arrival land on another's account.
+It finds only members whose address the earlier connection stored, so a member who signed in there before the domain was proven is not matched by address.
 The import is skip-if-exists, so the declaration does not reach a realm that already exists; `false` is also Keycloak's default.
 If that ever needs changing, it is a decision about succession, not a realm preference.
 
@@ -126,8 +127,72 @@ Keycloak's server SPI rather than against anything in this repository's own back
 separate: the SPI it implements only exists inside a running Keycloak process, and the backend
 application must never depend on it. Its providers today are two first-broker-login authenticators,
 `axonia-sibling-link` and `axonia-succession-link` - see `configure-first-broker-login.sh`'s header
-for what they do and why they run as authenticators rather than as backend code - and the
-`axonia-identity-cookie` cookie provider described under "Keycloak's own sign-in cookie" below.
+for what they do and why they run as authenticators rather than as backend code - the
+`axonia-identity-cookie` cookie provider described under "Keycloak's own sign-in cookie" below, and
+the connection import described next.
+
+### What a company connection writes onto an account
+
+An address asserted by a company connection is stored only when its domain is a proven domain of that connection's Organization.
+A domain proven by a DNS record counts for every connection of the Organization, and Keycloak shows it as `verified`.
+A domain vouched for by a directory sign-in counts for the connection that vouched for it, and Keycloak shows it as not verified and routed to that connection's provider.
+Otherwise the person signs in without an address on the account, and the account's username is the connection's alias and a digest of the upstream subject.
+The link between an account and its provider is named after the address the connection asserted last.
+The next sign-in after the domain is proven stores the address and adds the person to the connection's Organization at Keycloak.
+An address the account got from anywhere else stays as it is.
+When another account holds the address, and the earlier account has no other way in, no credential and the stamp of a new account, that earlier account is removed and the sign-in reaches Keycloak's confirmation page for the account that holds the address.
+Any other earlier account stays as it is and keeps its link.
+Keycloak then logs a warning that names the provider, and counts it in `axonia.keycloak.accounts.kept.apart`.
+A connection stamps an account it creates with the attribute `axonia.never-joined-an-organization`, and joining an Organization takes the stamp away for good.
+An account without the stamp is never removed, which includes every account from before the stamp existed.
+Nobody edits an address on Keycloak's own pages, and somebody arriving through an identity provider is asked for none.
+An account is linked to a provider by signing in through it, for Google and GitHub as for a company connection.
+The `idp_link` action does nothing, and neither the account API nor the older linking address offers a link.
+
+Each group a company connection asserts is stored in the `groups` user attribute as `alias:group`.
+A sign-in replaces the groups of its own connection, whichever of the connection's aliases stored them, and keeps every other connection's.
+The backend keeps the groups of the current Organization's connections and drops the alias, so a role binding names the plain group.
+
+The rules live in `dev.axonia.keycloak.assertion`.
+They take the place of Keycloak's own providers under the same ids: `oidc`, `saml`, `google` and `github`, the attribute importers of the first two, the `declarative-user-profile` provider and the `idp_link` required action.
+The `oidc` and `saml` providers apply the rules themselves, so they hold for a provider with no importer and for one whose importers are of an earlier version.
+No realm setting selects them, so the image alone brings them into force.
+
+The address and groups importers of a connection carry sync mode `IMPORT`.
+Verify names an importer that is set up differently, and saving the connection rewrites it.
+A connection's provider is created disabled and enabled once everything it needs is written.
+Verify names a provider that is disabled, and saving the connection's sign-in settings enables it.
+
+Deploy the Keycloak image before the backend.
+With the new image and an old backend, people sign in under the rules above, and the groups their company asserts count for nothing until the backend is there.
+With a new backend and an old image, people sign in under the old image's rules, and those groups count for nothing until the image is there and the person has signed in again.
+In either order a group counts from the first sign-in after both are deployed.
+
+#### Google and GitHub
+
+An address is taken over only when the provider states that it is verified.
+For Google that is `email_verified`.
+For GitHub it is the list at `/user/emails`: the address on the profile when it is verified there, else the primary one when that is verified, else none.
+When GitHub does not answer the list, the person signs in without an address and Keycloak logs a warning.
+An account without an address takes the verified one at a later sign-in, unless another account holds it.
+A new account is named `provider.id`, such as `github.583231`, and existing accounts keep their usernames, addresses and links.
+
+#### Which domains an Organization holds
+
+The claims and routes in the backend's database decide.
+A change marks its domains in `email_domain_settlement`, the backend writes them to Keycloak after the commit, and a sweep every five minutes repeats what is still marked.
+Settling removes a provider only when a write to a connection may have created it and was not committed.
+A domain on a Keycloak Organization without a claim in axonia is logged and left in place, and counts as proven for the connections of that Organization.
+The first run after V161 settles every claimed domain once, so a domain whose claim is not verified loses its routing then.
+This lists the domains Keycloak holds, to compare with the verified rows of `sso_email_domain_claim`:
+
+```sql
+SELECT o.alias AS organization, d.name AS domain, d.verified
+  FROM org_domain d
+  JOIN org o ON o.id = d.org_id
+ WHERE d.name NOT LIKE '%.hub.invalid'
+ ORDER BY 1, 2;
+```
 
 The Dockerfile builds it, in a `maven:3.9.16-eclipse-temurin-21` stage, and copies the resulting
 `axonia-keycloak-linking.jar` into `/opt/keycloak/providers/` before `kc.sh build` runs, so the image
@@ -312,12 +377,8 @@ Until a member of that directory then signs in, group discovery and avatar photo
 - **No social IdP secrets.** `google`/`github` client secrets are `${GOOGLE_AXONIA_CLIENT_ID}`-style
   placeholders resolved from the Keycloak process's environment at import time, exactly as
   `compose.yaml` already does for the dev realm.
-- **No `axonia-org-admins` group.** A realm group grants nothing on its own: it only names a value
-  in the `groups` token claim, and a backend `role_binding` is what turns that name into a
-  permission. The one binding that referenced this group (`GROUP axonia-org-admins -> Owner` on the
-  `default` organization) was removed when the baseline dropped the `default` organization, so the
-  group would be inert in production. It lives on only in `axonia-dev-realm.json`, where the dev seed
-  still binds it for local Tenant Owner. Enterprise administrators get their roles from per-Organization
+- **No group.** A group counts only in the Organization whose own connection asserted it, so a group of
+  the realm itself grants nothing. Enterprise administrators get their roles from per-Organization
   group bindings created at provisioning time (ADR-0012), not from a realm-shipped group.
 
   A deletion from a realm file needs an Admin API script exactly as much as an addition does, because

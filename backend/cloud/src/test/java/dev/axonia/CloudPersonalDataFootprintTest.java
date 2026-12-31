@@ -145,6 +145,8 @@ class CloudPersonalDataFootprintTest extends CloudFootprintTestSupport {
                 + "'ENTERPRISE', now(), now()) ON CONFLICT (id) DO NOTHING", Map.of("org", ORG));
         jdbc.update("INSERT INTO organization_departure (organization_id, subject, reason, departed_at) VALUES "
                 + "(:org, 'layer3-user', 'LEFT', now())", Map.of("org", ORG));
+        jdbc.update("INSERT INTO organization_return (organization_id, subject, returned_at) VALUES "
+                + "(:org, 'layer3-user', now())", Map.of("org", ORG));
         jdbc.update("INSERT INTO person_ring (subject, ring, created_at, updated_at) VALUES ('layer3-user', 'GOLD', "
                 + "now(), now())", Map.of());
         seedStanding();

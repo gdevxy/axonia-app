@@ -3,6 +3,7 @@ package dev.axonia.communication.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,8 @@ import dev.axonia.communication.api.MessageType;
 import dev.axonia.communication.api.SuppressionReason;
 import dev.axonia.communication.api.spi.ChatDestinationsPort;
 import dev.axonia.communication.api.spi.RecipientDirectory;
+import dev.axonia.communication.api.spi.RecipientDirectory.Presence;
+import dev.axonia.communication.api.spi.RecipientDirectory.Recipient;
 import dev.axonia.communication.application.port.out.MailBatch;
 import dev.axonia.communication.domain.OutboxDelivery;
 import dev.axonia.shared.configuration.PublicUrlProperties;
@@ -32,9 +35,10 @@ import static org.mockito.Mockito.when;
 
 /**
  * The in-app half of {@link OutboxRowProcessor#process}: an {@code IN_APP} row has no transport at all, so
- * {@code process} is the whole send - it marks the row {@code SENT} directly, resolving no address, composing no mail,
- * and handing nothing to {@link MailBatch}. This is the branch that closes this hazard: before it, an {@code IN_APP}
- * row fell through to the mail path unrecognized and would have been emailed alongside its real {@code EMAIL} sibling.
+ * {@code process} is the whole send - it marks the row {@code SENT} once its reader is in, needing no address,
+ * composing no mail, and handing nothing to {@link MailBatch}. This is the branch that closes this hazard: before it,
+ * an {@code IN_APP} row fell through to the mail path unrecognized and would have been emailed alongside its real
+ * {@code EMAIL} sibling.
  */
 @ExtendWith(MockitoExtension.class)
 class OutboxRowProcessorInAppTest {
@@ -78,15 +82,33 @@ class OutboxRowProcessorInAppTest {
     }
 
     @Test
-    void anInAppRowIsMarkedSentWithoutResolvingAnAddress() {
+    void anInAppRowIsMarkedSentWithoutAnAddress() {
 
         when(gate.admit(any())).thenReturn(Optional.empty());
+        givenRecipient(Presence.PRESENT);
 
         processor.process(inAppRow(), batch);
 
         verify(outbox).markSent(7L, "acme", NOW);
-        verifyNoInteractions(recipientDirectory);
         verifyNoInteractions(batch);
+    }
+
+    @Test
+    void somebodyWhoIsOutGetsNoEntry() {
+
+        when(gate.admit(any())).thenReturn(Optional.empty());
+        givenRecipient(Presence.DEACTIVATED);
+
+        processor.process(inAppRow(), batch);
+
+        verify(outbox).markSuppressed(7L, "acme", "NOT_A_MEMBER", NOW);
+        verify(outbox, never()).markSent(anyLong(), anyString(), any());
+    }
+
+    private void givenRecipient(Presence presence) {
+
+        when(recipientDirectory.recipientsOf(ORG, List.of("user-1")))
+                .thenReturn(List.of(new Recipient("user-1", "Ada", null, presence, null)));
     }
 
     @Test

@@ -21,6 +21,7 @@ import dev.axonia.broker.adapter.out.persistence.SsoConnectionEntity;
 import dev.axonia.broker.adapter.out.persistence.SsoConnectionEntityMother;
 import dev.axonia.broker.adapter.out.persistence.SsoConnectionRepository;
 import dev.axonia.broker.application.port.out.TxtRecords;
+import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.error.ValidationException;
@@ -28,6 +29,10 @@ import dev.axonia.shared.api.error.ValidationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * Runs against the real table so the two constraints that carry the security guarantee are exercised rather than
@@ -51,6 +56,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
     @Autowired
     private SsoConnectionRepository connections;
 
+    private final EmailDomainRelease release = mock(EmailDomainRelease.class);
     private final FakeTxtRecords dns = new FakeTxtRecords();
 
     private EmailDomainClaims claims;
@@ -118,7 +124,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
 
         // then
         assertThat(verified).isFalse();
-        assertThat(claims.verifiedDomainsOf("acme")).isEmpty();
+        assertThat(claims.provedDomainsOf("acme")).isEmpty();
     }
 
     @Test
@@ -160,7 +166,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
 
         // then
         assertThat(verified).isFalse();
-        assertThat(claims.verifiedDomainsOf("acme")).isEmpty();
+        assertThat(claims.provedDomainsOf("acme")).isEmpty();
     }
 
     @Test
@@ -186,7 +192,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
 
         // then
         assertThat(verified).isTrue();
-        assertThat(claims.verifiedDomainsOf("acme")).containsExactly("acme.example");
+        assertThat(claims.provedDomainsOf("acme")).extracting(ProvedDomain::name).containsExactly("acme.example");
         assertThat(claims.claimsOf("acme")).extracting(EmailDomainClaim::verifiedAt).containsExactly(NOW);
     }
 
@@ -199,7 +205,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
         claims.verify("acme", "acme.example");
 
         // then
-        assertThat(claims.verifiedDomainsOf("globex")).isEmpty();
+        assertThat(claims.provedDomainsOf("globex")).isEmpty();
     }
 
     @Test
@@ -215,7 +221,7 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
 
         // then
         assertThat(verified).isFalse();
-        assertThat(claims.verifiedDomainsOf("globex")).isEmpty();
+        assertThat(claims.provedDomainsOf("globex")).isEmpty();
     }
 
     @Test
@@ -300,8 +306,9 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
         claims.revoke("acme", "acme.example");
 
         // then
-        assertThat(claims.verifiedDomainsOf("acme")).isEmpty();
+        assertThat(claims.provedDomainsOf("acme")).isEmpty();
         assertThat(claims.claimsOf("acme")).isEmpty();
+        verify(release).free("acme", List.of("acme.example"));
     }
 
     @Test
@@ -333,13 +340,15 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
         vouching.verifyViaDirectory("acme", "contoso.onmicrosoft.com");
         publishProofFor("acme", "acme.example");
         claims.verify("acme", "acme.example");
-        assertThat(claims.verifiedDomainsOf("acme")).containsExactly("acme.example", "contoso.onmicrosoft.com");
+        assertThat(claims.provedDomainsOf("acme")).extracting(ProvedDomain::name).containsExactly("acme.example",
+                "contoso.onmicrosoft.com");
 
         // when
         claims.revokeVouchedBy("acme", voucher.getId());
+        verify(release).free("acme", List.of("contoso.onmicrosoft.com"));
 
         // then - the vouched domain is unproved, and the DNS-proved one is left exactly alone
-        assertThat(claims.verifiedDomainsOf("acme")).containsExactly("acme.example");
+        assertThat(claims.provedDomainsOf("acme")).extracting(ProvedDomain::name).containsExactly("acme.example");
         assertThat(repository.findByOrganizationIdAndVouchedByConnectionId("acme", voucher.getId())).isEmpty();
         assertThat(claims.claimsOf("acme")).extracting(EmailDomainClaim::domain, EmailDomainClaim::proofMethod)
                 .containsExactly(tuple("acme.example", "DNS_TXT"), tuple("contoso.onmicrosoft.com", null));
@@ -363,7 +372,16 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
                 .containsExactly(claim.recordValue());
         // and proving it again through the same connection puts it back
         assertThat(vouching.verifyViaDirectory("acme", "contoso.onmicrosoft.com")).isTrue();
-        assertThat(claims.verifiedDomainsOf("acme")).containsExactly("contoso.onmicrosoft.com");
+        assertThat(claims.provedDomainsOf("acme")).extracting(ProvedDomain::name)
+                .containsExactly("contoso.onmicrosoft.com");
+    }
+
+    @Test
+    void aConnectionThatVouchedForNothingFreesNothing() {
+
+        claims.revokeVouchedBy("acme", 1L);
+
+        verify(release, never()).free(any(), any());
     }
 
     /** An Entra connection whose directory has been proved by a real sign-in, which is what a vouching rests on. */
@@ -376,9 +394,9 @@ class EmailDomainClaimsTest extends BrokerJdbcTestSupport {
     /** Microsoft placing every domain it is asked about in {@code tenant}, or in no directory at all when empty. */
     private EmailDomainClaims claimsWhereMicrosoftPlacesEveryDomainIn(Optional<String> tenant) {
 
-        var proof = new EmailDomainProof(emailDomainClaimStore, Clock.fixed(NOW, ZoneOffset.UTC));
+        var proof = new EmailDomainProof(emailDomainClaimStore, release, Clock.fixed(NOW, ZoneOffset.UTC));
         return new EmailDomainClaims(emailDomainClaimStore, dns, proof,
-                new DirectoryDomainProof(ssoConnectionStore, domain -> tenant, proof));
+                new DirectoryDomainProof(ssoConnectionStore, domain -> tenant, proof), release);
     }
 
     /** 254 characters of otherwise well-formed labels: one past what the column and DNS itself hold. */

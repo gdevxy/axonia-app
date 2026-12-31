@@ -34,9 +34,18 @@ public class DeparturePersonalDataExporter implements PersonalDataExporter {
 
     private ExportFragment departuresIn(ExportScope.InOrganization scope) {
 
-        var table = DeparturePersonalDataFootprint.ORGANIZATION_DEPARTURE;
+        return new ExportFragment(FILE,
+                Map.of(DeparturePersonalDataFootprint.ORGANIZATION_DEPARTURE,
+                        rowsOf(DeparturePersonalDataFootprint.ORGANIZATION_DEPARTURE, scope),
+                        DeparturePersonalDataFootprint.ORGANIZATION_RETURN,
+                        rowsOf(DeparturePersonalDataFootprint.ORGANIZATION_RETURN, scope)),
+                List.of());
+    }
+
+    private List<Map<String, Object>> rowsOf(String table, ExportScope.InOrganization scope) {
+
         var query = ExportQueries.byOrganizationAndUser(footprint.table(table), DeparturePersonalDataFootprint.SUBJECT,
                 scope);
-        return new ExportFragment(FILE, Map.of(table, jdbc.queryForList(query.sql(), query.params())), List.of());
+        return jdbc.queryForList(query.sql(), query.params());
     }
 }

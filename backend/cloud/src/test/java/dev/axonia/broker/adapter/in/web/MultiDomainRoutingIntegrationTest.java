@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.htmlunit.WebClient;
@@ -21,29 +22,42 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 
 import dev.axonia.SharedKeycloak;
 import dev.axonia.access.api.AuthorizationGate;
 import dev.axonia.broker.application.CreateSsoConnectionRequest;
+import dev.axonia.broker.application.EmailDomainClaims;
+import dev.axonia.broker.application.EmailDomainRelease;
 import dev.axonia.broker.application.SsoConnectionService;
 import dev.axonia.broker.application.UpdateConnectionDetailsRequest;
+import dev.axonia.broker.application.UpdateSsoConnectionRequest;
 import dev.axonia.broker.application.port.out.IdentityBrokerAdmin;
+import dev.axonia.broker.domain.SsoConnectionHealth;
 import dev.axonia.broker.domain.SsoProtocol;
 import dev.axonia.broker.domain.SsoProviderConfig;
 import dev.axonia.identity.api.ClaimsReader;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.IdpProvider;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -105,7 +119,20 @@ public class MultiDomainRoutingIntegrationTest {
     private SsoConnectionService connections;
 
     @Autowired
+    private EmailDomainClaims claims;
+
+    @Autowired
+    private EmailDomainRelease release;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
+
+    @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    @Qualifier("keycloakAdminRestClient")
+    private RestClient keycloak;
 
     /** The caller. Nothing under test reads the JWT, and booting a servlet chain to mint one would prove nothing. */
     @MockitoBean
@@ -114,7 +141,8 @@ public class MultiDomainRoutingIntegrationTest {
     @MockitoBean
     private AuthorizationGate gate;
 
-    private final List<Long> created = new ArrayList<>();
+    private final List<Created> created = new ArrayList<>();
+    private final List<String> leftInTheRealm = new ArrayList<>();
 
     private String organizationId;
     private String first;
@@ -227,9 +255,275 @@ public class MultiDomainRoutingIntegrationTest {
         assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
     }
 
+    @Test
+    void aWithdrawnDomainIsRoutedByTheNextOrganizationThatProvesIt() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first, second));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+
+        OrganizationScope.runAs(organizationId, () -> claims.revoke(organizationId, first));
+
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+        actAsAnotherOrganization();
+        proveDomain(first);
+        createConnection("Contoso SAML", IDP_TWO, List.of(first));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_TWO);
+    }
+
+    @Test
+    void aWithdrawalKeycloakMissedIsSettledLater() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first, second));
+        jdbc.update("DELETE FROM sso_email_domain_claim WHERE organization_id = ? AND domain = ?", organizationId,
+                first);
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+
+        settle(first);
+
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+    }
+
+    @Test
+    void aRoutedDomainKeycloakLostIsBoundAgain() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        var claimed = jdbc.update("UPDATE sso_email_domain_claim SET verified_at = NULL WHERE organization_id = ?",
+                organizationId);
+        settle(first);
+        assertThat(claimed).isPositive();
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+
+        jdbc.update("UPDATE sso_email_domain_claim SET verified_at = now() WHERE organization_id = ?", organizationId);
+        settle(first);
+
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+    }
+
+    @Test
+    void aConnectionThatIsNotCommittedLeavesNoProviderAndNoRoute() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(second));
+        var request = new CreateSsoConnectionRequest(SsoProtocol.SAML, "Undone SAML", List.of(first),
+                IdpProvider.GENERIC_SAML, null, new SsoProviderConfig(null, metadataFor(IDP_TWO)));
+        var alias = OrganizationScope.runAs(organizationId,
+                () -> new TransactionTemplate(transactions).execute(undone -> {
+                    undone.setRollbackOnly();
+                    return connections.create(request).keycloakIdpAlias();
+                }));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_TWO);
+        assertThat(isDue()).isTrue();
+        var unknown = unknownProviderWithAMember();
+
+        OrganizationScope.runAs(organizationId, () -> release.settle(organizationId));
+
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+        assertThat(isDue()).isFalse();
+        assertThatThrownBy(() -> keycloak.get().uri("/admin/realms/" + REALM + "/identity-provider/instances/" + alias)
+                .retrieve().toBodilessEntity()).isInstanceOf(HttpClientErrorException.NotFound.class);
+        assertThat(linksOf(unknown)).containsExactly(unknown.alias());
+    }
+
+    @Test
+    void settlingADomainLeavesAProviderNobodyKnowsAndItsLinksInPlace() {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        var unknown = unknownProviderWithAMember();
+
+        settle(first);
+
+        assertThat(linksOf(unknown)).containsExactly(unknown.alias());
+    }
+
+    private record Unknown(String alias, String member) {
+    }
+
+    /** A copy of the connection's provider under a marker no connection has, and somebody who signs in through it. */
+    private Unknown unknownProviderWithAMember() {
+
+        var realm = "/admin/realms/" + REALM;
+        var providers = realm + "/identity-provider/instances/";
+        var alias = organizationId + "-unknown";
+        var copy = (ObjectNode) keycloak.get().uri(providers + aliasOf(created.getLast())).retrieve()
+                .body(JsonNode.class);
+        copy.remove("internalId");
+        copy.remove("organizationLinks");
+        ((ObjectNode) copy.put("alias", alias).get("config")).put("axonia.connection", alias);
+        post(realm + "/identity-provider/instances", copy);
+        leftInTheRealm.add(providers + alias);
+        var organization = keycloak.get().uri(realm + "/organizations?search=" + organizationId + "&exact=true")
+                .retrieve().body(JsonNode.class).get(0).get("id").asString();
+        post(realm + "/organizations/" + organization + "/identity-providers", "\"" + alias + "\"");
+        var member = post(realm + "/users", Map.of("username", alias, "enabled", true));
+        leftInTheRealm.add(realm + "/users/" + member);
+        post(realm + "/users/" + member + "/federated-identity/" + alias, Map.of("userId", "erin", "userName", "erin"));
+        return new Unknown(alias, member);
+    }
+
+    /** The id of what was made. */
+    private String post(String path, Object body) {
+
+        var made = keycloak.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(body).retrieve()
+                .toBodilessEntity().getHeaders().getLocation();
+        return made == null ? null : made.getPath().substring(made.getPath().lastIndexOf('/') + 1);
+    }
+
+    private List<String> linksOf(Unknown unknown) {
+
+        return keycloak.get().uri("/admin/realms/" + REALM + "/users/" + unknown.member() + "/federated-identity")
+                .retrieve().body(JsonNode.class).valueStream().map(link -> link.get("identityProvider").asString())
+                .toList();
+    }
+
+    private boolean isDue() {
+        return OrganizationScope.runAs(organizationId, () -> release.isDue(organizationId));
+    }
+
+    private void settle(String domain) {
+
+        jdbc.update("INSERT INTO email_domain_settlement (organization_id, domain, due_at) VALUES (?, ?, now())",
+                organizationId, domain);
+        OrganizationScope.runAs(organizationId, () -> release.settle(organizationId));
+    }
+
+    @Test
+    void aWithdrawnDomainProvedAgainIsRoutedAgain() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first, second));
+        OrganizationScope.runAs(organizationId, () -> claims.revoke(organizationId, second));
+        assertThat(land("sam@" + second)).isEqualTo(NOT_ROUTED);
+
+        proveDomain(second);
+        renameAndDeclare("Acme SAML", List.of(first, second));
+
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+    }
+
+    @Test
+    void aDomainADeletedConnectionVouchedForIsRoutedByTheNextOrganizationThatProvesIt() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of());
+        vouchFor(first, created.getLast().id());
+        renameAndDeclare("Acme SAML", List.of(first));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+
+        delete(created.removeLast());
+
+        actAsAnotherOrganization();
+        proveDomain(first);
+        createConnection("Contoso SAML", IDP_TWO, List.of(first));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_TWO);
+    }
+
+    @Test
+    void aDomainADirectoryVouchedForIsRoutedByItsOwnConnectionOnly() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of());
+        vouchFor(first, created.getLast().id());
+
+        createConnection("Contoso SAML", IDP_TWO, List.of(first));
+
+        assertThat(land("erin@" + first)).isEqualTo(NOT_ROUTED);
+    }
+
+    @Test
+    void aConnectionWhoseImporterIsOutdatedIsReportedAndRepairedByTheNextSave() {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        var alias = aliasOf(created.getLast());
+        outdate(alias, "email-importer");
+
+        assertThat(verified()).isEqualTo(SsoConnectionHealth.UNHEALTHY);
+
+        renameAndDeclare("Acme SAML", List.of(first, second));
+
+        assertThat(verified()).isEqualTo(SsoConnectionHealth.HEALTHY);
+    }
+
+    @Test
+    void aDisabledProviderIsReportedAndEnabledBySavingItsSettings() {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first));
+        disable(aliasOf(created.getLast()));
+
+        assertThat(verified()).isEqualTo(SsoConnectionHealth.UNHEALTHY);
+
+        var settings = new UpdateSsoConnectionRequest("Acme SAML", List.of(first), IdpProvider.GENERIC_SAML, null,
+                new SsoProviderConfig(null, metadataFor(IDP_ONE)));
+        OrganizationScope.runAs(organizationId, () -> connections.update(created.getLast().id(), settings));
+
+        assertThat(verified()).isEqualTo(SsoConnectionHealth.HEALTHY);
+    }
+
+    @Test
+    void aConnectionNamedLikeADeletedOneTakesAnAliasOfItsOwn() {
+
+        createConnection("Acme SAML", IDP_ONE, List.of());
+        var deleted = created.removeLast();
+        var before = aliasOf(deleted);
+        delete(deleted);
+
+        createConnection("Acme SAML", IDP_ONE, List.of());
+
+        assertThat(aliasOf(created.getLast())).isNotEqualTo(before);
+    }
+
+    private void actAsAnotherOrganization() {
+
+        organizationId = organizationId + "next";
+        when(claimsReader.read()).thenReturn(IdentityClaims.builder().userId("admin-next")
+                .organizationId(organizationId).displayName("Bea Min").email("bea@" + second).build());
+    }
+
+    private void vouchFor(String domain, Long connectionId) {
+        jdbc.update(
+                "UPDATE sso_email_domain_claim SET proof_method = 'MICROSOFT_DIRECTORY', "
+                        + "vouched_by_connection_id = ? WHERE organization_id = ? AND domain = ?",
+                connectionId, organizationId, domain);
+    }
+
+    private String aliasOf(Created connection) {
+        return OrganizationScope.runAs(connection.organizationId(), () -> connections.one(connection.id()))
+                .keycloakIdpAlias();
+    }
+
+    private SsoConnectionHealth verified() {
+        return OrganizationScope.runAs(organizationId, () -> connections.verify(created.getLast().id())).health();
+    }
+
+    private void disable(String alias) {
+
+        var path = "/admin/realms/" + REALM + "/identity-provider/instances/" + alias;
+        var stored = (ObjectNode) keycloak.get().uri(path).retrieve().body(JsonNode.class);
+        stored.put("enabled", false);
+        keycloak.put().uri(path).contentType(MediaType.APPLICATION_JSON).body(stored).retrieve().toBodilessEntity();
+    }
+
+    private void outdate(String alias, String importer) {
+
+        var path = "/admin/realms/" + REALM + "/identity-provider/instances/" + alias + "/mappers";
+        var stored = keycloak.get().uri(path).retrieve().body(JsonNode.class).valueStream()
+                .filter(mapper -> importer.equals(mapper.get("name").asString())).findFirst().orElseThrow();
+        ((ObjectNode) stored.get("config")).put("syncMode", "FORCE");
+        keycloak.put().uri(path + "/" + stored.get("id").asString()).contentType(MediaType.APPLICATION_JSON)
+                .body(stored).retrieve().toBodilessEntity();
+    }
+
+    private void delete(Created connection) {
+
+        when(claimsReader.read()).thenReturn(IdentityClaims.builder().userId("admin").displayName("Ada Min")
+                .organizationId(connection.organizationId()).email("ada@" + second).build());
+        OrganizationScope.runAs(connection.organizationId(), () -> connections.delete(connection.id()));
+    }
+
+    private record Created(String organizationId, Long id) {
+    }
+
     private void renameAndDeclare(String displayName, List<String> domains) {
 
-        var id = created.getLast();
+        var id = created.getLast().id();
         OrganizationScope.runAs(organizationId,
                 () -> connections.updateDetails(id, new UpdateConnectionDetailsRequest(displayName, domains)));
     }
@@ -242,7 +536,8 @@ public class MultiDomainRoutingIntegrationTest {
 
         var request = new CreateSsoConnectionRequest(SsoProtocol.SAML, displayName, domains, IdpProvider.GENERIC_SAML,
                 null, new SsoProviderConfig(null, metadataFor(ssoUrl)));
-        created.add(OrganizationScope.runAs(organizationId, () -> connections.create(request)).id());
+        created.add(new Created(organizationId,
+                OrganizationScope.runAs(organizationId, () -> connections.create(request)).id()));
     }
 
     /**
@@ -252,8 +547,10 @@ public class MultiDomainRoutingIntegrationTest {
     @AfterEach
     void removeTheProvidersFromTheSharedRealm() {
 
-        created.forEach(id -> OrganizationScope.runAs(organizationId, () -> connections.delete(id)));
+        created.forEach(this::delete);
         created.clear();
+        leftInTheRealm.forEach(path -> keycloak.delete().uri(path).retrieve().toBodilessEntity());
+        leftInTheRealm.clear();
     }
 
     /**

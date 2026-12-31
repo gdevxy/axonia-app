@@ -6,8 +6,9 @@ import java.util.List;
  * Why an outbox row was never sent. {@link #NO_ADDRESS} is {@code OutboxRowProcessor}'s, for a row {@code DeliveryGate}
  * admitted but for which {@code identity} resolved no usable address, and {@link #EXPANDED} marks a chat placeholder
  * that fanned out; {@link #NO_DESTINATION} is written by both, by {@code OutboxRowProcessor} for a placeholder that
- * found no destination to fan out to; every other reason is {@code DeliveryGate}'s own. Recorded on the row rather than
- * deleting it, which doubles as the answer to "why did I not get this".
+ * found no destination to fan out to; {@link #NOT_A_MEMBER} is written by both as well, by {@code OutboxRowProcessor}
+ * for somebody who is out of the Organization altogether; every other reason is {@code DeliveryGate}'s own. Recorded on
+ * the row rather than deleting it, which doubles as the answer to "why did I not get this".
  *
  * <p>
  * {@link #UNREACHABLE} names the two a sender reads as "could not be reached": nobody chose them, and no setting a

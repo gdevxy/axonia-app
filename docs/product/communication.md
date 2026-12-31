@@ -74,6 +74,8 @@ Mail leaves and is gone; the record is what a member has left when it does.
   A mail meets one check before them: is there a mail server to send it through at all.
   The middle two questions are the same question asked of different things depending on the message type - a community for a session's message, the organization itself for its roundup - and the fourth follows suit: still a member of the community, or still present in the organization's directory.
   Every check runs at the moment a delivery is about to leave, not when it was queued, so a preference changed in between is always honoured.
+- **A recipient who is in the organization** - what every delivery to a person asks last, mail and entry alike.
+  Somebody whose membership has ended or whose profile is inactive receives neither, and messages queued once they are back reach them again.
 - **Suppression** - a queued delivery that governance stopped, kept on record with the reason rather than deleted, so "why didn't I get this" always has an answer.
   It is decided one recipient at a time, so one person's opt-out holds back their copy alone and everybody else on the same message still hears about it.
 - **A member's notification preference** - a per-message-type choice about **mail**: whether that kind of message arrives in their inbox, or only in their panel.

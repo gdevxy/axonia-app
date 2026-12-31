@@ -24,19 +24,21 @@ import dev.axonia.broker.domain.OrganizationDomain;
  *            every domain the Organization should carry once this write lands, across all of its connections. Empty
  *            leaves the Organization's current domains in place: the reconciler never blanks a domain list that other
  *            connections may be routing by
+ * @param provedByRecord
+ *            the domains among them that a DNS record proves, which Keycloak keeps as verified
  * @param aliasByDomain
  *            this connection's routes, domain to the alias that serves it
  * @param connectionAliases
  *            every alias this connection holds, writes or is giving up - the bindings it may clear
  */
-public record OrganizationRouting(List<String> domains, Map<String, String> aliasByDomain,
+public record OrganizationRouting(List<String> domains, Set<String> provedByRecord, Map<String, String> aliasByDomain,
         Set<String> connectionAliases) {
 
-    public static OrganizationRouting of(List<String> domains, List<BrokerRoute> routes,
+    public static OrganizationRouting of(List<String> domains, Set<String> provedByRecord, List<BrokerRoute> routes,
             Set<String> connectionAliases) {
         var aliasByDomain = new LinkedHashMap<String, String>();
         routes.forEach(route -> aliasByDomain.putIfAbsent(route.domain(), route.alias()));
-        return new OrganizationRouting(domains, aliasByDomain, connectionAliases);
+        return new OrganizationRouting(domains, provedByRecord, aliasByDomain, connectionAliases);
     }
 
     /** The domains the Organization should carry, given the ones it carries now. */
@@ -48,14 +50,14 @@ public record OrganizationRouting(List<String> domains, Map<String, String> alia
     }
 
     private OrganizationDomain desired(String name, OrganizationDomain held) {
-        var verified = held != null && held.verified();
+        var verified = provedByRecord.contains(name);
         var alias = aliasByDomain.get(name);
         if (alias != null) {
             return OrganizationDomain.unrouted(name, verified).routedTo(alias);
         }
         if (held != null && held.identityProviderAlias() != null
                 && !connectionAliases.contains(held.identityProviderAlias())) {
-            return held;
+            return held.verifiedAs(verified);
         }
         return OrganizationDomain.unrouted(name, verified);
     }

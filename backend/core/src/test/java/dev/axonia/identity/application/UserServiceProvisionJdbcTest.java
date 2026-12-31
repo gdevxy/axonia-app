@@ -3,6 +3,7 @@ package dev.axonia.identity.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,8 @@ class UserServiceProvisionJdbcTest extends CoreJdbcTestSupport {
         userService = new UserService(userStore, FixedNamePatterns.none(), mock(ClaimsReader.class),
                 mock(AvatarSyncService.class), mock(SignInProviderResolver.class),
                 new UsageCounters(new SimpleMeterRegistry()), new MediaLinks("https://media.example.test"),
-                Clock.fixed(SEEN_AT, ZoneOffset.UTC), mock(MembershipGate.class), FixedEndedMemberships.none());
+                Clock.fixed(SEEN_AT, ZoneOffset.UTC), mock(MembershipGate.class), FixedEndedMemberships.none(),
+                new ArrivingProfiles(userStore, (organizationId, subject) -> List.of()));
     }
 
     /**
@@ -97,7 +99,8 @@ class UserServiceProvisionJdbcTest extends CoreJdbcTestSupport {
         var service = new UserService(userStore, FixedNamePatterns.declaring(ORG, "{family}, {given}-NORTHWIND"),
                 mock(ClaimsReader.class), mock(AvatarSyncService.class), mock(SignInProviderResolver.class),
                 new UsageCounters(new SimpleMeterRegistry()), new MediaLinks("https://media.example.test"),
-                Clock.fixed(SEEN_AT, ZoneOffset.UTC), mock(MembershipGate.class), FixedEndedMemberships.none());
+                Clock.fixed(SEEN_AT, ZoneOffset.UTC), mock(MembershipGate.class), FixedEndedMemberships.none(),
+                new ArrivingProfiles(userStore, (organizationId, subject) -> List.of()));
 
         var user = service.provision(IdentityClaims.builder().organizationId(ORG).userId("sub-jonathan")
                 .displayName("Example, Jonathan-NORTHWIND").email("j.example@acme.test").build());

@@ -1,6 +1,7 @@
 package dev.axonia.broker.adapter.out.keycloak;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -11,6 +12,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse;
 import org.springframework.web.client.RestClientResponseException;
+
+import dev.axonia.shared.api.error.ConflictException;
 
 /**
  * The one rule every read of an identity provider by alias follows: a 404 is absence, a 2xx is the stored
@@ -59,5 +62,18 @@ final class KeycloakIdentityProviders {
         return status.is5xxServerError()
                 ? HttpServerErrorException.create(status, response.getStatusText(), response.getHeaders(), body, null)
                 : HttpClientErrorException.create(status, response.getStatusText(), response.getHeaders(), body, null);
+    }
+
+    /**
+     * A provider is a connection's own when its rows name the alias, or when the provider carries the connection's
+     * marker: a domain that lost its row keeps the provider the connection made for it.
+     */
+    static void requireOwned(Map<String, Object> provider, String alias, String baseAlias, List<String> owned) {
+        var marked = provider.get("config") instanceof Map<?, ?> config
+                && baseAlias.equals(config.get(KeycloakIdentityBrokerAdapter.CONNECTION_KEY));
+        if (!marked && !owned.contains(alias)) {
+            throw new ConflictException("sso_alias_in_use",
+                    "The identity provider alias " + alias + " is already in use.");
+        }
     }
 }

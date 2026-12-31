@@ -141,16 +141,6 @@ class ScimUserMapperTest {
     }
 
     @Test
-    void getActive_returnsScimUserActive() {
-
-        // when
-        ScimUser scimUser = mapper.toScim(sampleUser());
-
-        // then
-        assertThat(mapper.getActive(scimUser)).isTrue();
-    }
-
-    @Test
     void getExternalId_returnsScimUserExternalId() {
 
         // when

@@ -1,5 +1,8 @@
 package dev.axonia.identity.api;
 
+import java.util.Collection;
+import java.util.Set;
+
 /**
  * Turns a person's profile off and on again within one Organization, for a product feature rather than a directory.
  * Every call joins the caller's transaction, and only {@link #ensureProfile} creates one.
@@ -15,7 +18,7 @@ public interface MemberActivation {
     /** Publishes {@link MemberDeactivated} when the person was active. */
     void deactivate(String organizationId, String userId);
 
-    /** Leaves somebody a directory manages alone: only the directory says whether they are active. */
+    /** Whoever a directory manages too, so the caller asks first whose decision it is. */
     void reactivate(String organizationId, String userId);
 
     /**
@@ -23,6 +26,12 @@ public interface MemberActivation {
      * through a company login alone does not count.
      */
     boolean isDirectoryManaged(String organizationId, String userId);
+
+    /** Whether a directory can still write here: it holds a key that is neither revoked nor expired. */
+    boolean isDirectoryConnected(String organizationId);
+
+    /** Whose profile is on, also where their membership has ended. */
+    Set<String> switchedOnAmong(String organizationId, Collection<String> userIds);
 
     /**
      * Whether a directory that manages this person has switched them off here, which ends their membership although the

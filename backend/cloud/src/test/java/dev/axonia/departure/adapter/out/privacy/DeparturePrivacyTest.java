@@ -54,8 +54,9 @@ class DeparturePrivacyTest extends CloudFootprintTestSupport {
 
         // then
         assertThat(actual.fileName()).isEqualTo("departure.json");
-        assertThat(rowsOf(actual, "organization_departure")).singleElement().satisfies(row -> assertThat(row)
-                .containsEntry("subject", TARGET).containsOnlyKeys("subject", "reason", "departed_at"));
+        assertThat(rowsOf(actual, "organization_departure")).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("subject", TARGET).containsOnlyKeys("subject", "reason",
+                        "departed_at", "directory_off"));
     }
 
     @Test
@@ -107,5 +108,31 @@ class DeparturePrivacyTest extends CloudFootprintTestSupport {
                 "INSERT INTO organization_departure (organization_id, subject, reason, departed_at) "
                         + "VALUES (:org, :subject, 'REMOVED', now())",
                 Map.of("org", organizationId, "subject", subject));
+    }
+
+    @Test
+    void aReturnIsExportedAndErasedWithItsPerson() {
+
+        // given
+        returned(ORG, TARGET);
+        returned(ORG, NEIGHBOUR);
+
+        // when
+        var exported = exporter.export(new ExportScope.OneMember(ORG, TARGET));
+        var erased = eraser.erase(MemberErasure.builder().organizationId(ORG).userId(TARGET)
+                .surrogateId("erased:return").erasedAt(Instant.EPOCH).build());
+
+        // then
+        assertThat(rowsOf(exported, "organization_return")).singleElement().satisfies(
+                row -> assertThat(row).containsEntry("subject", TARGET).containsOnlyKeys("subject", "returned_at"));
+        assertThat(erased.deleted()).isOne();
+        assertThat(jdbc.queryForList("SELECT subject FROM organization_return", Map.of(), String.class))
+                .containsExactly(NEIGHBOUR);
+    }
+
+    private void returned(String organizationId, String subject) {
+
+        jdbc.update("INSERT INTO organization_return (organization_id, subject, returned_at) "
+                + "VALUES (:org, :subject, now())", Map.of("org", organizationId, "subject", subject));
     }
 }

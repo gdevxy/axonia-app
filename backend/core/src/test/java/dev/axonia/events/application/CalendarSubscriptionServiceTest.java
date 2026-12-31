@@ -350,7 +350,7 @@ public class CalendarSubscriptionServiceTest {
         var token = SubscriptionTokens.mint();
         when(repository.findByTokenHash(SubscriptionTokens.hash(token))).thenReturn(Optional.of(existing()));
         when(organizationAccess.isActive("northwind")).thenReturn(true);
-        when(organizationAccess.hasEnded("northwind", "alice")).thenReturn(true);
+        when(organizationAccess.isOut("northwind", "alice")).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> sut.feed(token, NOW)).isInstanceOf(NotFoundException.class)

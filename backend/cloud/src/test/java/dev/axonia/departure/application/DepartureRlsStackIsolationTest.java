@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import dev.axonia.IsolationProbe;
 import dev.axonia.departure.application.port.out.DepartureStore;
+import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.departure.domain.DepartureReason;
 import dev.axonia.identity.api.spi.PastMemberships;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
@@ -21,6 +22,9 @@ class DepartureRlsStackIsolationTest extends DepartureTestSupport {
 
     @Autowired
     private DepartureStore departures;
+
+    @Autowired
+    private ReturnStore returns;
 
     @Autowired
     private PastMemberships pastMemberships;
@@ -79,5 +83,24 @@ class DepartureRlsStackIsolationTest extends DepartureTestSupport {
         // then
         assertThat(jdbc.queryForObject("SELECT current_user", Map.of(), String.class)).isEqualTo("axonia_app");
         assertThat(departures(company, ALICE, "REMOVED")).isOne();
+    }
+
+    @Test
+    @IsolationProbe("organization_return")
+    void aReturnIsInvisibleToAnotherOrganization() throws SQLException {
+
+        // given
+        var company = company();
+        var other = company();
+        OrganizationScope.runAs(company, () -> returns.record(company, ALICE));
+
+        // when
+        OrganizationScope.runAs(other, () -> returns.settled(company, ALICE));
+
+        // then
+        assertThat(OrganizationScope.runAs(company, () -> returns.pendingIn(company))).containsExactly(ALICE);
+        assertThat(OrganizationScope.runAs(other, () -> returns.pendingIn(company))).isEmpty();
+        assertThatThrownBy(() -> OrganizationScope.runAs(other, () -> returns.record(company, BOB)))
+                .hasStackTraceContaining("row-level security");
     }
 }

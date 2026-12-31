@@ -35,9 +35,9 @@ public class EnterpriseOnlyMemberships implements EnterpriseWorkforce {
 
     /**
      * Every person with an enterprise identity, active or not, and no active hub one, read once for a whole backfill
-     * rather than once per person it walks. A SCIM-deprovisioned employee keeps an enabled Keycloak user and its
-     * Organization membership, so the realm cannot tell them from a person who signed up alone; the backfill counts
-     * them as workforce, as the sign-in writer does while Keycloak still lists them in the enterprise.
+     * rather than once per person it walks. An employee the directory switched off keeps an enabled Keycloak user and
+     * loses its Organization membership, so the realm cannot tell them from a person who signed up alone, and only this
+     * answer counts them as workforce.
      */
     @Override
     public Set<String> subjectsWithAnyEnterpriseIdentity() {

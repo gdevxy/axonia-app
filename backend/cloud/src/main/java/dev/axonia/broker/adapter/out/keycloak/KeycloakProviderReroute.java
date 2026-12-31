@@ -16,7 +16,6 @@ import dev.axonia.broker.application.ConnectionRoutes;
 import dev.axonia.broker.application.OrganizationRouting;
 import dev.axonia.broker.application.port.out.IdentityBrokerAdmin.BrokerRerouteSpec;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
-import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -134,15 +133,17 @@ class KeycloakProviderReroute {
                     // provider that beat us to it, along with every federated identity hanging off it.
                     create(spec, write, source);
                     created.add(write.alias());
-                    mappers.copyTo(spec.baseAlias(), write.alias());
                 } else {
                     put(spec, write, provider);
                 }
+                mappers.reconcile(write.alias(), spec.protocol(), spec.provider());
             }
             for (var alias : live.keySet()) {
                 organizations.linkIdentityProvider(orgId, alias);
             }
             organizations.route(orgId, routingOf(spec, live.keySet()));
+            writes.stream().filter(write -> created.contains(write.alias()))
+                    .forEach(write -> put(spec, write, asCopy(source, write.alias())));
         } catch (RuntimeException failure) {
             discard(created);
             throw failure;
@@ -166,9 +167,8 @@ class KeycloakProviderReroute {
      */
     private static Map<String, Object> owned(BrokerRerouteSpec spec, String alias, Map<String, Object> provider) {
 
-        if (provider != null && !spec.ownedAliases().contains(alias)) {
-            throw new ConflictException("sso_alias_in_use",
-                    "The identity provider alias " + alias + " is already in use.");
+        if (provider != null) {
+            KeycloakIdentityProviders.requireOwned(provider, alias, spec.baseAlias(), spec.ownedAliases());
         }
         return provider;
     }
@@ -213,17 +213,23 @@ class KeycloakProviderReroute {
      *
      * <p>
      * {@code internalId} is dropped because Keycloak assigns it, and the alias is overwritten because the copy still
-     * names the alias it came from. The mappers are copied by the caller, immediately after this returns and after the
-     * alias is recorded as ours to clean up: without them the new provider would broker sign-in and import nothing, so
-     * members arriving on the new domain would have no email address.
+     * names the alias it came from. The caller writes the importers next, and enables the provider once its domain is
+     * routed.
      */
     private void create(BrokerRerouteSpec spec, ProviderWrite write, Map<String, Object> source) {
 
-        var body = rewritten(source, spec, write);
-        body.put("alias", write.alias());
-        body.remove("internalId");
+        var body = rewritten(asCopy(source, write.alias()), spec, write);
+        body.put("enabled", false);
         restClient.post().uri("/admin/realms/{realm}/identity-provider/instances", props.realm())
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
+    }
+
+    private static Map<String, Object> asCopy(Map<String, Object> source, String alias) {
+        var copy = new LinkedHashMap<>(source);
+        copy.put("alias", alias);
+        copy.put("enabled", true);
+        copy.remove("internalId");
+        return copy;
     }
 
     /**
@@ -314,7 +320,7 @@ class KeycloakProviderReroute {
 
         var aliases = Stream.of(List.of(spec.baseAlias()), spec.ownedAliases(), spec.retiredAliases(), written)
                 .flatMap(Collection::stream).collect(Collectors.toSet());
-        return OrganizationRouting.of(spec.organizationDomains(), spec.routes(), aliases);
+        return OrganizationRouting.of(spec.organizationDomains(), spec.provedByRecord(), spec.routes(), aliases);
     }
 
     /** Copied key by key rather than cast: the representation is untyped JSON, and a cast here is a lie about it. */

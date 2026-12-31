@@ -122,6 +122,24 @@ class CloudRlsIsolationTest {
     }
 
     @Test
+    @IsolationProbe("email_domain_settlement")
+    void emailDomainSettlementIsTenantIsolated() throws Exception {
+        try (var c = asApp(); var s = c.createStatement()) {
+            // given
+            s.execute("SET app.current_org = 'default'");
+            s.execute("INSERT INTO email_domain_settlement (organization_id, domain, due_at)"
+                    + " VALUES ('default','isolation.example', now())");
+            s.execute("SET app.current_org = 'acme'");
+
+            // when
+            int taken = s.executeUpdate("DELETE FROM email_domain_settlement WHERE domain='isolation.example'");
+
+            // then
+            assertThat(taken).isZero();
+        }
+    }
+
+    @Test
     void publicHubIsVisibleWithNoTenantSet() throws Exception {
         try (var c = asApp(); var s = c.createStatement()) {
             // given - a public hub and a private hub, each with its card, inserted under their own org scope

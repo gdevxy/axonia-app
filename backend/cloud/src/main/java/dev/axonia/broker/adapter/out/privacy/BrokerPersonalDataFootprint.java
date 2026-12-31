@@ -45,8 +45,8 @@ public class BrokerPersonalDataFootprint implements PersonalDataFootprint {
     @Override
     public List<TableFootprint> tables() {
 
-        return List.of(ssoConnection(), ssoConnectionDomain(), ssoEmailDomainClaim(), ssoConnectionTestTicket(),
-                ssoSuccessionLink(), platformAccount(), platformAccountBackfill());
+        return List.of(ssoConnection(), ssoConnectionDomain(), ssoEmailDomainClaim(), emailDomainSettlement(),
+                ssoConnectionTestTicket(), ssoSuccessionLink(), platformAccount(), platformAccountBackfill());
     }
 
     /**
@@ -198,6 +198,14 @@ public class BrokerPersonalDataFootprint implements PersonalDataFootprint {
         return TableFootprint.builder().table("sso_email_domain_claim").category(DataCategory.ACCESS_AND_SECURITY)
                 .personal(List.of()).notPersonal(Set.of("id", "organization_id", "domain", "token", "verified_at",
                         "proof_method", "vouched_by_connection_id", "created_at", "updated_at", "version"))
+                .build();
+    }
+
+    /** Work still to be done at the identity provider about a company's own domains, which says nothing of a person. */
+    private TableFootprint emailDomainSettlement() {
+
+        return TableFootprint.builder().table("email_domain_settlement").category(DataCategory.ACCESS_AND_SECURITY)
+                .personal(List.of()).notPersonal(Set.of("id", "organization_id", "domain", "provider_alias", "due_at"))
                 .build();
     }
 

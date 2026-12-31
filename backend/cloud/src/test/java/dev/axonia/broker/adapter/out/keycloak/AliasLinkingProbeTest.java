@@ -272,11 +272,10 @@ public class AliasLinkingProbeTest {
     private static final String SUCCEEDS_UNTIL_CONFIG_KEY = "axonia.succeeds.until";
 
     /**
-     * The Organization that routes {@link #SUCCESSOR_DOMAIN} to {@link #SUCCESSOR_ALIAS}, as provisioning would for the
-     * successor connection's own Organization. Created by {@link #routeTheSuccessorDomain} and removed again by
-     * {@link #leaveTheSharedRealmAsItWasFound}.
+     * The Organization every probe alias belongs to and both probe domains are proven for, as provisioning would leave
+     * it. Created by {@link #routeTheProvenDomains} and removed again by {@link #leaveTheSharedRealmAsItWasFound}.
      */
-    private static final String SUCCESSOR_ORGANIZATION = "probe-successor-organization";
+    private static final String PROBE_ORGANIZATION = "probe-organization";
 
     /**
      * The domain the predecessor connection's members are addressed at, and therefore what an address arriving on
@@ -416,7 +415,7 @@ public class AliasLinkingProbeTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static String admin;
-    private static String successorOrganizationId;
+    private static String probeOrganizationId;
     private static String upstreamClientId;
     private static String originalRedirectUris;
     private static final List<String> SAML_ENTITY_CLIENT_IDS = new ArrayList<>();
@@ -432,7 +431,6 @@ public class AliasLinkingProbeTest {
         createAlias(ALIAS_B_UNTRUSTED, template, false, CONNECTION);
         createAlias(ALIAS_OTHER_CONNECTION, template, true, OTHER_CONNECTION);
         createSuccessorAlias(template);
-        routeTheSuccessorDomain();
         createSamlEntity(SAML_ENTITY_ID, "persistent", List.of(SAML_ALIAS_A, SAML_ALIAS_B));
         createSamlAlias(SAML_ALIAS_A, SAML_ENTITY_ID, PERSISTENT_NAME_ID_FORMAT, SAML_CONNECTION, null);
         createSamlAlias(SAML_ALIAS_B, SAML_ENTITY_ID, PERSISTENT_NAME_ID_FORMAT, SAML_CONNECTION, null);
@@ -446,6 +444,7 @@ public class AliasLinkingProbeTest {
                 STABLE_ID_ATTRIBUTE);
         createSamlAlias(SAML_STABLE_ALIAS_B, SAML_STABLE_ENTITY_ID, PROVISIONED_NAME_ID_FORMAT, SAML_STABLE_CONNECTION,
                 STABLE_ID_ATTRIBUTE);
+        routeTheProvenDomains();
         allowBrokerRedirects();
         allowUsernameChanges(true);
     }
@@ -773,13 +772,13 @@ public class AliasLinkingProbeTest {
      * which value Keycloak treats as the principal, and that is a key on axonia's own side of the connection.
      *
      * <p>
-     * <strong>What it costs is measured here too, because it is the reason this is not simply the answer.</strong> The
-     * last assertion reads the brokered member's username back and finds the opaque id: Keycloak names a SAML arrival
-     * after whatever the principal is, so moving the principal off the address moves the username off it as well. That
-     * is the name an administrator meets on the account-linking screen and on Review Profile. Two further things this
-     * drive deliberately does not settle: whether a customer's provider asserts a stable id at all, which a generic
-     * SAML vendor need not, and what happens to members already federated on an address when a live connection changes
-     * shape. Both are open questions on the item.
+     * Two things this drive deliberately does not settle: whether a customer's provider asserts a stable id at all,
+     * which a generic SAML vendor need not, and what happens to members already federated on an address when a live
+     * connection changes shape. Both are open questions on the item.
+     *
+     * <p>
+     * The last assertion reads the member's username back: the account is named after the proven address it was created
+     * with, whatever the principal is.
      */
     @Test
     void aRenamedSamlMemberIsOnePersonWhenThePrincipalIsAnAttribute() throws Exception {
@@ -808,8 +807,8 @@ public class AliasLinkingProbeTest {
                 .isEqualTo(upstreamIds.get(SAML_STABLE_ALIAS_A));
 
         assertThat(usernameOf(afterTheRename.subject()))
-                .as("what this shape costs: the member is named by an opaque id wherever Keycloak shows a username")
-                .isEqualTo(person.id());
+                .as("the member is named after the address their account was created with")
+                .isEqualTo(person.username());
     }
 
     /**
@@ -1285,7 +1284,7 @@ public class AliasLinkingProbeTest {
 
     /**
      * The one mapper provisioning writes that these drives depend on, verbatim from
-     * {@code KeycloakBrokerMappers.intendedMappers} - the same name, the same type, the same {@code INHERIT}.
+     * {@code KeycloakBrokerMappers.intendedMappers} - the same name, the same type, the same {@code IMPORT}.
      *
      * <p>
      * A provider carries no mappers unless they are created as resources of their own, so cloning the fixture's
@@ -1294,27 +1293,16 @@ public class AliasLinkingProbeTest {
      * anything until this was added.
      *
      * <p>
-     * <strong>Why the sync mode is worth reading carefully.</strong> The address assertion in
-     * {@link #aRenamedPersonArrivingOnTheOtherAliasIsStillOnePerson} was a formality before roadmap 0074 - the renamed
-     * member was a brand new user, so their token trivially carried the new address - and became a real measurement the
-     * moment they started resolving to the pre-existing one. Measured three ways against this container: with no email
-     * mapper the renamed member keeps their old company's address permanently; with the mapper under {@code INHERIT} it
-     * follows the rename; with the mapper under {@code FORCE} it follows the rename too. So {@code INHERIT} is not the
-     * dormant setting it looks like. Provisioning writes no sync mode on the provider itself, an inherited mode
-     * therefore resolves to Keycloak's {@code LEGACY} default, and legacy is precisely the pre-sync-mode behaviour of
-     * running the mapper on every login. {@code FORCE} would only start to matter if a provider were ever given an
-     * explicit {@code IMPORT}, which nothing in provisioning does.
-     *
-     * <p>
-     * Held to {@code INHERIT} here for that reason: the probe measures the connection provisioning actually builds. A
-     * copy that quietly upgraded the sync mode would report an address behaviour production does not have.
+     * The mode has Keycloak read the address into the arrival and leave an existing account to axonia's extension,
+     * which stores it on every sign-in when its domain is proven. That is how
+     * {@link #aRenamedPersonArrivingOnTheOtherAliasIsStillOnePerson} finds the new address on the old account.
      */
     private static void importEmail(String alias) throws Exception {
 
         var mapper = """
                 {"name":"email-importer","identityProviderAlias":"%s",
                  "identityProviderMapper":"oidc-user-attribute-idp-mapper",
-                 "config":{"syncMode":"INHERIT","user.attribute":"email","claim":"email"}}
+                 "config":{"syncMode":"IMPORT","user.attribute":"email","claim":"email"}}
                 """.formatted(alias);
         adminPost("/admin/realms/" + BROKERED_REALM + "/identity-provider/instances/" + alias + "/mappers", mapper);
     }
@@ -1335,7 +1323,7 @@ public class AliasLinkingProbeTest {
      * {@link #SUCCESSION_WINDOW_OPEN}.
      *
      * <p>
-     * The route is written too, by {@link #routeTheSuccessorDomain}, and it is load-bearing rather than decorative.
+     * The route is written too, by {@link #routeTheProvenDomains}, and it is load-bearing rather than decorative.
      */
     private static void createSuccessorAlias(String template) throws Exception {
 
@@ -1345,10 +1333,11 @@ public class AliasLinkingProbeTest {
     }
 
     /**
-     * Routes {@link #SUCCESSOR_DOMAIN} to {@link #SUCCESSOR_ALIAS} the way provisioning does since Keycloak 26.8: the
-     * provider linked to an Organization as a {@code MANAGED} link with auto-membership, and the Organization's domain
-     * naming it in {@code identityProviderAlias} with {@code autoRedirect} on. Linked before bound, because Keycloak
-     * refuses to bind a domain to a provider its Organization is not linked to.
+     * Routes {@link #SUCCEEDED_DOMAIN} to {@link #ALIAS_A} and {@link #SUCCESSOR_DOMAIN} to {@link #SUCCESSOR_ALIAS}
+     * the way provisioning does since Keycloak 26.8: every provider linked to the Organization as a {@code MANAGED}
+     * link with auto-membership, and each domain naming one in {@code identityProviderAlias} with {@code autoRedirect}
+     * on. Linked before bound, because Keycloak refuses to bind a domain to a provider its Organization is not linked
+     * to.
      *
      * <p>
      * {@code SuccessionLinkAuthenticator} applies a declared rewrite only to an address on a domain its Organization
@@ -1358,26 +1347,32 @@ public class AliasLinkingProbeTest {
      * at all, so routing this one is what keeps "byte for byte" true. It changes no selection the drives depend on:
      * they name their alias with {@code kc_idp_hint}.
      */
-    private static void routeTheSuccessorDomain() throws Exception {
+    private static void routeTheProvenDomains() throws Exception {
 
         adminPost("/admin/realms/" + BROKERED_REALM + "/organizations", """
-                {"name":"%s","alias":"%s","domains":[{"name":"%s"}]}
-                """.formatted(SUCCESSOR_ORGANIZATION, SUCCESSOR_ORGANIZATION, SUCCESSOR_DOMAIN));
-        var found = JSON.readTree(
-                adminGet("/admin/realms/" + BROKERED_REALM + "/organizations?q=alias:" + SUCCESSOR_ORGANIZATION));
-        assertThat(found.size()).as("expected exactly one organization aliased %s", SUCCESSOR_ORGANIZATION)
-                .isEqualTo(1);
-        successorOrganizationId = found.get(0).get("id").asString();
-        var organization = "/admin/realms/" + BROKERED_REALM + "/organizations/" + successorOrganizationId;
+                {"name":"%s","alias":"%s","domains":[{"name":"%s"},{"name":"%s"}]}
+                """.formatted(PROBE_ORGANIZATION, PROBE_ORGANIZATION, SUCCEEDED_DOMAIN, SUCCESSOR_DOMAIN));
+        var found = JSON
+                .readTree(adminGet("/admin/realms/" + BROKERED_REALM + "/organizations?q=alias:" + PROBE_ORGANIZATION));
+        assertThat(found.size()).as("expected exactly one organization aliased %s", PROBE_ORGANIZATION).isEqualTo(1);
+        probeOrganizationId = found.get(0).get("id").asString();
+        var organization = "/admin/realms/" + BROKERED_REALM + "/organizations/" + probeOrganizationId;
 
-        adminPost(organization + "/identity-providers", "\"" + SUCCESSOR_ALIAS + "\"");
-        adminPut(organization + "/identity-providers/" + SUCCESSOR_ALIAS,
-                "{\"autoMembership\":true,\"membershipType\":\"MANAGED\"}");
+        for (var alias : PROBE_ALIASES) {
+            adminPost(organization + "/identity-providers", "\"" + alias + "\"");
+            adminPut(organization + "/identity-providers/" + alias,
+                    "{\"autoMembership\":true,\"membershipType\":\"MANAGED\"}");
+        }
 
         var representation = (ObjectNode) JSON.readTree(adminGet(organization));
-        representation.set("domains", JSON.createArrayNode().add(JSON.createObjectNode().put("name", SUCCESSOR_DOMAIN)
-                .put("verified", false).put("identityProviderAlias", SUCCESSOR_ALIAS).put("autoRedirect", true)));
+        representation.set("domains", JSON.createArrayNode().add(route(SUCCEEDED_DOMAIN, ALIAS_A))
+                .add(route(SUCCESSOR_DOMAIN, SUCCESSOR_ALIAS)));
         adminPut(organization, representation.toString());
+    }
+
+    private static ObjectNode route(String domain, String alias) {
+        return JSON.createObjectNode().put("name", domain).put("verified", true).put("identityProviderAlias", alias)
+                .put("autoRedirect", true);
     }
 
     /**
@@ -1512,14 +1507,14 @@ public class AliasLinkingProbeTest {
 
     /**
      * The SAML half of {@link #importEmail}, verbatim from {@code KeycloakBrokerMappers.intendedMappers} - same name,
-     * same {@code INHERIT}, and the {@code attribute.name} key that is SAML's spelling of a claim.
+     * same {@code IMPORT}, and the {@code attribute.name} key that is SAML's spelling of a claim.
      */
     private static void importSamlEmail(String alias) throws Exception {
 
         var mapper = """
                 {"name":"email-importer","identityProviderAlias":"%s",
                  "identityProviderMapper":"saml-user-attribute-idp-mapper",
-                 "config":{"syncMode":"INHERIT","user.attribute":"email","attribute.name":"email"}}
+                 "config":{"syncMode":"IMPORT","user.attribute":"email","attribute.name":"email"}}
                 """.formatted(alias);
         adminPost("/admin/realms/" + BROKERED_REALM + "/identity-provider/instances/" + alias + "/mappers", mapper);
     }
@@ -1569,8 +1564,8 @@ public class AliasLinkingProbeTest {
     static void leaveTheSharedRealmAsItWasFound() throws Exception {
 
         allowUsernameChanges(false);
-        if (successorOrganizationId != null) {
-            adminDelete("/admin/realms/" + BROKERED_REALM + "/organizations/" + successorOrganizationId);
+        if (probeOrganizationId != null) {
+            adminDelete("/admin/realms/" + BROKERED_REALM + "/organizations/" + probeOrganizationId);
         }
         for (var alias : PROBE_ALIASES) {
             adminDelete("/admin/realms/" + BROKERED_REALM + "/identity-provider/instances/" + alias);

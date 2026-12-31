@@ -3,6 +3,7 @@ package dev.axonia.identity.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +58,22 @@ class ScimTokenAdapterTest {
         // then
         assertThat(principal).isPresent();
         assertThat(principal.get().organizationId()).isEqualTo("default");
+    }
+
+    @Test
+    void anyLive_countsOnlyATokenThatWouldAuthenticate() {
+
+        // given
+        var revoked = ScimToken.builder().organizationId("t1").revokedAt(NOW.minusSeconds(60)).build();
+        var expired = ScimToken.builder().organizationId("t1").expiresAt(NOW.minusSeconds(1)).build();
+        var live = ScimToken.builder().organizationId("t1").expiresAt(NOW.plusSeconds(1)).build();
+        when(repository.findByOrganizationId("t1")).thenReturn(List.of(), List.of(revoked, expired),
+                List.of(revoked, live));
+
+        // when / then
+        assertThat(sut.anyLive("t1")).isFalse();
+        assertThat(sut.anyLive("t1")).isFalse();
+        assertThat(sut.anyLive("t1")).isTrue();
     }
 
     @Test

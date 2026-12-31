@@ -211,4 +211,8 @@ Members behind one office NAT, VPN or forward proxy share one address, and every
 Size it for the members behind one address: each sign-in is two requests, and the burst must absorb the members who sign in at once, for example after an announcement mail.
 The values above let 300 sign-ins through at once and 60 a minute after that.
 
+### Request size at the ingress
+
+An access token lists its member's groups, so its `Authorization` header can reach several tens of kilobytes; the edge and the backend accept 48 KB of headers.
+NGINX refuses a single header over 8 KB, and accepts more once the controller's ConfigMap sets `large-client-header-buffers: "4 48k"`.
 An image upload is up to 6 MB, so a proxy in front of the edge must accept a request body of that size; NGINX refuses one over 1 MB unless `nginx.ingress.kubernetes.io/proxy-body-size` says otherwise.

@@ -22,8 +22,10 @@ class OrganizationRoutingTest {
     private static final String SIBLING_ALIAS = "acme-okta";
     private static final Set<String> CONNECTION_ALIASES = Set.of(ALIAS, "acme-saml--old-example");
 
+    private static final Set<String> PROVED_BY_RECORD = Set.of("proved.example", "sibling.example", "spare.example");
+
     private static OrganizationRouting routing(List<String> domains, BrokerRoute... routes) {
-        return OrganizationRouting.of(domains, List.of(routes), CONNECTION_ALIASES);
+        return OrganizationRouting.of(domains, PROVED_BY_RECORD, List.of(routes), CONNECTION_ALIASES);
     }
 
     @Test
@@ -47,16 +49,18 @@ class OrganizationRoutingTest {
         assertThat(desired).containsExactly(new OrganizationDomain("acme.example", false, ALIAS, true));
     }
 
-    /** Verification is Keycloak's fact about the domain, not this write's, so routing it never resets it. */
     @Test
-    void routingADomainKeepsTheVerificationKeycloakHolds() {
+    void aDomainIsHeldAsVerifiedExactlyWhenARecordProvesIt() {
 
         // when
-        var desired = routing(List.of("acme.example"), new BrokerRoute("acme.example", ALIAS))
-                .applyTo(List.of(new OrganizationDomain("acme.example", true, "acme-saml--old-example", false)));
+        var desired = routing(List.of("proved.example", "acme.example"), new BrokerRoute("proved.example", ALIAS),
+                new BrokerRoute("acme.example", ALIAS))
+                .applyTo(List.of(OrganizationDomain.unrouted("proved.example", false),
+                        OrganizationDomain.unrouted("acme.example", true)));
 
         // then
-        assertThat(desired).containsExactly(new OrganizationDomain("acme.example", true, ALIAS, true));
+        assertThat(desired).containsExactly(new OrganizationDomain("proved.example", true, ALIAS, true),
+                new OrganizationDomain("acme.example", false, ALIAS, true));
     }
 
     @Test
@@ -87,7 +91,7 @@ class OrganizationRoutingTest {
 
         // then
         assertThat(desired).containsExactly(new OrganizationDomain("acme.example", false, ALIAS, true),
-                OrganizationDomain.unrouted("old.example", true));
+                OrganizationDomain.unrouted("old.example", false));
     }
 
     @Test
@@ -131,7 +135,7 @@ class OrganizationRoutingTest {
                         new OrganizationDomain("old.example", false, ALIAS, true)));
 
         // then
-        assertThat(desired).containsExactly(new OrganizationDomain("acme.example", true, ALIAS, true), sibling,
+        assertThat(desired).containsExactly(new OrganizationDomain("acme.example", false, ALIAS, true), sibling,
                 OrganizationDomain.unrouted("old.example", false));
     }
 
@@ -147,11 +151,11 @@ class OrganizationRoutingTest {
 
         // when
         var desired = routing(List.of())
-                .applyTo(List.of(new OrganizationDomain("acme.example", true, SIBLING_ALIAS, true),
+                .applyTo(List.of(new OrganizationDomain("acme.example", false, SIBLING_ALIAS, true),
                         new OrganizationDomain("acme.example", false, null, false)));
 
         // then
-        assertThat(desired).containsExactly(new OrganizationDomain("acme.example", true, SIBLING_ALIAS, true));
+        assertThat(desired).containsExactly(new OrganizationDomain("acme.example", false, SIBLING_ALIAS, true));
     }
 
     /** A domain routes to one provider, so of two routes claiming it the first is the one written. */

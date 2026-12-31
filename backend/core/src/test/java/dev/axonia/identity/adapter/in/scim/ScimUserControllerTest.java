@@ -4,6 +4,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -27,9 +31,12 @@ import dev.axonia.identity.application.scim.ScimUser;
 import dev.axonia.identity.application.scim.ScimUserService;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -220,6 +227,41 @@ class ScimUserControllerTest {
         // then
         mvc.perform(post("/scim/v2/Users").contentType(MediaType.APPLICATION_JSON).content(body).with(scimAuth()))
                 .andExpect(status().isCreated()).andExpect(content().contentTypeCompatibleWith(SCIM_CONTENT_TYPE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"maybe\"", "\"\"", "1", "[false]"})
+    void anUnreadableActiveIsRefusedAsAnInvalidValue(String active) throws Exception {
+
+        // when / then
+        mvc.perform(post("/scim/v2/Users").contentType(SCIM_CONTENT_TYPE)
+                .content("{\"userName\":\"alice@acme.test\",\"active\":" + active + "}").with(scimAuth()))
+                .andExpect(status().isBadRequest()).andExpect(content().contentTypeCompatibleWith(SCIM_CONTENT_TYPE))
+                .andExpect(jsonPath("$.scimType").value("invalidValue"));
+        verifyNoInteractions(scimUserService);
+    }
+
+    @Test
+    void aBodyThatIsNoJsonIsRefusedAsInvalidSyntax() throws Exception {
+
+        // when / then
+        mvc.perform(post("/scim/v2/Users").contentType(SCIM_CONTENT_TYPE).content("{").with(scimAuth()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.scimType").value("invalidSyntax"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"true, true", "false, false", "\"True\", true", "\"False\", false",
+            "null, "}, quoteCharacter = '\'')
+    void activeIsReadAsABooleanOrItsName(String sent, Boolean expected) throws Exception {
+
+        // when
+        mvc.perform(post("/scim/v2/Users").contentType(SCIM_CONTENT_TYPE)
+                .content("{\"userName\":\"alice@acme.test\",\"active\":" + sent + "}").with(scimAuth()));
+
+        // then
+        var received = ArgumentCaptor.forClass(ScimUser.class);
+        verify(scimUserService).create(any(), received.capture());
+        assertThat(received.getValue().active()).isEqualTo(expected);
     }
 
     // ------------------------------------------------------------------

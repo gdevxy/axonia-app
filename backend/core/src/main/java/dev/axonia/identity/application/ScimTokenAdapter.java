@@ -47,6 +47,12 @@ class ScimTokenAdapter implements ScimTokens {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean anyLive(String organizationId) {
+        return store.findByOrganizationId(organizationId).stream().anyMatch(this::isActive);
+    }
+
+    @Override
     @Transactional
     public String generate(String organizationId, String label, Instant expiresAt) {
         var randomBytes = new byte[32];

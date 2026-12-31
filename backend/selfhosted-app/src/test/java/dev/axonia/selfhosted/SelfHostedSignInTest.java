@@ -160,6 +160,23 @@ class SelfHostedSignInTest {
     }
 
     @Test
+    void aTokenCarryingTwoHundredGroupsIsRead() throws Exception {
+
+        // given
+        var groups = Stream.concat(Stream.generate(() -> UUID.randomUUID().toString()).limit(199),
+                Stream.of(SelfHostedTestInfrastructure.OWNER_GROUP)).toList();
+        var token = issuer.token(unique("many-groups"), Map.of("groups", groups));
+
+        // when
+        var access = get("/axonia/access/me", token);
+
+        // then
+        assertThat(token).hasSizeGreaterThan(8 * 1024);
+        assertThat(access.statusCode()).isEqualTo(200);
+        assertThat(JSON.readTree(access.body()).path("permissions").size()).isPositive();
+    }
+
+    @Test
     void aTokenInGroupOverageSignsInWithNoGroup() throws Exception {
 
         // given

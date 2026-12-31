@@ -128,8 +128,6 @@ public class SsoConnectionService {
      * <p>
      * The generated alias belongs to no row of ours yet, so {@link ConnectionRouting#planForCreate} names no
      * {@code ownedAliases} at all and an alias that already exists in the realm is refused rather than overwritten.
-     * That refusal can also fire on a leftover orphan from this same organization's own earlier failed create - the
-     * recovery is not automated, an operator deletes the orphaned identity provider in the Keycloak admin console.
      */
     @Transactional
     public SsoConnection create(CreateSsoConnectionRequest r) {
@@ -181,8 +179,9 @@ public class SsoConnectionService {
         routing.persist(routePlan, plan.routes());
         identityBrokerAdmin.upsertConnection(BrokerConnectionSpec.builder().organizationId(organizationId)
                 .baseAlias(alias).routes(plan.routes()).retiredAliases(plan.retiredAliases()).protocol(r.protocol())
-                .displayName(r.displayName()).organizationDomains(plan.organizationDomains()).provider(r.provider())
-                .providerConfig(providerConfig).ownedAliases(plan.ownedAliases()).build());
+                .displayName(r.displayName()).organizationDomains(plan.organizationDomains())
+                .provedByRecord(plan.provedByRecord()).provider(r.provider()).providerConfig(providerConfig)
+                .ownedAliases(plan.ownedAliases()).build());
 
         return toModel(saveEnabledClaimingTenant(issuerCheck.stamped(consentAssembler
                 .withConsent(draft.toBuilder().status(SsoConnectionStatus.ENABLED).health(SsoConnectionHealth.HEALTHY)
@@ -303,15 +302,16 @@ public class SsoConnectionService {
 
         directoryGroupRekeyer.rekeyTo(organizationId, provider);
 
-        var routePlan = RoutePlanRequest.of(id, organizationId, entity.getKeycloakIdpAlias(), r.emailDomains());
+        var routePlan = RoutePlanRequest.updating(entity, r.emailDomains());
         var plan = routing.planForUpdate(routePlan);
         routing.persist(routePlan, plan.routes());
         var succession = DeclaredSuccession.on(entity, organizationId, repository);
         identityBrokerAdmin.upsertConnection(BrokerConnectionSpec.builder().organizationId(organizationId)
                 .baseAlias(entity.getKeycloakIdpAlias()).routes(plan.routes()).retiredAliases(plan.retiredAliases())
                 .protocol(protocol).displayName(r.displayName()).organizationDomains(plan.organizationDomains())
-                .provider(provider).providerConfig(providerConfig).ownedAliases(plan.ownedAliases())
-                .succeedsBaseAlias(succession.predecessorBaseAlias()).successionUntil(succession.until()).build());
+                .provedByRecord(plan.provedByRecord()).provider(provider).providerConfig(providerConfig)
+                .ownedAliases(plan.ownedAliases()).succeedsBaseAlias(succession.predecessorBaseAlias())
+                .successionUntil(succession.until()).build());
 
         return toModel(saveEnabledClaimingTenant(
                 issuerCheck.stamped(consentAssembler.withConsent(
@@ -365,15 +365,15 @@ public class SsoConnectionService {
         successions.refuseIfPredecessorLosesADomain(entity, r.emailDomains());
 
         var alias = entity.getKeycloakIdpAlias();
-        var routePlan = RoutePlanRequest.of(id, organizationId, alias, r.emailDomains());
+        var routePlan = RoutePlanRequest.updating(entity, r.emailDomains());
         var plan = routing.planForUpdate(routePlan);
         routing.persist(routePlan, plan.routes());
         var succession = DeclaredSuccession.on(entity, organizationId, repository);
         identityBrokerAdmin.rerouteConnection(BrokerRerouteSpec.builder().organizationId(organizationId)
-                .baseAlias(alias).routes(plan.routes()).retiredAliases(plan.retiredAliases())
-                .organizationDomains(plan.organizationDomains()).ownedAliases(plan.ownedAliases())
-                .displayName(r.displayName()).succeedsBaseAlias(succession.predecessorBaseAlias())
-                .successionUntil(succession.until()).build());
+                .protocol(entity.getProtocol()).provider(entity.getProvider()).baseAlias(alias).routes(plan.routes())
+                .retiredAliases(plan.retiredAliases()).organizationDomains(plan.organizationDomains())
+                .provedByRecord(plan.provedByRecord()).ownedAliases(plan.ownedAliases()).displayName(r.displayName())
+                .succeedsBaseAlias(succession.predecessorBaseAlias()).successionUntil(succession.until()).build());
 
         return toModel(repository
                 .save(entity.toBuilder().displayName(r.displayName()).emailDomains(r.emailDomains()).build()));
@@ -490,8 +490,8 @@ public class SsoConnectionService {
         // Before the broker, not after it. The foreign key would refuse this deletion too, but only once every one of
         // this connection's identity providers - and every federated_identity row on them - was already destroyed.
         successions.refuseIfASuccessionNamesThisPredecessor(entity);
-        var aliases = routing.everyAliasOf(entity);
-        aliases.forEach(duplicateAliasGuard::requireSoleHolder);
+        requireSoleHolderOfEveryAlias(entity);
+        var aliases = routing.aliasesToRemoveWith(entity);
         emailDomainClaims.revokeVouchedBy(organizationId, id);
         identityBrokerAdmin.removeConnection(organizationId, aliases);
         routing.forget(id);

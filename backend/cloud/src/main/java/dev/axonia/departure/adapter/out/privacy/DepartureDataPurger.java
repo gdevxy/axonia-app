@@ -18,5 +18,6 @@ public class DepartureDataPurger implements OrganizationDataPurger {
     public void purge(String organizationId) {
 
         jdbc.update("DELETE FROM organization_departure WHERE organization_id = :org", Map.of("org", organizationId));
+        jdbc.update("DELETE FROM organization_return WHERE organization_id = :org", Map.of("org", organizationId));
     }
 }

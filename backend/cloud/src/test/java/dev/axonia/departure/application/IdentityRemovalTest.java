@@ -4,6 +4,9 @@ import java.sql.SQLException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 
@@ -24,7 +27,13 @@ class IdentityRemovalTest extends DepartureTestSupport {
     private IdentityRemoval identityRemoval;
 
     @Autowired
-    private IdentityRemovalSweep sut;
+    private IdentityCatchUpSweep sut;
+
+    @Autowired
+    private PlatformTransactionManager transactions;
+
+    @Autowired
+    private ApplicationEventPublisher events;
 
     @Test
     void aRemovalTheIdentityProviderMissedIsRepeatedUntilItIsTaken() throws SQLException {
@@ -72,6 +81,22 @@ class IdentityRemovalTest extends DepartureTestSupport {
 
         // when
         OrganizationScope.runAs(company, () -> identityRemoval.catchUp(company, ALICE));
+
+        // then
+        verify(identityOrganizations, never()).removeMember(company, ALICE);
+    }
+
+    /** They were let back in between the commit that ended their membership and what follows it. */
+    @Test
+    void somebodyBackByTheTimeTheIdentityProviderIsToldStaysThere() throws SQLException {
+
+        // given
+        var company = company();
+        member(company, ALICE);
+
+        // when
+        OrganizationScope.runAs(company, () -> new TransactionTemplate(transactions)
+                .executeWithoutResult(_ -> events.publishEvent(new IdentityMembershipOutdated(company, ALICE))));
 
         // then
         verify(identityOrganizations, never()).removeMember(company, ALICE);

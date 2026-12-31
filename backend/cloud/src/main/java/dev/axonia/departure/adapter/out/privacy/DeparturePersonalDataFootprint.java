@@ -18,14 +18,22 @@ public class DeparturePersonalDataFootprint implements PersonalDataFootprint {
 
     static final String ORGANIZATION_DEPARTURE = "organization_departure";
 
+    static final String ORGANIZATION_RETURN = "organization_return";
+
     static final String SUBJECT = "subject";
 
     @Override
     public List<TableFootprint> tables() {
 
-        return List.of(TableFootprint.builder().table(ORGANIZATION_DEPARTURE).category(DataCategory.ACCESS_AND_SECURITY)
-                .personal(List.of(new ColumnFootprint(SUBJECT, Classification.SUBJECT, Disposition.DELETE_ROW)))
-                .notPersonal(Set.of("organization_id", "reason", "departed_at", "identity_pending"))
-                .exportedContext(Set.of("reason", "departed_at")).build());
+        return List.of(
+                TableFootprint.builder().table(ORGANIZATION_DEPARTURE).category(DataCategory.ACCESS_AND_SECURITY)
+                        .personal(List.of(new ColumnFootprint(SUBJECT, Classification.SUBJECT, Disposition.DELETE_ROW)))
+                        .notPersonal(
+                                Set.of("organization_id", "reason", "departed_at", "identity_pending", "directory_off"))
+                        .exportedContext(Set.of("reason", "departed_at", "directory_off")).build(),
+                TableFootprint.builder().table(ORGANIZATION_RETURN).category(DataCategory.ACCESS_AND_SECURITY)
+                        .personal(List.of(new ColumnFootprint(SUBJECT, Classification.SUBJECT, Disposition.DELETE_ROW)))
+                        .notPersonal(Set.of("organization_id", "returned_at")).exportedContext(Set.of("returned_at"))
+                        .build());
     }
 }

@@ -14,6 +14,9 @@ import dev.axonia.access.application.port.out.RoleBindingStore;
 import dev.axonia.access.application.port.out.RoleStore;
 import dev.axonia.access.domain.RoleDefinition;
 import dev.axonia.access.domain.SubjectBinding;
+import dev.axonia.identity.api.UserDirectory;
+import dev.axonia.identity.api.UserDirectory.DirectoryUser;
+import dev.axonia.identity.api.UserDirectory.MemberStatus;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.policy.PolicyOpinions;
@@ -46,18 +49,29 @@ public class OrganizationOwnership implements OwnerStandDown {
     private final RoleBindingStore bindingStore;
     private final List<OwnershipAnchorPolicy> anchors;
     private final OrganizationRegistry organizations;
+    private final UserDirectory directory;
 
     /**
-     * Whether {@code subject} is the sole <em>direct USER</em> Owner, ignoring GROUP Owner bindings entirely. A GROUP
-     * Owner binding sitting alongside a lone USER one does not hide this: {@link #heldBy} already never counts a GROUP
-     * binding as an Owner, so a revoke leaving zero USER Owner bindings leaves the Organization with no Owner by the
-     * definition above, whatever GROUP bindings remain.
+     * Whether {@code subject} is a <em>direct USER</em> Owner beside no other who can act, ignoring GROUP Owner
+     * bindings entirely. An Owner who is switched off cannot act, so they are no other Owner. A GROUP Owner binding
+     * sitting alongside a lone USER one does not hide this: {@link #heldBy} already never counts a GROUP binding as an
+     * Owner, so a revoke leaving zero USER Owner bindings leaves the Organization with no Owner by the definition
+     * above, whatever GROUP bindings remain.
      */
     private boolean isSoleUserOwner(String organizationId, String subject) {
 
-        var userOwnerBindings = ownerBindings(organizationId).stream().filter(b -> USER.equals(b.subjectType()))
-                .toList();
-        return userOwnerBindings.size() == 1 && userOwnerBindings.get(0).subjectId().equals(subject);
+        var owners = ownerBindings(organizationId).stream().filter(b -> USER.equals(b.subjectType()))
+                .map(SubjectBinding::subjectId).toList();
+        return owners.contains(subject)
+                && noneCanAct(organizationId, owners.stream().filter(owner -> !owner.equals(subject)).toList());
+    }
+
+    /** Somebody without a profile counts as able to act: they have only not visited yet. */
+    private boolean noneCanAct(String organizationId, List<String> owners) {
+
+        return owners.isEmpty() || directory.byIds(organizationId, owners).stream()
+                .filter(owner -> owner.status() == MemberStatus.DEACTIVATED).map(DirectoryUser::userId).toList()
+                .containsAll(owners);
     }
 
     /** Whether {@code subject} going would leave an Organization without an Owner it cannot get back. */

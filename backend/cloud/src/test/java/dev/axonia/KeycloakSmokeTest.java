@@ -4,6 +4,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +93,26 @@ class KeycloakSmokeTest {
     }
 
     @Test
+    void me_withATokenCarryingTwoHundredDirectoryGroupsOfEachOfTwoConnections() throws Exception {
+
+        // given
+        ensureOrganization("default");
+        var username = "many-groups-" + UUID.randomUUID();
+        var groups = Stream.of("northwind-directory-1a2b3c4d:", "northwind-directory-5e6f7a8b:")
+                .flatMap(alias -> Stream.generate(() -> alias + UUID.randomUUID()).limit(200)).toList();
+        createPerson(username, groups);
+        var token = passwordGrantToken(username);
+
+        // when
+        var response = http.send(HttpRequest.newBuilder(URI.create(apiUrl("/axonia/me")))
+                .header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
+
+        // then
+        assertThat(token).hasSizeGreaterThan(32 * 1024);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    }
+
+    @Test
     void loginPage_usesTheAxoniaTheme() throws Exception {
 
         // given the authorization endpoint for the SPA client. The client requires
@@ -132,6 +156,21 @@ class KeycloakSmokeTest {
 
         assertThat(response.statusCode()).as("token endpoint response: %s", response.body()).isEqualTo(200);
         return jsonMapper.readTree(response.body()).get("access_token").asString();
+    }
+
+    private void createPerson(String username, List<String> groups) throws Exception {
+
+        var person = Map.of("username", username, "enabled", true, "email", username + "@northwind.example",
+                "emailVerified", true, "firstName", "Many", "lastName", "Groups", "attributes",
+                Map.of("displayName", List.of("Many Groups"), "groups", groups), "credentials",
+                List.of(Map.of("type", "password", "value", "password", "temporary", false)));
+        var response = http.send(
+                HttpRequest.newBuilder(URI.create(SharedKeycloak.baseUrl() + "/admin/realms/axonia-dev/users"))
+                        .header("Authorization", "Bearer " + SharedKeycloak.adminToken())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(person))).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
     }
 
     private void ensureOrganization(String organizationId) {
