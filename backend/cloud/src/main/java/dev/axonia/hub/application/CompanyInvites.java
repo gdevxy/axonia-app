@@ -2,6 +2,7 @@ package dev.axonia.hub.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -106,6 +107,6 @@ public class CompanyInvites {
         inviteReset.revokeAll(company);
         return InviteLink.from(inviteStore.add(CommunityInvite.builder().organizationId(company)
                 .code(InviteCodes.next()).createdBy(claimsReader.read().userId())
-                .expiresAt(clock.instant().plus(LIFETIME)).useCount(0).build()));
+                .expiresAt(clock.instant().truncatedTo(ChronoUnit.MILLIS).plus(LIFETIME)).useCount(0).build()));
     }
 }
