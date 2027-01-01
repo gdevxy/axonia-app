@@ -26,6 +26,7 @@ import dev.axonia.community.domain.LookAndFeelAsset;
 import dev.axonia.media.api.ImageHeaders;
 import dev.axonia.media.api.ImageUpload;
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.error.ValidationException;
@@ -35,7 +36,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -59,6 +59,9 @@ class LookAndFeelServiceTest {
 
     @Mock
     private MediaStorage mediaStorage;
+
+    @Mock
+    private StoredMediaRemoval storedMedia;
 
     @Mock
     private CommunityService communityService;
@@ -154,7 +157,7 @@ class LookAndFeelServiceTest {
         sut.addLookAndFeelAsset("backend-guild", LookAndFeelAsset.BADGE, upload);
 
         // then
-        verify(mediaStorage).delete("communities/1/badge/old.png");
+        verify(storedMedia).remove("default", "communities/1/badge/old.png");
     }
 
     @Test
@@ -172,7 +175,7 @@ class LookAndFeelServiceTest {
 
         // then
         assertThat(actual).isSameAs(expected);
-        verify(mediaStorage).delete("communities/1/hero/old.jpg");
+        verify(storedMedia).remove("default", "communities/1/hero/old.jpg");
     }
 
     @Test
@@ -288,21 +291,6 @@ class LookAndFeelServiceTest {
 
         // then
         verifyNoInteractions(eventPublisher);
-    }
-
-    @Test
-    void deleteQuietly_swallowsRuntimeException() {
-
-        // given
-        var entity = CommunityRecordMother.any().id(1L).heroKey("communities/1/hero/old.jpg").build();
-        when(communityStore.findBySlug("default", "backend-guild")).thenReturn(Optional.of(entity));
-        when(communityStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(communityService.getBySlug("backend-guild")).thenReturn(Community.builder().build());
-        doThrow(new RuntimeException("store failure")).when(mediaStorage).delete(any());
-
-        // when / then - storage exception must NOT propagate
-        assertThatCode(() -> sut.removeLookAndFeelAsset("backend-guild", LookAndFeelAsset.HERO))
-                .doesNotThrowAnyException();
     }
 
     @Test

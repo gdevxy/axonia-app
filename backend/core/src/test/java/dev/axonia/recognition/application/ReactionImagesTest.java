@@ -69,17 +69,9 @@ class ReactionImagesTest {
     }
 
     @Test
-    void deletingWithNoKeyDoesNothing() {
-
-        images.deleteBlob(null);
-
-        verifyNoInteractions(mediaStorage);
-    }
-
-    @Test
     void deletingAnExistingKeyCallsStorageDelete() {
 
-        images.deleteBlob("reactions/" + ORG + "/x.png");
+        images.discard("reactions/" + ORG + "/x.png");
 
         verify(mediaStorage).delete("reactions/" + ORG + "/x.png");
     }
@@ -89,7 +81,7 @@ class ReactionImagesTest {
 
         doThrow(new RuntimeException("object store down")).when(mediaStorage).delete("reactions/" + ORG + "/x.png");
 
-        assertThatCode(() -> images.deleteBlob("reactions/" + ORG + "/x.png")).doesNotThrowAnyException();
+        assertThatCode(() -> images.discard("reactions/" + ORG + "/x.png")).doesNotThrowAnyException();
     }
 
     /** A 1x1 PNG: the magic bytes are what ImageValidator checks, so a real header is required. */

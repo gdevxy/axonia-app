@@ -1,44 +1,16 @@
 package dev.axonia.media.api;
 
-import java.util.List;
-
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Collection;
 
 /**
- * Deletes stored media together with the rows that named it. Object storage has no rollback, so it waits for the
- * commit. A failure there is logged and never fatal: an orphaned image is acceptable residue, a row is not.
+ * Deletes stored media together with the rows that named it. Object storage has no rollback, so the objects go after
+ * the commit, and one that is still there then is tried again until the store no longer holds it.
  */
-@Slf4j
-@Component
-@RequiredArgsConstructor
-public class StoredMediaRemoval {
+public interface StoredMediaRemoval {
 
-    private final MediaStorage mediaStorage;
+    /** Must be called inside the transaction that drops the last row naming these keys. */
+    void remove(String organizationId, Collection<String> keys);
 
-    /** Must be called inside the transaction that deletes the rows. */
-    public void afterCommit(List<String> keys) {
-
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-
-            @Override
-            public void afterCommit() {
-
-                keys.forEach(StoredMediaRemoval.this::deleteQuietly);
-            }
-        });
-    }
-
-    private void deleteQuietly(String key) {
-
-        try {
-            mediaStorage.delete(key);
-        } catch (RuntimeException ex) {
-            log.warn("Orphaned media blob '{}': storage delete failed after its rows were deleted", key, ex);
-        }
-    }
+    /** The same for one key. A {@code null} names nothing and removes nothing. */
+    void remove(String organizationId, String key);
 }

@@ -6,8 +6,8 @@ package dev.axonia.shared.api.personaldata;
  * {@code cleared} counts columns nulled in place: a live pointer to this person, not a historical fact, on a row that
  * otherwise survives. {@code anonymised} counts columns where the person was replaced by the erasure's surrogate,
  * because the row is community history and survives, unnamed. {@code mediaResidue} counts personal media the eraser
- * could not delete because object storage failed - not a fatal error, but a fact that must survive to the receipt so it
- * can be seen and re-run.
+ * could not delete at once because object storage failed - not a fatal error, and tried again until it is gone, but a
+ * fact that must survive to the receipt so it can be seen.
  */
 public record ErasureCounts(long deleted, long cleared, long anonymised, long mediaResidue) {
 

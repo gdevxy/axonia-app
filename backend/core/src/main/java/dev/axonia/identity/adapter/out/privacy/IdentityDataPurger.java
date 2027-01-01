@@ -12,9 +12,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * Removes every identity row for one organization - hub tenant deletion's identity slice.
  * {@code directory_group_member} carries its own {@code organization_id} and cascades from {@code directory_group}; it
- * is still deleted explicitly first, ahead of its parent, rather than relying on the cascade. Synced avatar blobs are
- * deleted best-effort before the rows go (the keys live on the rows): a storage failure is logged, never fatal -
- * orphaned blobs are acceptable residue, missing tenant rows are not.
+ * is still deleted explicitly first, ahead of its parent, rather than relying on the cascade. Avatar blobs are read
+ * before the rows go (the keys live on the rows) and deleted through {@link StoredMediaRemoval}.
  *
  * <p>
  * A table another module owns is deleted by that module's own {@link OrganizationDataPurger}; none carries a foreign
@@ -31,7 +30,7 @@ public class IdentityDataPurger implements OrganizationDataPurger {
     public void purge(String organizationId) {
 
         var params = Map.of("org", organizationId);
-        deleteAvatarBlobs(params);
+        deleteAvatarBlobs(organizationId, params);
         jdbc.update("DELETE FROM directory_group_member WHERE organization_id = :org", params);
         jdbc.update("DELETE FROM directory_group WHERE organization_id = :org", params);
         jdbc.update("DELETE FROM scim_token WHERE organization_id = :org", params);
@@ -43,15 +42,14 @@ public class IdentityDataPurger implements OrganizationDataPurger {
     }
 
     /**
-     * Synced avatar photos and any member-uploaded overrides are personal data; both leave with the tenant. Best-effort
-     * like community media.
+     * Synced avatar photos and any member-uploaded overrides are personal data; both leave with the tenant.
      */
-    private void deleteAvatarBlobs(Map<String, String> params) {
+    private void deleteAvatarBlobs(String organizationId, Map<String, String> params) {
 
         var keys = jdbc.queryForList("SELECT avatar_media_key AS key FROM identity_user "
                 + "WHERE organization_id = :org AND avatar_media_key IS NOT NULL " + "UNION ALL "
                 + "SELECT avatar_override_key AS key FROM identity_user "
                 + "WHERE organization_id = :org AND avatar_override_key IS NOT NULL", params, String.class);
-        storedMedia.afterCommit(keys);
+        storedMedia.remove(organizationId, keys);
     }
 }

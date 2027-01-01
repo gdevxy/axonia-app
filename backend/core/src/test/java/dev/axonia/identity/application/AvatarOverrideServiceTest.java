@@ -19,6 +19,7 @@ import dev.axonia.identity.domain.UserAccountMother;
 import dev.axonia.media.api.ImageHeaders;
 import dev.axonia.media.api.ImageUpload;
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.error.ValidationException;
 
@@ -29,7 +30,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,6 +53,9 @@ class AvatarOverrideServiceTest {
     private MediaStorage mediaStorage;
 
     @Mock
+    private StoredMediaRemoval storedMedia;
+
+    @Mock
     private Clock clock;
 
     private AvatarOverrideService service;
@@ -63,7 +66,7 @@ class AvatarOverrideServiceTest {
         lenient().when(claimsReader.read())
                 .thenReturn(IdentityClaims.builder().organizationId(ORG).userId(USER).build());
         lenient().when(clock.instant()).thenReturn(NOW);
-        service = new AvatarOverrideService(userStore, claimsReader, mediaStorage, clock);
+        service = new AvatarOverrideService(userStore, claimsReader, mediaStorage, storedMedia, clock);
     }
 
     private void seedUser(String overrideKey) {
@@ -77,7 +80,7 @@ class AvatarOverrideServiceTest {
 
         seedUser(null);
 
-        var previousKey = service.set(new ImageUpload(pngBytes(), "image/png", "me.png"));
+        service.set(new ImageUpload(pngBytes(), "image/png", "me.png"));
 
         var updateCaptor = ArgumentCaptor.forClass(AvatarOverrideUpdate.class);
         verify(userStore).updateAvatarOverride(updateCaptor.capture(), eq(NOW));
@@ -85,73 +88,29 @@ class AvatarOverrideServiceTest {
         assertThat(update.organizationId()).isEqualTo(ORG);
         assertThat(update.userId()).isEqualTo(USER);
         assertThat(update.key()).startsWith("avatars/" + ORG + "/").endsWith(".png");
-        assertThat(previousKey).isNull();
-        verify(mediaStorage, never()).delete(anyString());
+        verify(storedMedia).remove(ORG, (String) null);
     }
 
-    /**
-     * The realistic caller shape (see UserController): the transactional write returns the key it superseded, and only
-     * once that call has returned - its transaction already committed - does the caller hand the key to
-     * {@link AvatarOverrideService#deletePreviousBlob(String)}.
-     */
     @Test
-    void replacingAnOverrideDeletesTheBlobItReplacedOnceTheWriteHasCommitted() {
+    void replacingAnOverrideRemovesTheImageItReplaced() {
 
         seedUser("avatars/" + ORG + "/old.png");
 
-        var previousKey = service.set(new ImageUpload(pngBytes(), "image/png", "me.png"));
+        service.set(new ImageUpload(pngBytes(), "image/png", "me.png"));
+
+        verify(storedMedia).remove(ORG, "avatars/" + ORG + "/old.png");
         verify(mediaStorage, never()).delete(anyString());
-
-        service.deletePreviousBlob(previousKey);
-
-        assertThat(previousKey).isEqualTo("avatars/" + ORG + "/old.png");
-        verify(mediaStorage).delete("avatars/" + ORG + "/old.png");
     }
 
     @Test
-    void deletePreviousBlobWithNoKeyDeletesNothing() {
-
-        service.deletePreviousBlob(null);
-
-        verifyNoInteractions(mediaStorage);
-    }
-
-    @Test
-    void clearingDeletesTheBlobAndTheColumnsOnceTheWriteHasCommitted() {
+    void clearingRemovesTheImageAndTheColumns() {
 
         seedUser("avatars/" + ORG + "/own.png");
 
-        var previousKey = service.clear();
-        verify(mediaStorage, never()).delete(anyString());
-
-        service.deletePreviousBlob(previousKey);
-
-        verify(mediaStorage).delete("avatars/" + ORG + "/own.png");
-        verify(userStore).clearAvatarOverride(ORG, USER, NOW);
-    }
-
-    @Test
-    void clearingWithNoOverrideDeletesNothing() {
-
-        seedUser(null);
-
-        var previousKey = service.clear();
-        service.deletePreviousBlob(previousKey);
+        service.clear();
 
         verify(userStore).clearAvatarOverride(ORG, USER, NOW);
-        verifyNoInteractions(mediaStorage);
-    }
-
-    @Test
-    void aFailedBlobDeleteIsSwallowedRatherThanFailingTheCall() {
-
-        seedUser("avatars/" + ORG + "/own.png");
-        doThrow(new RuntimeException("object store down")).when(mediaStorage).delete("avatars/" + ORG + "/own.png");
-
-        var previousKey = service.clear();
-
-        assertThatCode(() -> service.deletePreviousBlob(previousKey)).doesNotThrowAnyException();
-        verify(userStore).clearAvatarOverride(ORG, USER, NOW);
+        verify(storedMedia).remove(ORG, "avatars/" + ORG + "/own.png");
     }
 
     @Test

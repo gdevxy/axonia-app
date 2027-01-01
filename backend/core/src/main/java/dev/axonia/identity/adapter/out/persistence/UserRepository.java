@@ -177,8 +177,8 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
     void upsert(@Param("user") UserUpsert user, @Param("seenAt") Instant seenAt);
 
     /** Writes the outcome of one successful avatar sync. Keyed by (organization, subject) like every other write. */
-    default void updateSyncedAvatar(AvatarSyncUpdate update) {
-        writeSyncedAvatar(update, update.avatarSyncedAt());
+    default boolean updateSyncedAvatar(AvatarSyncUpdate update) {
+        return writeSyncedAvatar(update, update.avatarSyncedAt());
     }
 
     /**
@@ -193,7 +193,7 @@ public interface UserRepository extends CrudRepository<UserEntity, Long>, UserSe
                 avatar_synced_at = :syncedAt, updated_at = :syncedAt
             WHERE organization_id = :#{#u.organizationId} AND user_id = :#{#u.userId}
             """)
-    void writeSyncedAvatar(@Param("u") AvatarSyncUpdate u, @Param("syncedAt") Instant syncedAt);
+    boolean writeSyncedAvatar(@Param("u") AvatarSyncUpdate u, @Param("syncedAt") Instant syncedAt);
 
     /** Stamps a successful "checked, unchanged" sync without touching the avatar itself. */
     @Modifying

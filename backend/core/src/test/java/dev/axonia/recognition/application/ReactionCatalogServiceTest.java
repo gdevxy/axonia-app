@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import dev.axonia.access.api.AuthorizationGate;
 import dev.axonia.access.api.Permission;
 import dev.axonia.media.api.MediaLinks;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.recognition.application.port.out.CurrentUser;
 import dev.axonia.recognition.application.port.out.CustomReactionStore;
 import dev.axonia.recognition.application.port.out.OrganizationContext;
@@ -35,6 +36,7 @@ class ReactionCatalogServiceTest {
     private OrganizationContext organizationContext;
     private CurrentUser currentUser;
     private AuthorizationGate gate;
+    private StoredMediaRemoval storedMedia;
     private ReactionCatalogService service;
 
     @BeforeEach
@@ -43,11 +45,12 @@ class ReactionCatalogServiceTest {
         organizationContext = mock(OrganizationContext.class);
         currentUser = mock(CurrentUser.class);
         gate = mock(AuthorizationGate.class);
+        storedMedia = mock(StoredMediaRemoval.class);
         when(organizationContext.organizationId()).thenReturn(ORG);
         when(currentUser.userId()).thenReturn(USER);
         when(store.save(any())).thenAnswer(i -> i.getArgument(0));
         service = new ReactionCatalogService(store, organizationContext, currentUser, gate,
-                new MediaLinks("https://media.example.test"));
+                new MediaLinks("https://media.example.test"), storedMedia);
     }
 
     @Test
@@ -275,9 +278,9 @@ class ReactionCatalogServiceTest {
         var own = aReaction(6L, CustomReaction.PENDING, "clapping", "reactions/org-1/cl.png", USER);
         when(store.find(ORG, 6L)).thenReturn(Optional.of(own));
 
-        var key = service.remove(6L);
+        service.remove(6L);
 
-        assertThat(key).isEqualTo("reactions/org-1/cl.png");
+        verify(storedMedia).remove(ORG, "reactions/org-1/cl.png");
         verify(gate, never()).requirePermission(Permission.REACTION_WRITE);
         verify(store).remove(own);
     }
@@ -299,9 +302,9 @@ class ReactionCatalogServiceTest {
         var approved = aReaction(8L, CustomReaction.APPROVED, "clapping", "reactions/org-1/cl.png", USER);
         when(store.find(ORG, 8L)).thenReturn(Optional.of(approved));
 
-        var key = service.remove(8L);
+        service.remove(8L);
 
-        assertThat(key).isEqualTo("reactions/org-1/cl.png");
+        verify(storedMedia).remove(ORG, "reactions/org-1/cl.png");
         verify(gate).requirePermission(Permission.REACTION_WRITE);
     }
 

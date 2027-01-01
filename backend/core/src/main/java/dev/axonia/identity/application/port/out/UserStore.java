@@ -72,7 +72,8 @@ public interface UserStore {
     /** Race-safe just-in-time insert or refresh of one sign-in's profile. */
     void upsert(UserUpsert user, Instant seenAt);
 
-    void updateSyncedAvatar(AvatarSyncUpdate update);
+    /** Whether a profile was there to take it. */
+    boolean updateSyncedAvatar(AvatarSyncUpdate update);
 
     void touchAvatarSyncedAt(String organizationId, String userId, Instant syncedAt);
 

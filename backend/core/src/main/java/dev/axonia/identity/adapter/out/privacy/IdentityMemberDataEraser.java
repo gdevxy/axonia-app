@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.personaldata.ErasureCounts;
 import dev.axonia.shared.api.personaldata.MemberDataEraser;
 import dev.axonia.shared.api.personaldata.MemberErasure;
@@ -39,6 +40,7 @@ public class IdentityMemberDataEraser implements MemberDataEraser {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final MediaStorage mediaStorage;
+    private final StoredMediaRemoval storedMedia;
 
     @Override
     @Transactional
@@ -46,7 +48,7 @@ public class IdentityMemberDataEraser implements MemberDataEraser {
 
         var params = Map.of("org", erasure.organizationId(), "user", erasure.userId());
         var identityRow = findIdentityUser(params);
-        var mediaResidue = identityRow.map(this::deleteAvatarBlob).orElse(0L);
+        var mediaResidue = identityRow.map(row -> deleteAvatarBlobs(erasure.organizationId(), row)).orElse(0L);
         var scimId = identityRow.flatMap(IdentityMemberDataEraser::scimIdOf);
 
         var deleted = jdbc.update("DELETE FROM personal_access_token WHERE organization_id = :org AND user_id = :user",
@@ -80,12 +82,13 @@ public class IdentityMemberDataEraser implements MemberDataEraser {
                 Map.of("org", organizationId, "scimId", scimId.get()));
     }
 
-    private long deleteAvatarBlob(Map<String, Object> identityRow) {
+    private long deleteAvatarBlobs(String organizationId, Map<String, Object> identityRow) {
 
         var residue = 0L;
         for (var column : new String[]{"avatar_media_key", "avatar_override_key"}) {
             var key = (String) identityRow.get(column);
             if (key != null && deleteQuietly(key)) {
+                storedMedia.remove(organizationId, key);
                 residue++;
             }
         }
@@ -99,7 +102,9 @@ public class IdentityMemberDataEraser implements MemberDataEraser {
             mediaStorage.delete(key);
             return false;
         } catch (RuntimeException ex) {
-            log.warn("Avatar blob '{}' could not be deleted during member erasure - counted as media residue", key, ex);
+            log.warn(
+                    "Avatar blob '{}' could not be deleted during member erasure - counted as media residue, tried again later",
+                    key, ex);
             return true;
         }
     }

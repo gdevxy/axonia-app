@@ -105,6 +105,8 @@ It is deliberately thin: the actual personal data lives in the modules that hold
   What a customer's directory decided about somebody stays for as long as the directory keeps them.
 - **Images go once the deletion is saved.**
   A deletion of a community or a company that does not complete leaves every image where it was.
+  The same holds for an image that is replaced or removed on its own: a picture of a person, a community's badge or hero, a reaction.
+  An image the store could not delete at that moment is remembered by its key and tried again every few minutes until it is gone.
 - **A conversion notice is the person's own and short-lived.**
   It names the person and the community that became part of a company, until they have seen it, leave, are removed, are switched off by the directory or are erased.
   Their export contains it while it is there.

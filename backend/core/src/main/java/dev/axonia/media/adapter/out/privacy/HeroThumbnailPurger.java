@@ -9,10 +9,7 @@ import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.personaldata.OrganizationDataPurger;
 import lombok.RequiredArgsConstructor;
 
-/**
- * Removes a closed tenant's composed hero thumbnails. A stored image is deleted best-effort: an orphaned blob is
- * acceptable residue, a tenant row is not.
- */
+/** Removes a closed tenant's composed hero thumbnails, each with its stored image. */
 @Component
 @RequiredArgsConstructor
 public class HeroThumbnailPurger implements OrganizationDataPurger {
@@ -24,8 +21,8 @@ public class HeroThumbnailPurger implements OrganizationDataPurger {
     public void purge(String organizationId) {
 
         var params = Map.of("org", organizationId);
-        storedMedia.afterCommit(jdbc.queryForList("SELECT media_key FROM hero_thumbnail WHERE organization_id = :org",
-                params, String.class));
+        storedMedia.remove(organizationId, jdbc.queryForList(
+                "SELECT media_key FROM hero_thumbnail WHERE organization_id = :org", params, String.class));
         jdbc.update("DELETE FROM hero_thumbnail WHERE organization_id = :org", params);
     }
 }

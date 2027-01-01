@@ -93,6 +93,7 @@ TRUNCATE TABLE
     role_permission,
     roundup_settings,
     hero_thumbnail,
+    stored_media_removal,
     scim_token,
     session_attendance,
     session_audience,

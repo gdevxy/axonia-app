@@ -21,7 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 import dev.axonia.media.api.ImageUploads;
 import dev.axonia.recognition.api.ContributionType;
 import dev.axonia.recognition.application.ReactionCatalogService;
-import dev.axonia.recognition.application.ReactionImages;
 import dev.axonia.recognition.application.ReactionProposals;
 import dev.axonia.recognition.application.ReactionRequest;
 import dev.axonia.recognition.application.ReactionService;
@@ -37,8 +36,6 @@ import lombok.RequiredArgsConstructor;
 public class ReactionController {
 
     private final ReactionCatalogService catalog;
-
-    private final ReactionImages images;
 
     private final ReactionProposals proposals;
 
@@ -113,6 +110,6 @@ public class ReactionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(@PathVariable Long id) {
 
-        images.deleteBlob(catalog.remove(id));
+        catalog.remove(id);
     }
 }

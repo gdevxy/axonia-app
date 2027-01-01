@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.axonia.access.api.AuthorizationGate;
 import dev.axonia.access.api.Permission;
 import dev.axonia.media.api.MediaLinks;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.recognition.application.port.out.CurrentUser;
 import dev.axonia.recognition.application.port.out.CustomReactionStore;
 import dev.axonia.recognition.application.port.out.OrganizationContext;
@@ -50,6 +51,8 @@ public class ReactionCatalogService {
     private final AuthorizationGate gate;
 
     private final MediaLinks mediaLinks;
+
+    private final StoredMediaRemoval storedMedia;
 
     /** What every member may use. Ungated: without it there is nothing to react with. */
     @Transactional(readOnly = true)
@@ -129,12 +132,11 @@ public class ReactionCatalogService {
     }
 
     /**
-     * Declining a proposal, withdrawing one's own, and removing an approved reaction are one act with three names.
-     * Returns the image key whose blob the caller deletes <em>after</em> this transaction has committed - object
-     * storage has no rollback, so a delete issued before commit outlives a commit that then fails.
+     * Declining a proposal, withdrawing one's own, and removing an approved reaction are one act with three names. The
+     * image goes with it.
      */
     @Transactional
-    public String remove(Long id) {
+    public void remove(Long id) {
 
         var organizationId = organizationContext.organizationId();
         var entity = require(organizationId, id);
@@ -144,7 +146,7 @@ public class ReactionCatalogService {
             gate.requirePermission(Permission.REACTION_WRITE);
         }
         store.remove(entity);
-        return entity.imageKey();
+        storedMedia.remove(organizationId, entity.imageKey());
     }
 
     private void requireRoomForOneMore(String organizationId, String trimmed, boolean publishesDirectly) {

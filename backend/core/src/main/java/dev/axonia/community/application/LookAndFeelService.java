@@ -20,13 +20,12 @@ import dev.axonia.media.api.ImageUpload;
 import dev.axonia.media.api.ImageValidator;
 import dev.axonia.media.api.MediaKeys;
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.error.ValidationException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LookAndFeelService {
@@ -36,6 +35,7 @@ public class LookAndFeelService {
     private final CurrentUser currentUser;
     private final OrganizationContext organizationContext;
     private final MediaStorage mediaStorage;
+    private final StoredMediaRemoval storedMedia;
     private final CommunityService communityService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -66,7 +66,7 @@ public class LookAndFeelService {
         if (asset == LookAndFeelAsset.BADGE) {
             eventPublisher.publishEvent(new CommunityLookChanged(organizationId, key, entity.getAccentColor()));
         }
-        deleteQuietly(previousKey);
+        storedMedia.remove(organizationId, previousKey);
         return communityService.getBySlug(slug);
     }
 
@@ -81,7 +81,7 @@ public class LookAndFeelService {
         if (asset == LookAndFeelAsset.BADGE) {
             eventPublisher.publishEvent(new CommunityLookChanged(organizationId, null, entity.getAccentColor()));
         }
-        deleteQuietly(previousKey);
+        storedMedia.remove(organizationId, previousKey);
         return communityService.getBySlug(slug);
     }
 
@@ -139,17 +139,5 @@ public class LookAndFeelService {
         return asset == LookAndFeelAsset.BADGE
                 ? entity.toBuilder().badgeFocusX(x).badgeFocusY(y).build()
                 : entity.toBuilder().heroFocusX(x).heroFocusY(y).build();
-    }
-
-    private void deleteQuietly(String key) {
-
-        if (key == null) {
-            return;
-        }
-        try {
-            mediaStorage.delete(key);
-        } catch (RuntimeException e) {
-            log.warn("Failed to delete media object {}", key, e);
-        }
     }
 }

@@ -40,15 +40,9 @@ public class ReactionImages {
         return key;
     }
 
-    /**
-     * Called only after the transaction that dropped the row has committed. A blob orphaned by a failure here is
-     * strictly better than a row pointing at a blob that is already gone.
-     */
-    public void deleteBlob(String key) {
+    /** Takes back an image whose proposal was refused, so no row ever named it. */
+    public void discard(String key) {
 
-        if (key == null) {
-            return;
-        }
         try {
             mediaStorage.delete(key);
         } catch (RuntimeException e) {

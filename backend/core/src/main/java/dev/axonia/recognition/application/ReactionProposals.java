@@ -35,7 +35,7 @@ public class ReactionProposals {
         try {
             return catalog.propose(name, imageKey);
         } catch (RuntimeException e) {
-            images.deleteBlob(imageKey);
+            images.discard(imageKey);
             throw e;
         }
     }

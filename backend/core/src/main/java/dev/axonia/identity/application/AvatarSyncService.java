@@ -1,6 +1,5 @@
 package dev.axonia.identity.application;
 
-import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,11 +15,9 @@ import dev.axonia.identity.application.port.out.DirectoryAccessDeniedException;
 import dev.axonia.identity.application.port.out.DirectoryPhotoSource;
 import dev.axonia.identity.application.port.out.UserStore;
 import dev.axonia.identity.domain.AvatarPhoto;
-import dev.axonia.identity.domain.AvatarSyncUpdate;
 import dev.axonia.identity.domain.UserAccount;
-import dev.axonia.media.api.MediaKeys;
-import dev.axonia.media.api.MediaStorage;
 import dev.axonia.shared.api.secret.TokenHasher;
+import dev.axonia.shared.api.tenancy.OrganizationScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -58,7 +55,7 @@ public class AvatarSyncService {
     private final UserStore userStore;
     private final DirectoryPhotoSource photoSource;
     private final ClaimPhotoSource claimUrlPhotoSource;
-    private final MediaStorage mediaStorage;
+    private final MirroredAvatars mirroredAvatars;
     private final OrganizationIdpResolver resolver;
     private final GraphAppRegistration graphApp;
     private final AvatarSyncExecutor avatarSyncExecutor;
@@ -114,7 +111,7 @@ public class AvatarSyncService {
         }
         var accepted = avatarSyncExecutor.trySubmit(() -> {
             try {
-                sync(user, aadTenantId, claimAvatarUrl);
+                OrganizationScope.runAs(user.organizationId(), () -> sync(user, aadTenantId, claimAvatarUrl));
             } finally {
                 inFlight.remove(key);
             }
@@ -182,8 +179,7 @@ public class AvatarSyncService {
     private void handleNoPhoto(UserAccount user) {
 
         if (user.avatarMediaKey() != null) {
-            userStore.clearSyncedAvatar(user.organizationId(), user.userId(), clock.instant());
-            deleteQuietly(user.avatarMediaKey());
+            mirroredAvatars.clear(user);
         } else {
             userStore.touchAvatarSyncedAt(user.organizationId(), user.userId(), clock.instant());
         }
@@ -196,23 +192,6 @@ public class AvatarSyncService {
             handleNoPhoto(user);
             return;
         }
-        var bytes = photo.get().bytes();
-        var key = MediaKeys.avatar(user.organizationId(), photo.get().contentType());
-        mediaStorage.store(key, new ByteArrayInputStream(bytes), photo.get().contentType(), bytes.length);
-        userStore.updateSyncedAvatar(AvatarSyncUpdate.builder().organizationId(user.organizationId())
-                .userId(user.userId()).avatarMediaKey(key).avatarEtag(etag).avatarSyncedAt(clock.instant()).build());
-        deleteQuietly(user.avatarMediaKey());
-    }
-
-    private void deleteQuietly(String key) {
-
-        if (key == null) {
-            return;
-        }
-        try {
-            mediaStorage.delete(key);
-        } catch (RuntimeException e) {
-            log.warn("Orphaned media blob '{}' - storage delete failed after avatar refresh", key, e);
-        }
+        mirroredAvatars.replace(user, photo.get(), etag);
     }
 }

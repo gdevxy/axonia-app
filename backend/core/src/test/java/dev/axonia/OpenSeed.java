@@ -155,6 +155,8 @@ public final class OpenSeed {
         jdbc.update("INSERT INTO hero_thumbnail (organization_id, community_id, hero_key, slice_index, accent_hex, "
                 + "media_key, created_at) VALUES (:org, :communityId, 'layer3-hero.png', 0, '#786a7e', "
                 + "'layer3-thumbnail.jpg', now())", Map.of("org", ORG, "communityId", communityId));
+        jdbc.update("INSERT INTO stored_media_removal (media_key, organization_id, requested_at) "
+                + "VALUES ('layer3-removal.jpg', :org, now())", Map.of("org", ORG));
         seedOnboarding();
     }
 

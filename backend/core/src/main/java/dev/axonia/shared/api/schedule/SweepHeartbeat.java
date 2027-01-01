@@ -116,6 +116,8 @@ public class SweepHeartbeat {
 
         public static final Sweep MENTORING_LISTING = new Sweep("mentoring-listing");
 
+        public static final Sweep STORED_MEDIA_REMOVAL = new Sweep("stored-media-removal");
+
         public Sweep {
 
             MeterVocabulary.requireTag(tag);
@@ -124,7 +126,7 @@ public class SweepHeartbeat {
         static List<Sweep> open() {
 
             return List.of(COMMUNICATION_PRODUCE, COMMUNICATION_DRAIN, COMMUNICATION_RETENTION,
-                    AGENT_CONNECTION_RETENTION, MENTORING_MEETING_REMINDER, MENTORING_LISTING);
+                    AGENT_CONNECTION_RETENTION, MENTORING_MEETING_REMINDER, MENTORING_LISTING, STORED_MEDIA_REMOVAL);
         }
     }
 

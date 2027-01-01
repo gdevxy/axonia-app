@@ -27,7 +27,7 @@ class SelfHostedMeterVocabularyTest {
 
         assertThat(tags("axonia.sweep.runs", "sweep")).containsExactly("agent-connection-retention",
                 "communication-drain", "communication-produce", "communication-retention", "mentoring-listing",
-                "mentoring-meeting-reminder");
+                "mentoring-meeting-reminder", "stored-media-removal");
     }
 
     @Test

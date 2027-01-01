@@ -1045,6 +1045,16 @@ class RlsIsolationTest {
                         + " 'rls-sneaky.jpg', now())");
     }
 
+    @Test
+    @IsolationProbe("stored_media_removal")
+    void storedMediaRemovalIsOrganizationIsolated() throws Exception {
+        assertRowIsolated("stored_media_removal", "media_key = 'rls-removal.jpg'",
+                "INSERT INTO stored_media_removal (media_key, organization_id, requested_at)"
+                        + " VALUES ('rls-removal.jpg', 'default', now())",
+                "INSERT INTO stored_media_removal (media_key, organization_id, requested_at)"
+                        + " VALUES ('rls-removal-sneaky.jpg', 'default', now())");
+    }
+
     private static String mentoringPairing(int id) {
         return "INSERT INTO mentoring_pairing (id, organization_id, community_id, mentor_user_id, mentee_user_id,"
                 + " started_at, visibility) VALUES (" + id + ", 'default', 1, 'rls-mentor', 'rls-mentee-" + id

@@ -107,6 +107,8 @@ class IdentityMemberDataEraserTest extends FootprintTestSupport {
 
         assertThat(counts.mediaResidue()).isEqualTo(1);
         assertThat(countIdentityUser(TARGET)).isZero();
+        assertThat(jdbc.queryForList("SELECT media_key FROM stored_media_removal WHERE organization_id = :org",
+                Map.of("org", ORG), String.class)).containsExactly(TARGET_AVATAR_KEY);
     }
 
     @Test

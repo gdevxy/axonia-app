@@ -43,27 +43,18 @@ public class UserController {
         return userService.me();
     }
 
-    /**
-     * The member's own picture. Returns the refreshed profile so the caller re-renders from one response.
-     *
-     * <p>
-     * The blob {@code set} superseded is deleted here, after {@code set} has returned - its transaction has by then
-     * already committed, so a commit failure never leaves the profile pointing at a blob that is already gone.
-     */
+    /** The member's own picture. Returns the refreshed profile so the caller re-renders from one response. */
     @PutMapping(path = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     User setAvatar(@RequestParam("file") MultipartFile file) {
 
-        var previousKey = avatarOverrideService.set(ImageUploads.from(file));
-        avatarOverrideService.deletePreviousBlob(previousKey);
+        avatarOverrideService.set(ImageUploads.from(file));
         return userService.me();
     }
 
-    /** Same after-commit ordering as {@link #setAvatar(MultipartFile)}, for the blob {@code clear} superseded. */
     @DeleteMapping("/me/avatar")
     User clearAvatar() {
 
-        var previousKey = avatarOverrideService.clear();
-        avatarOverrideService.deletePreviousBlob(previousKey);
+        avatarOverrideService.clear();
         return userService.me();
     }
 

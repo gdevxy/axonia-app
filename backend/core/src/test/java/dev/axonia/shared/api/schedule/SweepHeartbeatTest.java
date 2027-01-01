@@ -101,7 +101,7 @@ class SweepHeartbeatTest {
 
         assertThat(Sweep.open().stream().map(Sweep::tag)).containsExactly("communication-produce",
                 "communication-drain", "communication-retention", "agent-connection-retention",
-                "mentoring-meeting-reminder", "mentoring-listing");
+                "mentoring-meeting-reminder", "mentoring-listing", "stored-media-removal");
     }
 
     @Test

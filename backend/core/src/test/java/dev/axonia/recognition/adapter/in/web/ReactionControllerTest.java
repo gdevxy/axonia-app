@@ -191,7 +191,7 @@ class ReactionControllerTest extends ControllerTestSupport {
         var actual = proposeReaction("ship-it");
 
         actual.assertThat().hasStatus(HttpStatus.CONFLICT);
-        verify(images).deleteBlob("k");
+        verify(images).discard("k");
     }
 
     /** {@code toUpload}'s {@code catch (IOException)}, the same shape {@code UserControllerTest} exercises. */
@@ -256,14 +256,12 @@ class ReactionControllerTest extends ControllerTestSupport {
     }
 
     @Test
-    void removingADefinitionDeletesTheBlobItPointedAt() {
-
-        when(catalog.remove(2L)).thenReturn("reactions/acme/y.png");
+    void removingADefinition() {
 
         var actual = mvc.delete().uri(URI + "/{id}", 2L);
 
         actual.assertThat().hasStatus(HttpStatus.NO_CONTENT);
-        verify(images).deleteBlob("reactions/acme/y.png");
+        verify(catalog).remove(2L);
     }
 
     private MvcTestResult proposeReaction(String name) {

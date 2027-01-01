@@ -147,8 +147,8 @@ public class JdbcUserStore implements UserStore {
 
     @Override
     @Transactional
-    public void updateSyncedAvatar(AvatarSyncUpdate update) {
-        userRepository.updateSyncedAvatar(update);
+    public boolean updateSyncedAvatar(AvatarSyncUpdate update) {
+        return userRepository.updateSyncedAvatar(update);
     }
 
     @Override

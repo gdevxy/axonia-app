@@ -23,6 +23,7 @@ import dev.axonia.identity.domain.AvatarSyncUpdate;
 import dev.axonia.identity.domain.UserAccount;
 import dev.axonia.identity.domain.UserAccountMother;
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +36,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -71,6 +71,9 @@ class AvatarSyncServiceTest {
     private MediaStorage mediaStorage;
 
     @Mock
+    private StoredMediaRemoval storedMedia;
+
+    @Mock
     private AvatarSyncExecutor executor;
 
     @Mock
@@ -96,8 +99,9 @@ class AvatarSyncServiceTest {
         lenient().when(resolver.resolve(ORG))
                 .thenReturn(Optional.of(new OrganizationIdp(IdpProvider.ENTRA, TENANT, true)));
         lenient().when(graphApp.isConfigured()).thenReturn(true);
-        sut = new AvatarSyncService(userStore, photoSource, claimUrlPhotoSource, mediaStorage, resolver, graphApp,
-                executor, clock);
+        lenient().when(userStore.updateSyncedAvatar(any())).thenReturn(true);
+        sut = new AvatarSyncService(userStore, photoSource, claimUrlPhotoSource,
+                new MirroredAvatars(userStore, mediaStorage, storedMedia, clock), resolver, graphApp, executor, clock);
     }
 
     private UserAccount.UserAccountBuilder entraUser() {
@@ -307,7 +311,7 @@ class AvatarSyncServiceTest {
 
         // then
         verify(userStore).updateSyncedAvatar(any(AvatarSyncUpdate.class));
-        verify(mediaStorage).delete("avatars/acme/old.jpg");
+        verify(storedMedia).remove(ORG, "avatars/acme/old.jpg");
     }
 
     @Test
@@ -349,7 +353,7 @@ class AvatarSyncServiceTest {
         assertThat(updateCaptor.getValue().avatarMediaKey()).isEqualTo(keyCaptor.getValue());
         verify(userStore, never()).updateAvatarOverride(any(), any());
         verify(userStore, never()).clearAvatarOverride(any(), any(), any());
-        verify(mediaStorage, never()).delete("avatars/" + ORG + "/own.png");
+        verify(storedMedia, never()).remove(ORG, "avatars/" + ORG + "/own.png");
     }
 
     @Test
@@ -366,8 +370,8 @@ class AvatarSyncServiceTest {
         verify(userStore).clearSyncedAvatar(ORG, USER, NOW);
         verify(userStore, never()).updateAvatarOverride(any(), any());
         verify(userStore, never()).clearAvatarOverride(any(), any(), any());
-        verify(mediaStorage).delete("avatars/" + ORG + "/mirrored.jpg");
-        verify(mediaStorage, never()).delete("avatars/" + ORG + "/own.png");
+        verify(storedMedia).remove(ORG, "avatars/" + ORG + "/mirrored.jpg");
+        verify(storedMedia, never()).remove(ORG, "avatars/" + ORG + "/own.png");
     }
 
     @Test
@@ -383,7 +387,7 @@ class AvatarSyncServiceTest {
 
         // then
         verify(userStore).clearSyncedAvatar(ORG, USER, NOW);
-        verify(mediaStorage).delete("avatars/acme/old.jpg");
+        verify(storedMedia).remove(ORG, "avatars/acme/old.jpg");
     }
 
     @Test
@@ -456,7 +460,7 @@ class AvatarSyncServiceTest {
     }
 
     @Test
-    void maybeSync_blobDeleteFailureAfterRefresh_isTolerated() {
+    void maybeSync_memberErasedMeanwhile_removesThePhotoJustStored() {
 
         // given - the refresh succeeds but deleting the previous blob fails (orphan, not an error)
         when(userStore.findByOrganizationIdAndUserId(ORG, USER)).thenReturn(Optional.of(entraUser()
@@ -465,13 +469,15 @@ class AvatarSyncServiceTest {
                 .thenReturn(Optional.of(new DirectoryPhotoSource.PhotoMetadata("W/\"etag-2\"")));
         when(photoSource.fetchPhoto("entra-1", TENANT))
                 .thenReturn(Optional.of(new AvatarPhoto(new byte[]{1}, "image/jpeg")));
-        doThrow(new IllegalStateException("object store down")).when(mediaStorage).delete("avatars/acme/old.jpg");
+        when(userStore.updateSyncedAvatar(any())).thenReturn(false);
 
         // when - must not throw
         sut.maybeSync(ORG, USER, null);
 
         // then - the row update happened despite the failed delete
-        verify(userStore).updateSyncedAvatar(any(AvatarSyncUpdate.class));
+        var stored = ArgumentCaptor.forClass(String.class);
+        verify(mediaStorage).store(stored.capture(), any(InputStream.class), any(), anyLong());
+        verify(storedMedia).remove(ORG, stored.getValue());
     }
 
     @Test
@@ -586,7 +592,7 @@ class AvatarSyncServiceTest {
 
         then(userStore).should(never()).clearSyncedAvatar(any(), any(), any());
         then(userStore).should(never()).touchAvatarSyncedAt(any(), any(), any());
-        then(mediaStorage).should(never()).delete(any());
+        then(storedMedia).shouldHaveNoInteractions();
     }
 
     @Test
