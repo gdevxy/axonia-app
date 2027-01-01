@@ -371,8 +371,7 @@ class DepartureServiceTest extends DepartureTestSupport {
         // given
         var company = company();
         member(company, ALICE);
-        when(membershipSource.membershipsFor(ALICE))
-                .thenReturn(List.of(new OrganizationMembership(company, "Northwind")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(company)));
         signInTo(company, OLIVIA);
         removals.remove(ALICE, false);
 

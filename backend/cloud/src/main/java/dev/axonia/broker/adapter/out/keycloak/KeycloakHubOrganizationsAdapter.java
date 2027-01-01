@@ -20,10 +20,10 @@ import dev.axonia.shared.api.error.ConflictException;
 
 /**
  * Keycloak Admin-API adapter for self-serve hub Organizations. The KC org ALIAS is the axonia organization id - the
- * organization-membership mapper emits the alias as the {@code org} claim, so alias == RLS key. The KC org NAME carries
- * the human display name (surfaced by /me/organizations). Every hub gets a synthetic {@code
- * <alias>.hub.invalid} domain: KC organizations require one, and .invalid (RFC 2606) guarantees it never routes a real
- * email login.
+ * organization-membership mapper emits the alias as the {@code org} claim, so alias == RLS key. The KC org NAME is
+ * built from that id ({@link KeycloakOrganizations#nameOf}), and the name people gave is only its description, for
+ * whoever reads the admin console. Every hub gets a synthetic {@code <alias>.hub.invalid} domain: KC organizations
+ * require one, and .invalid (RFC 2606) guarantees it never routes a real email login.
  */
 @Component
 class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
@@ -50,7 +50,8 @@ class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
         var organization = findByAlias(alias).orElseThrow(
                 () -> new IllegalStateException("No Keycloak organization with alias '" + alias + "' to rename"));
         var body = new HashMap<>(organization);
-        body.put("name", displayName);
+        body.put("name", KeycloakOrganizations.nameOf(alias));
+        body.put("description", displayName);
         restClient.put().uri("/admin/realms/{realm}/organizations/{orgId}", props.realm(), organization.get("id"))
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
     }
@@ -148,8 +149,8 @@ class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
     }
 
     private String createOrganization(String alias, String displayName) {
-        var body = Map.of("name", displayName, "alias", alias, "domains",
-                List.of(Map.of("name", OrganizationDomain.placeholderOf(alias).name())));
+        var body = Map.of("name", KeycloakOrganizations.nameOf(alias), "description", displayName, "alias", alias,
+                "domains", List.of(Map.of("name", OrganizationDomain.placeholderOf(alias).name())));
         var response = restClient.post().uri("/admin/realms/{realm}/organizations", props.realm())
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
         var location = response.getHeaders().getLocation();

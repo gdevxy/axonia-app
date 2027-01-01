@@ -13,7 +13,9 @@ import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 import lombok.RequiredArgsConstructor;
 
-/** The registry's kind, and no look: a single-company installation has no hub card to dress an Organization in. */
+/**
+ * The registry's name and kind, and no look: a single-company installation has no hub card to dress an Organization in.
+ */
 @Component
 @RequiredArgsConstructor
 class PlainOrganizationCard implements OrganizationCardLookSource {
@@ -26,12 +28,13 @@ class PlainOrganizationCard implements OrganizationCardLookSource {
     }
 
     @Override
-    public Map<String, String> kindFor(Collection<String> organizationIds) {
-        return organizationIds.stream().distinct().map(this::registered).flatMap(Optional::stream)
-                .collect(Collectors.toUnmodifiableMap(Organization::id, organization -> organization.kind().name()));
+    public Map<String, RegisteredOrganization> registered(Collection<String> organizationIds) {
+        return organizationIds.stream().distinct().map(this::organization).flatMap(Optional::stream)
+                .collect(Collectors.toUnmodifiableMap(Organization::id,
+                        organization -> new RegisteredOrganization(organization.name(), organization.kind().name())));
     }
 
-    private Optional<Organization> registered(String organizationId) {
+    private Optional<Organization> organization(String organizationId) {
         return OrganizationScope.runAs(organizationId, () -> organizations.byId(organizationId));
     }
 }

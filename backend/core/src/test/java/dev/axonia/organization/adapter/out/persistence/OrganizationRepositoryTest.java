@@ -94,7 +94,7 @@ class OrganizationRepositoryTest extends CoreJdbcTestSupport {
     }
 
     @Test
-    void lock_returnsTheRowAndNothingForAnUnknownId() {
+    void lockAndKeep_returnTheRowAndNothingForAnUnknownId() {
 
         // given
         repository.save(OrganizationEntityMother.any().id("hub-l").isNew(true).build());
@@ -102,6 +102,8 @@ class OrganizationRepositoryTest extends CoreJdbcTestSupport {
         // when / then
         assertThat(repository.lock("hub-l")).get().extracting(OrganizationEntity::getId).isEqualTo("hub-l");
         assertThat(repository.lock("ghost")).isEmpty();
+        assertThat(repository.keep("hub-l")).get().extracting(OrganizationEntity::getId).isEqualTo("hub-l");
+        assertThat(repository.keep("ghost")).isEmpty();
     }
 
     @Test

@@ -6,18 +6,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.OrganizationOwners;
-import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.community.api.Memberships;
 import dev.axonia.departure.api.Departures;
 import dev.axonia.departure.api.MemberRemoved;
 import dev.axonia.departure.api.Removal;
 import dev.axonia.departure.application.port.out.DepartureStore;
+import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.departure.domain.DepartureReason;
 import dev.axonia.identity.api.MemberActivation;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
-import dev.axonia.shared.api.error.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,13 +26,14 @@ import lombok.extern.slf4j.Slf4j;
 public class DepartureService implements Departures {
 
     private final DepartureStore departures;
+    private final ReturnStore returns;
     private final CurrentDepartures current;
     private final OrganizationRegistry organizations;
     private final OrganizationOwners owners;
     private final AccessSeeding access;
     private final Memberships memberships;
     private final MemberActivation activation;
-    private final IdentityOrganizations identityOrganizations;
+    private final LimitedIdentityMembership identityMembership;
     private final MemberReturn memberReturn;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -88,19 +88,16 @@ public class DepartureService implements Departures {
             return;
         }
         current.requireOwnerMayLetBackIn(organizationId, subject);
-        var organization = organizations.organization(organizationId)
-                .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationId));
-        var identityOrganizationId = identityOrganizations.ensureHubOrganization(organizationId, organization.name());
-        identityOrganizations.addMember(identityOrganizationId, subject);
+        identityMembership.addAheadOfReturn(organizationId, subject);
         memberReturn.letBackIn(organizationId, subject);
-        addAgain(organizationId, identityOrganizationId, subject);
+        addAgain(organizationId, subject);
     }
 
     /** An overdue removal may have reached the identity provider in between, and none can any more. */
-    private void addAgain(String organizationId, String identityOrganizationId, String subject) {
+    private void addAgain(String organizationId, String subject) {
 
         try {
-            identityOrganizations.addMember(identityOrganizationId, subject);
+            identityMembership.confirm(organizationId, subject);
         } catch (RuntimeException ex) {
             log.warn("Could not confirm the identity membership of somebody let back into Organization '{}'",
                     organizationId, ex);
@@ -127,6 +124,7 @@ public class DepartureService implements Departures {
             departures.clear(organizationId, subject);
             activation.reactivate(organizationId, subject);
         }
+        returns.record(organizationId, subject);
         return wasOut;
     }
 

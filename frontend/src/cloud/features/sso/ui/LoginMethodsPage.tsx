@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { InviteLinksSwitch } from "@/cloud/features/companies/ui/InviteLinksSwitch";
 import { useSsoConnections } from "@/cloud/features/sso/api/use-sso-connections";
 import type { ProviderCatalogueEntry } from "@/cloud/features/sso/domain/provider-catalogue";
 import type { SsoConnection } from "@/cloud/features/sso/domain/sso-connection";
@@ -75,7 +76,7 @@ function LoginMethodsPageContent() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Login methods"
+        title="Company login"
         action={
           canWrite && connections !== undefined ? (
             <Button onPress={add.open}>Add connection</Button>
@@ -88,7 +89,7 @@ function LoginMethodsPageContent() {
       {failed && (
         <LoadFailed
           inline
-          message="Could not load the login methods."
+          message="Could not load the company login."
           query={connectionsQuery}
         />
       )}
@@ -98,6 +99,7 @@ function LoginMethodsPageContent() {
       {connections !== undefined && (
         <ConnectionsList connections={connections} />
       )}
+      <InviteLinksSwitch />
       {add.isPicking && (
         <ConnectionCataloguePicker
           isOpen
@@ -122,7 +124,7 @@ function LoginMethodsPageContent() {
 
 export function LoginMethodsPage() {
   return (
-    <RequirePermission permission="sso:read" title="Login methods">
+    <RequirePermission permission="sso:read" title="Company login">
       <LoginMethodsPageContent />
     </RequirePermission>
   );

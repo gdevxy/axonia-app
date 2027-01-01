@@ -88,7 +88,7 @@ class SelfHostedMembershipTest {
         var actual = memberships.membershipsFor("c1-never-signed-in");
 
         // then
-        assertThat(actual).containsExactly(new OrganizationMembership(ORGANIZATION_ID, ORGANIZATION_NAME));
+        assertThat(actual).containsExactly(new OrganizationMembership(ORGANIZATION_ID));
         assertThat(profiles("c1-never-signed-in")).isZero();
     }
 

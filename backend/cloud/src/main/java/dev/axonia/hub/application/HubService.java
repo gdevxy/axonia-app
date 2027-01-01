@@ -1,17 +1,16 @@
 package dev.axonia.hub.application;
 
 import java.time.Instant;
-import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 
 import dev.axonia.access.api.AuthorizationGate;
 import dev.axonia.access.api.Permission;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.hub.application.SpaceOpening.NewSpace;
 import dev.axonia.hub.application.port.out.CommunityInviteStore;
 import dev.axonia.hub.application.port.out.HubCards;
 import dev.axonia.hub.domain.Hub;
-import dev.axonia.hub.domain.HubCard;
 import dev.axonia.hub.domain.HubVisibility;
 import dev.axonia.identity.api.ClaimsReader;
 import dev.axonia.organization.api.OrganizationIdGenerator;
@@ -26,21 +25,22 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Hub lifecycle. Create and join are org-agnostic: they authorize on identity alone (any authenticated caller, no org
- * claim required). Create asks Keycloak first and the DB second, so the registry row only exists once the IdP has
- * confirmed the org and the membership. Join is the reverse, because it may be refused. For delete the caller must
- * stand IN the hub (org-scoped token) holding {@link Permission#ORGANIZATION_DELETE}, and the DB purge commits first
- * with the IdP delete second, best-effort. Deliberately NOT @Transactional: the DB half runs in HubProvisioner's own
- * transaction.
+ * claim required). {@link SpaceOpening} creates at Keycloak and here, or at neither. {@link JoiningInTwoSteps} joins
+ * here first and at Keycloak after, because it may be refused. For delete the caller must stand IN the hub (org-scoped
+ * token) holding {@link Permission#ORGANIZATION_DELETE}, and the DB purge commits first with the IdP delete second,
+ * best-effort. Deliberately NOT @Transactional: the DB half runs in HubProvisioner's own transaction.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class HubService {
 
+    private final SpaceOpening opening;
     private final IdentityOrganizations identityOrganizations;
     private final HubRegistry hubRegistry;
     private final HubCards hubCards;
     private final HubProvisioner provisioner;
+    private final JoiningInTwoSteps joining;
     private final ClaimsReader claimsReader;
     private final AuthorizationGate gate;
     private final Organizations organizations;
@@ -51,12 +51,11 @@ public class HubService {
         var claims = claimsReader.read();
         var id = idGenerator.newId();
         var address = publicAddressFor(request);
-        var keycloakOrgId = identityOrganizations.createFreshHubOrganization(id, request.name());
-        identityOrganizations.addMember(keycloakOrgId, claims.userId());
         var provision = ProvisionHubRequest.builder().organizationId(id).name(request.name())
                 .visibility(request.visibility()).tagline(request.tagline()).publicAddress(address)
                 .creatorSubject(claims.userId()).creatorLabel(claims.displayName()).build();
-        return Hub.from(OrganizationScope.runAs(id, () -> provisioner.provisionHub(provision)));
+        return Hub.from(opening.open(new NewSpace(id, request.name(), claims.userId()),
+                () -> provisioner.provisionHub(provision)));
     }
 
     /**
@@ -80,45 +79,27 @@ public class HubService {
     public Hub join(String id) {
         var claims = claimsReader.read();
         // Unknown, private, and enterprise ids are all "not found" — a private hub's existence must not leak.
-        var hub = hubCards.publicCard(id).orElseThrow(() -> new NotFoundException("Hub not found: " + id));
-        return Hub.from(
-                joined(hub, claims.userId(), () -> provisioner.joinHub(id, claims.userId(), claims.displayName())));
+        var hub = hubCards.publicCard(id).orElseThrow(() -> hubNotFound(id));
+        return Hub.from(OrganizationScope.runAs(id, () -> joining.join(hub.id(), claims.userId(),
+                () -> provisioner.joinHub(id, claims.userId(), claims.displayName()), () -> hubNotFound(id))));
     }
 
     /**
      * Accept an invite: the org-agnostic mirror of join, but the code is the key, so it opens PRIVATE hubs too. The hub
      * is re-resolved through the CURRENT registry row: an invite minted before a delete-and-reclaim can never open the
-     * new tenant (deletion purges invite rows; a non-hub reclaim resolves to nothing here).
+     * new tenant (deletion purges invite rows; a non-hub reclaim resolves to nothing here). A link that is used up
+     * answers a member like any other link does.
      */
     public Hub acceptInvite(String code) {
         var claims = claimsReader.read();
-        var invite = inviteStore.findByCode(code).filter(candidate -> candidate.isUsable(Instant.now()))
-                .orElseThrow(() -> new NotFoundException("Invite not found"));
+        var invite = inviteStore.findByCode(code).filter(candidate -> candidate.isOpen(Instant.now()))
+                .orElseThrow(LiveInvites::notFound);
         var id = invite.organizationId();
-        var hub = OrganizationScope.runAs(id, () -> hubCards.card(id))
-                .orElseThrow(() -> new NotFoundException("Invite not found"));
-        return Hub.from(joined(hub, claims.userId(),
-                () -> provisioner.acceptInvite(invite.id(), id, claims.userId(), claims.displayName())));
-    }
-
-    /**
-     * Joins locally first and tells the identity provider after, so that somebody refused never becomes a member there.
-     * Should that second step fail, joining again repeats it although the local half answers {@code ALREADY_MEMBER}.
-     */
-    private HubCard joined(HubCard hub, String subject, Supplier<HubCard> localJoin) {
-        HubCard card;
-        try {
-            card = OrganizationScope.runAs(hub.id(), localJoin);
-        } catch (ConflictException alreadyMember) {
-            addIdentityMember(hub, subject);
-            throw alreadyMember;
-        }
-        addIdentityMember(hub, subject);
-        return card;
-    }
-
-    private void addIdentityMember(HubCard hub, String subject) {
-        identityOrganizations.addMember(identityOrganizations.ensureHubOrganization(hub.id(), hub.name()), subject);
+        var hub = OrganizationScope.runAs(id, () -> hubCards.card(id)).orElseThrow(LiveInvites::notFound);
+        return Hub.from(OrganizationScope.runAs(id,
+                () -> joining.join(hub.id(), claims.userId(),
+                        () -> provisioner.acceptInvite(invite.id(), id, claims.userId(), claims.displayName()),
+                        LiveInvites::notFound)));
     }
 
     /**
@@ -130,11 +111,15 @@ public class HubService {
     public void delete(String id) {
         var current = organizations.current();
         if (!current.id().equals(id) || current.kind() != OrganizationKind.HUB) {
-            throw new NotFoundException("Hub not found: " + id);
+            throw hubNotFound(id);
         }
         gate.requirePermission(Permission.ORGANIZATION_DELETE);
         provisioner.purgeHub(id);
         deleteIdentityOrganization(id);
+    }
+
+    private static NotFoundException hubNotFound(String id) {
+        return new NotFoundException("Hub not found: " + id);
     }
 
     private void deleteIdentityOrganization(String id) {

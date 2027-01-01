@@ -19,6 +19,6 @@ public interface OrganizationMembershipSource {
     List<OrganizationMembership> membershipsFor(String subject);
 
     /** id = the axonia organization id (the value carried by the signed {@code org} claim). */
-    record OrganizationMembership(String id, String displayName) {
+    record OrganizationMembership(String id) {
     }
 }

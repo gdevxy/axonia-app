@@ -5,8 +5,12 @@
 /**
  * A 401 handler. `sentToken` is the access token the rejected request carried: one that is no
  * longer the current token was refused for its age, which says nothing about the token in hand.
+ * `code` is the backend's own word for the reason, when it gave one.
  */
-export type UnauthorizedHandler = (sentToken: string | undefined) => void;
+export type UnauthorizedHandler = (
+  sentToken: string | undefined,
+  code?: string,
+) => void;
 
 let accessToken: string | undefined;
 let unauthorizedHandler: UnauthorizedHandler | undefined;
@@ -25,8 +29,11 @@ export function setUnauthorizedHandler(
   unauthorizedHandler = handler;
 }
 
-export function notifyUnauthorized(sentToken: string | undefined): void {
-  unauthorizedHandler?.(sentToken);
+export function notifyUnauthorized(
+  sentToken: string | undefined,
+  code?: string,
+): void {
+  unauthorizedHandler?.(sentToken, code);
 }
 
 /**

@@ -27,6 +27,15 @@ public interface OrganizationRegistry {
      */
     Organization lockMembership(String organizationId);
 
+    /** The same for a caller with an answer of its own for an Organization that is gone: empty then. */
+    Optional<Organization> lockMembershipIfPresent(String organizationId);
+
+    /**
+     * Holds off the deletion of the Organization, and nothing else, until the caller's transaction ends: for a step
+     * that waits for somebody else's answer. Empty when it is gone.
+     */
+    Optional<Organization> keepFromDeletion(String organizationId);
+
     /** Renames an Organization, joining the caller's transaction. The row must exist. */
     void rename(String id, String name);
 

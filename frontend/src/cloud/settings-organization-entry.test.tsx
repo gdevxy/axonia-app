@@ -66,6 +66,12 @@ vi.mock("@/features/community/api/use-communities", () => ({
   useCommunities: () => ({ data: undefined }),
 }));
 
+vi.mock("@/cloud/features/companies/api/use-company", () => ({
+  useCompany: () => ({ data: undefined }),
+  useIsOwner: () => false,
+  useMayInviteColleagues: () => false,
+}));
+
 const mockUseCurrentOrganization = vi.mocked(useCurrentOrganization);
 
 const ORGLESS = { data: undefined, isError: false };

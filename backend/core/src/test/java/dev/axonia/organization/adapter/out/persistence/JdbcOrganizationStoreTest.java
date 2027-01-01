@@ -124,6 +124,16 @@ class JdbcOrganizationStoreTest {
     }
 
     @Test
+    void keepMapsTheKeptRow() {
+
+        // given
+        when(repository.keep("acme")).thenReturn(Optional.of(storedRow()));
+
+        // when / then
+        assertThat(sut.keep("acme")).contains(STORED);
+    }
+
+    @Test
     void renameAnswersTheAffectedRowCount() {
 
         // given

@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.departure.api.MemberLetBackIn;
 import dev.axonia.departure.application.port.out.DepartureStore;
+import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.identity.api.MemberActivation;
 import dev.axonia.identity.api.UserDirectory.DirectoryUser;
 import dev.axonia.organization.api.OrganizationKind;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 class MemberReturn {
 
     private final DepartureStore departures;
+    private final ReturnStore returns;
     private final CurrentDepartures current;
     private final OrganizationRegistry organizations;
     private final AccessSeeding access;
@@ -35,6 +37,7 @@ class MemberReturn {
         }
         current.requireOwnerMayLetBackIn(organizationId, subject);
         departures.clear(organizationId, subject);
+        returns.record(organizationId, subject);
         if (organization.kind() == OrganizationKind.HUB) {
             bindMember(organizationId, subject);
         }

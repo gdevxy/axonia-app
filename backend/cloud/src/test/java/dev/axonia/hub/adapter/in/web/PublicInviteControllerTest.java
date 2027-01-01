@@ -7,6 +7,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import dev.axonia.ControllerTestSupport;
 import dev.axonia.hub.application.InvitePreview;
 import dev.axonia.hub.application.InviteService;
+import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.shared.api.error.NotFoundException;
 
 import static org.mockito.Mockito.when;
@@ -21,8 +22,9 @@ class PublicInviteControllerTest extends ControllerTestSupport {
     @Test
     void preview_worksAnonymously() {
         // given
-        when(inviteService.preview("aB3xK9pQ2fZ")).thenReturn(
-                new InvitePreview("01hzid", "rust-hub", "Rust Hub", "For Rustaceans", 42L, null, "#1AA6A0", "Ada"));
+        when(inviteService.preview("aB3xK9pQ2fZ", null)).thenReturn(
+                InvitePreview.builder().id("01hzid").address("rust-hub").name("Rust Hub").tagline("For Rustaceans")
+                        .memberCount(42L).accentColor("#1AA6A0").inviterName("Ada").kind(OrganizationKind.HUB).build());
 
         // when
         var actual = mvc.get().uri("/public/invites/aB3xK9pQ2fZ").with(anonymous());
@@ -37,8 +39,9 @@ class PublicInviteControllerTest extends ControllerTestSupport {
     @Test
     void preview_privateHub_hasNullAddress() {
         // given
-        when(inviteService.preview("privCode123")).thenReturn(
-                new InvitePreview("01hzpriv", null, "Rust Inner Circle", "Invite-only", 7L, null, null, "Ada"));
+        when(inviteService.preview("privCode123", null))
+                .thenReturn(InvitePreview.builder().id("01hzpriv").name("Rust Inner Circle").tagline("Invite-only")
+                        .memberCount(7L).inviterName("Ada").kind(OrganizationKind.HUB).build());
 
         // when
         var actual = mvc.get().uri("/public/invites/privCode123").with(anonymous());
@@ -51,12 +54,30 @@ class PublicInviteControllerTest extends ControllerTestSupport {
     @Test
     void preview_deadCode_is404() {
         // given
-        when(inviteService.preview("deadCode123")).thenThrow(new NotFoundException("Invite not found"));
+        when(inviteService.preview("deadCode123", null)).thenThrow(new NotFoundException("Invite not found"));
 
         // when
         var actual = mvc.get().uri("/public/invites/deadCode123").with(anonymous());
 
         // then
         actual.assertThat().hasStatus(404);
+    }
+
+    @Test
+    void preview_namesTheCompanyItsInviterAndTheCommunity() {
+
+        // given
+        when(inviteService.preview("aB3xK9pQ2fZ", "platform-guild"))
+                .thenReturn(InvitePreview.builder().id("01hzco").name("Northwind").inviterName("Ada")
+                        .kind(OrganizationKind.ENTERPRISE).communityName("Platform Guild").build());
+
+        // when
+        var actual = mvc.get().uri("/public/invites/aB3xK9pQ2fZ?community=platform-guild").with(anonymous());
+
+        // then
+        actual.assertThat().hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                {"id":"01hzco","address":null,"name":"Northwind","tagline":null,"memberCount":null,"badgeUrl":null,
+                 "accentColor":null,"inviterName":"Ada","kind":"ENTERPRISE","communityName":"Platform Guild"}
+                """);
     }
 }

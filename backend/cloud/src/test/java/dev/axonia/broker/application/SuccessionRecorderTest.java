@@ -26,6 +26,7 @@ import dev.axonia.broker.domain.SuccessionMatchedBy;
 import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.identity.api.UserDirectory.DirectoryUser;
 import dev.axonia.identity.api.UserDirectory.MemberStatus;
+import dev.axonia.organization.api.OrganizationRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -91,7 +92,8 @@ class SuccessionRecorderTest {
     void setUp() {
 
         sut = new SuccessionRecorder(connections, new ConnectionRouting(domains, emailDomainClaims, organizationId -> {
-        }, mock(EmailDomainRelease.class)), links, directory, aliasOwner, broker, clock, new UnmatchedArrivals(clock));
+        }, mock(EmailDomainRelease.class), mock(OrganizationRegistry.class)), links, directory, aliasOwner, broker,
+                clock, new UnmatchedArrivals(clock));
 
         lenient().when(connections.findByOrganizationIdAndId(anyString(), anyLong()))
                 .thenAnswer(call -> Optional.ofNullable(stored.get((Long) call.getArgument(1)))

@@ -81,8 +81,8 @@ class HubProvisionerTest {
 
     private void theHubIsOpen() {
 
-        when(organizations.lockMembership("rust-hub"))
-                .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build());
+        when(organizations.lockMembershipIfPresent("rust-hub"))
+                .thenReturn(Optional.of(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build()));
         lenient().when(hubCards.publicCard("rust-hub")).thenReturn(Optional.of(hub()));
         lenient().when(hubCards.card("rust-hub")).thenReturn(Optional.of(hub()));
     }
@@ -236,7 +236,7 @@ class HubProvisionerTest {
     }
 
     @Test
-    void acceptInvite_consumesAUseThenJoins() {
+    void acceptInvite_joinsThenConsumesAUse() {
         // given
         theHubIsOpen();
         when(inviteStore.consumeUse(11L)).thenReturn(true);
@@ -250,33 +250,32 @@ class HubProvisionerTest {
         assertThat(actual.id()).isEqualTo("rust-hub");
         verify(hubRegistry).incrementMemberCount("rust-hub");
         InOrder inOrder = Mockito.inOrder(inviteStore, accessSeeder);
-        inOrder.verify(inviteStore).consumeUse(11L);
         inOrder.verify(accessSeeder).bindMemberIfAbsent("rust-hub", "sub-1", "Ada");
+        inOrder.verify(inviteStore).consumeUse(11L);
     }
 
     @Test
-    void acceptInvite_whenTheInviteDiedInTheMeantime_isNotFoundAndJoinsNothing() {
-        // given — a racing accept exhausted the last use between lookup and transaction
+    void acceptInvite_whenTheInviteDiedInTheMeantime_isNotFound() {
+        // given: a racing accept took the last use between lookup and transaction
         theHubIsOpen();
+        when(accessSeeder.bindMemberIfAbsent("rust-hub", "sub-1", "Ada")).thenReturn(true);
         when(inviteStore.consumeUse(11L)).thenReturn(false);
 
         // when / then
         assertThatThrownBy(() -> sut.acceptInvite(11L, "rust-hub", "sub-1", "Ada"))
                 .isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(accessSeeder, communityProvisioning);
     }
 
     @Test
     void acceptInvite_alreadyMember_conflicts() {
-        // given — the ConflictException rolls the transaction back, so the consumed use is restored
+        // given
         theHubIsOpen();
-        when(inviteStore.consumeUse(11L)).thenReturn(true);
         when(accessSeeder.bindMemberIfAbsent("rust-hub", "sub-1", "Ada")).thenReturn(false);
 
         // when / then
         assertThatThrownBy(() -> sut.acceptInvite(11L, "rust-hub", "sub-1", "Ada"))
                 .isInstanceOf(ConflictException.class);
-        verify(inviteStore).consumeUse(11L);
+        Mockito.verify(inviteStore, Mockito.never()).consumeUse(11L);
         Mockito.verify(hubRegistry, Mockito.never()).incrementMemberCount("rust-hub");
     }
 
@@ -284,8 +283,8 @@ class HubProvisionerTest {
     void aRemovedPersonJoinsNothing() {
 
         // given
-        when(organizations.lockMembership("rust-hub"))
-                .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build());
+        when(organizations.lockMembershipIfPresent("rust-hub"))
+                .thenReturn(Optional.of(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build()));
         doThrow(new ForbiddenException("removed_from_organization", "Removed")).when(departures)
                 .requireNotRemoved("rust-hub", "sub-1");
 
@@ -299,8 +298,8 @@ class HubProvisionerTest {
     void aHubThatBecameACompanyMeanwhileIsNotJoined() {
 
         // given
-        when(organizations.lockMembership("rust-hub"))
-                .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.ENTERPRISE).build());
+        when(organizations.lockMembershipIfPresent("rust-hub")).thenReturn(
+                Optional.of(Organization.builder().id("rust-hub").kind(OrganizationKind.ENTERPRISE).build()));
 
         // when / then
         assertThatThrownBy(() -> sut.joinHub("rust-hub", "sub-1", "Ada")).isInstanceOf(NotFoundException.class);
@@ -331,7 +330,7 @@ class HubProvisionerTest {
 
         // then
         var order = Mockito.inOrder(organizations, departures, accessSeeder);
-        order.verify(organizations).lockMembership("rust-hub");
+        order.verify(organizations).lockMembershipIfPresent("rust-hub");
         order.verify(departures).requireNotRemoved("rust-hub", "sub-1");
         order.verify(departures).returned("rust-hub", "sub-1");
         order.verify(accessSeeder).bindMemberIfAbsent("rust-hub", "sub-1", "Ada");

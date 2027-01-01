@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpHubsGateway } from "@/cloud/features/hubs/adapters/http-hubs-gateway";
 import { useCreateHub } from "@/cloud/features/hubs/api/use-create-hub";
 
+vi.mock("@/auth/session", () => ({
+  useAuth: () => ({ signinRedirect: vi.fn() }),
+}));
 vi.mock("@/cloud/features/hubs/adapters/http-hubs-gateway", () => ({
   httpHubsGateway: {
     directory: vi.fn(),

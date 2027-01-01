@@ -6,11 +6,18 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.Set;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -18,6 +25,10 @@ import org.testcontainers.containers.GenericContainer;
 
 import dev.axonia.SharedKeycloak;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.hub.application.CompanyService;
+import dev.axonia.hub.application.CreateHubRequest;
+import dev.axonia.hub.application.HubService;
+import dev.axonia.hub.application.OpenCompanyRequest;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,9 +53,32 @@ class HubKeycloakIntegrationTest {
     private IdentityOrganizations identityOrganizations;
 
     @Autowired
+    private CompanyService companies;
+
+    @Autowired
+    private HubService hubs;
+
+    @Autowired
     private JsonMapper jsonMapper;
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    private Set<String> organizationsBefore;
+
+    @BeforeEach
+    void rememberTheOrganizations() throws Exception {
+        organizationsBefore = organizationIds();
+    }
+
+    @AfterEach
+    void leaveKeycloakAsFound() throws Exception {
+        SecurityContextHolder.clearContext();
+        var added = organizationIds();
+        added.removeAll(organizationsBefore);
+        for (var id : added) {
+            assertThat(admin("DELETE", "/organizations/" + id, null).statusCode()).isEqualTo(204);
+        }
+    }
 
     @DynamicPropertySource
     static void keycloakProperties(DynamicPropertyRegistry registry) {
@@ -119,6 +153,100 @@ class HubKeycloakIntegrationTest {
 
         // then — a different org id: the stale org (and its member) was replaced, not reused
         assertThat(freshId).isNotEqualTo(staleId);
+    }
+
+    @Test
+    void twoCompaniesMayHaveOneName() throws Exception {
+        // given
+        signIn("alice");
+        var first = companies.open(new OpenCompanyRequest("Northwind", "Platform Guild")).id();
+        signIn("bob");
+
+        // when
+        var second = companies.open(new OpenCompanyRequest("Northwind", "Platform Guild")).id();
+
+        // then
+        assertThat(orgClaim(passwordGrantToken("alice", "openid organization:" + first))).isEqualTo(first);
+        assertThat(orgClaim(passwordGrantToken("bob", "openid organization:" + second))).isEqualTo(second);
+    }
+
+    @Test
+    void twoPrivateCommunitiesMayHaveOneName() throws Exception {
+        // given
+        signIn("alice");
+        var first = hubs.create(new CreateHubRequest("Rust Circle", null, HubVisibility.PRIVATE)).id();
+        signIn("bob");
+
+        // when
+        var second = hubs.create(new CreateHubRequest("Rust Circle", null, HubVisibility.PRIVATE)).id();
+
+        // then
+        assertThat(orgClaim(passwordGrantToken("alice", "openid organization:" + first))).isEqualTo(first);
+        assertThat(orgClaim(passwordGrantToken("bob", "openid organization:" + second))).isEqualTo(second);
+    }
+
+    @Test
+    void anOrganizationMayTakeANameAnotherHas() throws Exception {
+        // given
+        identityOrganizations.createFreshHubOrganization("it-first", "Southwind");
+        identityOrganizations.createFreshHubOrganization("it-second", "Northwind");
+
+        // when / then
+        assertDoesNotThrow(() -> identityOrganizations.renameHubOrganization("it-second", "Southwind"));
+    }
+
+    /** Organizations made before carry the typed name at Keycloak until they are renamed. */
+    @Test
+    void anOrganizationCarryingItsPlainNameStandsBesideANewOneOfThatName() throws Exception {
+        // given
+        plainlyNamed("it-plain", "Northwind");
+
+        // when
+        var created = identityOrganizations.createFreshHubOrganization("it-created", "Northwind");
+        var ensured = identityOrganizations.ensureHubOrganization("it-ensured", "Northwind");
+        var plain = identityOrganizations.ensureHubOrganization("it-plain", "Northwind");
+        identityOrganizations.addMember(plain, userId("alice"));
+        identityOrganizations.renameHubOrganization("it-plain", "Southwind");
+        identityOrganizations.renameHubOrganization("it-created", "Southwind");
+
+        // then
+        assertThat(Set.of(created, ensured, plain)).hasSize(3);
+        assertThat(orgClaim(passwordGrantToken("alice", "openid organization:it-plain"))).isEqualTo("it-plain");
+    }
+
+    /** An Organization id can read like the name somebody once typed. */
+    @Test
+    void aPlainNameThatReadsLikeAnotherOrganizationsIdIsNoObstacle() throws Exception {
+        // given
+        plainlyNamed("it-plain", "it-northwind");
+
+        // when / then
+        assertDoesNotThrow(() -> identityOrganizations.ensureHubOrganization("it-northwind", "Northwind"));
+    }
+
+    private void plainlyNamed(String alias, String name) throws Exception {
+        var body = """
+                {"name":"%s","alias":"%s","domains":[{"name":"%s.hub.invalid"}]}""".formatted(name, alias, alias);
+        assertThat(admin("POST", "/organizations", body).statusCode()).isEqualTo(201);
+    }
+
+    private void signIn(String username) throws Exception {
+        var jwt = Jwt.withTokenValue("token-" + username).header("alg", "none").subject(userId(username)).build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+    }
+
+    private Set<String> organizationIds() throws Exception {
+        var ids = new HashSet<String>();
+        jsonMapper.readTree(admin("GET", "/organizations?max=1000", null).body())
+                .forEach(organization -> ids.add(organization.get("id").asString()));
+        return ids;
+    }
+
+    private HttpResponse<String> admin(String method, String path, String body) throws Exception {
+        var publisher = body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body);
+        return http.send(HttpRequest.newBuilder(URI.create(kcBase() + "/admin/realms/" + REALM + path))
+                .header("Authorization", "Bearer " + adminToken()).header("Content-Type", "application/json")
+                .method(method, publisher).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private String kcBase() {

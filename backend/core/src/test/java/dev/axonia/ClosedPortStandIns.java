@@ -105,11 +105,13 @@ public class ClosedPortStandIns {
             }
 
             @Override
-            public Map<String, String> kindFor(Collection<String> organizationIds) {
+            public Map<String, RegisteredOrganization> registered(Collection<String> organizationIds) {
 
                 return organizationIds.stream()
                         .flatMap(id -> OrganizationScope.runAs(id, () -> organizationService.organization(id))
-                                .map(organization -> Map.entry(id, organization.kind().name())).stream())
+                                .map(organization -> Map.entry(id,
+                                        new RegisteredOrganization(organization.name(), organization.kind().name())))
+                                .stream())
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
             }
         };

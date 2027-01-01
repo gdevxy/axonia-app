@@ -20,6 +20,9 @@ public interface Communities {
      */
     Optional<String> hubCommunityName(String organizationId);
 
+    /** The name of one community, for the same kind of caller. Empty when it is archived or was never there. */
+    Optional<String> nameOfActive(String organizationId, String slug);
+
     /** Whether the Organization was founded with its one community and never has another. */
     boolean countFixedAtFounding(String organizationId);
 

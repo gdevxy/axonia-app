@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { useLocation, useParams } from "react-router-dom";
 
 import { useIsOrgless } from "@/auth/use-is-orgless";
@@ -8,6 +9,7 @@ import {
   visibleGroups,
 } from "@/components/patterns/settings-nav";
 import { accountSettingsGroups } from "@/components/patterns/settings-nav.account";
+import { WithheldSections } from "@/components/patterns/withheld-sections";
 import { useEdition } from "@/edition-context";
 import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
 import { usePermissions } from "@/features/admin/api/use-permissions";
@@ -142,7 +144,8 @@ export function useOrganizationSettingsGroups(): {
     settingsSections,
     notificationsCard?.reveals,
   );
-  const groups = visibleGroups(catalogue, { can });
+  const withheld = useContext(WithheldSections);
+  const groups = visibleGroups(catalogue, { can }, withheld);
   const isLoading =
     permissionsLoading || (organization === undefined && !isError);
   return {

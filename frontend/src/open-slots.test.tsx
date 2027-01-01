@@ -53,6 +53,8 @@ describe("the open core's slots", () => {
       CommunityInvite: openSlots.CommunityInvite,
       CommunityDeletion: openSlots.CommunityDeletion,
       MemberRemoval: openSlots.MemberRemoval,
+      CommunitiesOpening: openSlots.CommunitiesOpening,
+      OrganizationControls: openSlots.OrganizationControls,
       OrganizationDeparture: openSlots.OrganizationDeparture,
       CommunitiesClosing: openSlots.CommunitiesClosing,
       notificationsCard: openSlots.notificationsCard,
@@ -72,6 +74,8 @@ describe("the open core's slots", () => {
       CommunityInvite: null,
       CommunityDeletion: null,
       MemberRemoval: null,
+      CommunitiesOpening: null,
+      OrganizationControls: null,
       OrganizationDeparture: null,
       CommunitiesClosing: null,
       notificationsCard: null,
@@ -86,5 +90,21 @@ describe("the open core's slots", () => {
     // then
     expect(MemberRemoval).toBeNull();
     expect(OrganizationDeparture).toBeNull();
+  });
+
+  it("Self-hosted offers no invite and no switch, and withholds no settings", () => {
+    // when
+    const {
+      CommunityInvite,
+      CommunitiesOpening,
+      OrganizationControls,
+      OrganizationSettingsGate,
+    } = selfHostedEdition;
+
+    // then
+    expect(CommunityInvite).toBeNull();
+    expect(CommunitiesOpening).toBeNull();
+    expect(OrganizationControls).toBeNull();
+    expect(OrganizationSettingsGate).toBe(openSlots.OrganizationSettingsGate);
   });
 });

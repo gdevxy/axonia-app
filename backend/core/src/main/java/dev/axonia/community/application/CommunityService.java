@@ -164,6 +164,14 @@ public class CommunityService implements Communities {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<String> nameOfActive(String organizationId, String slug) {
+
+        return communityStore.findBySlug(organizationId, slug)
+                .filter(community -> community.getStatus() == CommunityStatus.ACTIVE).map(CommunityRecord::getName);
+    }
+
+    @Override
     public boolean countFixedAtFounding(String organizationId) {
 
         return communityCountRule.countFixedAtFounding(organizationId);

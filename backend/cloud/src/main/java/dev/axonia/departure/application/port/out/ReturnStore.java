@@ -10,5 +10,6 @@ public interface ReturnStore {
 
     List<String> pendingIn(String organizationId);
 
+    /** Never waits: whoever holds the record, such as a deletion, is taking it away. */
     void settled(String organizationId, String subject);
 }

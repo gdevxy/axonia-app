@@ -6,12 +6,13 @@ import {
   clearAutoEnterFlag,
   clearLinkedEntryAttempted,
   clearStoredActiveOrganizationId,
+  lastOrganizationId,
   linkedEntryAttempted,
   markAutoEnterAttempted,
   markLinkedEntryAttempted,
+  noticeOrganizationToken,
   organizationlessScope,
   organizationScope,
-  rearmAutoEnterOnOrganizationToken,
   setStoredActiveOrganizationId,
   startupScope,
   storedActiveOrganizationId,
@@ -162,11 +163,11 @@ describe("startupScope", () => {
   });
 });
 
-describe("rearmAutoEnterOnOrganizationToken", () => {
+describe("noticeOrganizationToken", () => {
   afterEach(() => {
     sessionStorage.clear();
     // Forgets the token the previous case left as last seen, so a reused one still counts as new.
-    rearmAutoEnterOnOrganizationToken(undefined);
+    noticeOrganizationToken(undefined);
   });
 
   it("re-arms the entry once a new token names an organization, so a later org-less spell enters again", () => {
@@ -174,7 +175,7 @@ describe("rearmAutoEnterOnOrganizationToken", () => {
     markAutoEnterAttempted();
 
     // when
-    rearmAutoEnterOnOrganizationToken(makeToken({ sub: "u", org: "acme" }));
+    noticeOrganizationToken(makeToken({ sub: "u", org: "acme" }));
 
     // then
     expect(autoEnterAttempted()).toBe(false);
@@ -185,7 +186,7 @@ describe("rearmAutoEnterOnOrganizationToken", () => {
     markAutoEnterAttempted();
 
     // when
-    rearmAutoEnterOnOrganizationToken(makeToken({ sub: "u", n: 1 }));
+    noticeOrganizationToken(makeToken({ sub: "u", n: 1 }));
 
     // then
     expect(autoEnterAttempted()).toBe(true);
@@ -194,11 +195,11 @@ describe("rearmAutoEnterOnOrganizationToken", () => {
   it("keeps a guard claimed under the token already held, which is not an entry that worked", () => {
     // given
     const held = makeToken({ sub: "u", org: "offline-org" });
-    rearmAutoEnterOnOrganizationToken(held);
+    noticeOrganizationToken(held);
     markAutoEnterAttempted();
 
     // when
-    rearmAutoEnterOnOrganizationToken(held);
+    noticeOrganizationToken(held);
 
     // then
     expect(autoEnterAttempted()).toBe(true);
@@ -254,5 +255,28 @@ describe("the one-shot entry guards", () => {
 
     // then - every return from Keycloak is a fresh page, so entering would loop
     expect(linkedEntryAttempted("globex")).toBe(true);
+  });
+});
+
+describe("the organization used last on this device", () => {
+  afterEach(() => localStorage.clear());
+
+  it("is the one a new token names", () => {
+    // when
+    noticeOrganizationToken(makeToken({ sub: "last", org: "northwind" }));
+
+    // then
+    expect(lastOrganizationId()).toBe("northwind");
+  });
+
+  it("stays while a token names none", () => {
+    // given
+    noticeOrganizationToken(makeToken({ sub: "stay", org: "northwind" }));
+
+    // when
+    noticeOrganizationToken(makeToken({ sub: "stay" }));
+
+    // then
+    expect(lastOrganizationId()).toBe("northwind");
   });
 });

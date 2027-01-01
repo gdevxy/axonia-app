@@ -16,6 +16,12 @@ export type CommunityDialogProps = Readonly<{
   onOpenChange: (isOpen: boolean) => void;
 }>;
 
+/** Inviting into a community: `Offer` shows what it wraps to whoever may invite there. */
+type CommunityInviteSlot = Readonly<{
+  Offer: ComponentType<PropsWithChildren<Readonly<{ slug: string }>>>;
+  Dialog: ComponentType<CommunityDialogProps>;
+}>;
+
 export type MemberRemovalProps = Readonly<{ userId: string; name: string }>;
 
 /** A card an edition puts first on the organization Notifications page. It gates itself; holders
@@ -45,12 +51,18 @@ export type Edition = {
   LinkedOrganizationGate: ComponentType<PropsWithChildren>;
   HelpEntry: ComponentType<HelpEntryProps> | null;
   OrganizationPicker: ComponentType<OrganizationPickerProps> | null;
-  CommunityInvite: ComponentType<CommunityDialogProps> | null;
+  CommunityInvite: CommunityInviteSlot | null;
   CommunityDeletion: ComponentType<CommunityDialogProps> | null;
   /** Ends or restores one person's membership of the organization. Offered to an Owner, never for
    *  their own account; it reads that person's membership as soon as it is mounted. */
   MemberRemoval: ComponentType<MemberRemovalProps> | null;
-  /** The caller's own way out of the organization, at the foot of the tenant page. */
+  /** The first thing on the communities page, above the front. It gates itself. */
+  CommunitiesOpening: ComponentType | null;
+  /** What an edition lets an Owner switch on the tenant page. It gates itself. */
+  OrganizationControls: ComponentType | null;
+  /** Wraps the organization settings, and may withhold sections through `WithheldSections`. */
+  OrganizationSettingsGate: ComponentType<PropsWithChildren>;
+  /** The ways out of the organization, at the foot of the tenant page. */
   OrganizationDeparture: ComponentType | null;
   /** The last thing on the communities page, below every shelf. */
   CommunitiesClosing: ComponentType | null;

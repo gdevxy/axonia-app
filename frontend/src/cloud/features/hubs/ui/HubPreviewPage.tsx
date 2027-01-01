@@ -9,13 +9,16 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { useMyOrganizations } from "@/features/admin/api/use-my-organizations";
 import { handOffCeremony } from "@/features/community/api/ceremony-handoff";
 import { preloadHeroCeremony } from "@/features/community/ui/ceremony/lazy-ceremonies";
-import { ApiError } from "@/lib/api-client";
 
 import { useHubPreview } from "../api/use-hub-preview";
 import { useJoinHub } from "../api/use-join-hub";
 import { CommunityCardHeader } from "./CommunityCardHeader";
 import { openHub } from "./enter-hub";
-import { isMembershipEnded, joinErrorMessage } from "./join-refusal";
+import {
+  isAlreadyMemberError,
+  joinErrorMessage,
+  standsInLostOrganization,
+} from "./join-refusal";
 
 /**
  * The shareable public face of a hub (axonia.dev/c/<address>) — public metadata only,
@@ -74,11 +77,11 @@ export function HubPreviewPage({ address }: Readonly<{ address: string }>) {
       },
       onError: (cause) => {
         // Already a member: the desired end state holds — just go in.
-        if (cause instanceof ApiError && cause.status === 409) {
+        if (isAlreadyMemberError(cause)) {
           enterOrganization(auth, hub.id);
           return;
         }
-        if (isMembershipEnded(cause)) {
+        if (standsInLostOrganization(cause)) {
           exitOrganization(auth, `/c/${address}`);
           return;
         }

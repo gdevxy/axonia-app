@@ -18,6 +18,7 @@ import dev.axonia.identity.application.port.out.DirectoryGroupMemberStore;
 import dev.axonia.identity.application.port.out.DirectoryGroupStore;
 import dev.axonia.identity.application.scim.DirectoryGroupHold.DirectoryGroupRekey;
 import dev.axonia.identity.domain.DirectoryGroup;
+import dev.axonia.organization.api.OrganizationRegistry;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -33,10 +34,12 @@ public class ScimGroupService {
     private final ScimGroupMapper mapper;
     private final OrganizationIdpResolver resolver;
     private final DirectoryGroupHold hold;
+    private final OrganizationRegistry organizations;
 
     @Transactional
     public ScimGroup create(ScimPrincipal p, ScimGroup in) {
 
+        organizations.lockMembership(p.organizationId());
         String scimId = UUID.randomUUID().toString();
         String reconciliationKey = reconciliationKeyFor(p, in);
 
@@ -89,6 +92,7 @@ public class ScimGroupService {
     @Transactional
     public ScimGroup replace(ScimPrincipal p, String scimId, ScimGroup in) {
 
+        organizations.lockMembership(p.organizationId());
         DirectoryGroup existing = groupStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM group found: " + scimId));
 
@@ -110,6 +114,7 @@ public class ScimGroupService {
     @Transactional
     public ScimGroup patch(ScimPrincipal p, String scimId, ScimPatchRequest patch) {
 
+        organizations.lockMembership(p.organizationId());
         DirectoryGroup existing = groupStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM group found: " + scimId));
 
@@ -148,8 +153,10 @@ public class ScimGroupService {
         }
     }
 
+    @Transactional
     public void delete(ScimPrincipal p, String scimId) {
 
+        organizations.lockMembership(p.organizationId());
         DirectoryGroup existing = groupStore.findByOrganizationIdAndScimId(p.organizationId(), scimId)
                 .orElseThrow(() -> ScimException.notFound("No SCIM group found: " + scimId));
 

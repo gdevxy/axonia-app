@@ -20,6 +20,7 @@ import dev.axonia.RoleConnectedTestSupport;
 import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.OwnerBinding;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.broker.application.port.out.ClosingOrganizationAdmin;
 import dev.axonia.broker.application.port.out.MemberIdentityLinks;
 import dev.axonia.broker.application.port.out.PasswordCredentials;
 import dev.axonia.community.api.CommunityKindDefaults;
@@ -81,11 +82,20 @@ public abstract class DepartureTestSupport extends RoleConnectedTestSupport {
     @MockitoBean
     protected PasswordCredentials passwords;
 
+    @MockitoBean
+    protected ClosingOrganizationAdmin closingOrganizations;
+
     @BeforeEach
     void theIdentityProviderAnswers() {
 
         when(identityOrganizations.createFreshHubOrganization(any(), any())).thenReturn("kc-org");
         when(identityOrganizations.ensureHubOrganization(any(), any())).thenReturn("kc-org");
+    }
+
+    @BeforeEach
+    void oliviaOwnsNothingYet() throws SQLException {
+
+        asOwner("DELETE FROM role_binding WHERE subject_id = '" + OLIVIA + "'");
     }
 
     @AfterEach

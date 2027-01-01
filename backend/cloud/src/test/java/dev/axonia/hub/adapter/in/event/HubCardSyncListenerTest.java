@@ -18,6 +18,7 @@ import dev.axonia.shared.api.error.ValidationException;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -47,7 +48,7 @@ class HubCardSyncListenerTest {
     }
 
     @Test
-    void hubCommunityChange_updatesRegistryCardAndIdentityDisplayName() {
+    void hubCommunityChange_updatesTheIdentityNameAndThenTheRegistryCard() {
 
         // given
         when(organizationService.organization("rust-hub")).thenReturn(Optional.of(hub()));
@@ -56,8 +57,9 @@ class HubCardSyncListenerTest {
         sut.on(new CommunityDetailsChanged("rust-hub", 1L, "Rustaceans", "systems talk"));
 
         // then
-        verify(hubRegistry).updateCard("rust-hub", "Rustaceans", "systems talk");
-        verify(identityOrganizations).renameHubOrganization("rust-hub", "Rustaceans");
+        var order = inOrder(identityOrganizations, hubRegistry);
+        order.verify(identityOrganizations).renameHubOrganization("rust-hub", "Rustaceans");
+        order.verify(hubRegistry).updateCard("rust-hub", "Rustaceans", "systems talk");
     }
 
     @Test

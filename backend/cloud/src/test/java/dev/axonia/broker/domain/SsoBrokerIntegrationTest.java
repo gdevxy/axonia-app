@@ -85,7 +85,7 @@ class SsoBrokerIntegrationTest {
         var token = adminToken();
         var organizations = "/admin/realms/" + REALM + "/organizations";
         for (var organization : jsonMapper.readTree(adminGet(token, organizations + "?search=" + ORGANIZATION))) {
-            if (ORGANIZATION.equals(organization.get("name").asString())) {
+            if (ORGANIZATION.equals(organization.get("alias").asString())) {
                 adminDelete(token, organizations + "/" + organization.get("id").asString());
             }
         }
@@ -108,10 +108,10 @@ class SsoBrokerIntegrationTest {
         var orgList = jsonMapper.readTree(orgs);
         assertThat(orgList.isArray()).isTrue();
         // ?search= is a substring match and the realm is shared with the other Keycloak tests, so index 0 is whichever
-        // of acme / acme-saml / customer-acme the server happened to order first. Pick the exact name.
-        var matchingOrg = orgList.valueStream().filter(node -> ORGANIZATION.equals(node.get("name").asString()))
+        // of acme / acme-saml / customer-acme the server happened to order first. Pick the exact alias.
+        var matchingOrg = orgList.valueStream().filter(node -> ORGANIZATION.equals(node.get("alias").asString()))
                 .findFirst().orElse(null);
-        assertThat(matchingOrg).as("expected an organization named %s", ORGANIZATION).isNotNull();
+        assertThat(matchingOrg).as("expected an organization with the alias %s", ORGANIZATION).isNotNull();
 
         // assert — Identity provider exists with correct providerId
         var idpJson = adminGet(adminToken, "/admin/realms/" + REALM + "/identity-provider/instances/" + ALIAS);
@@ -371,9 +371,6 @@ class SsoBrokerIntegrationTest {
 
         // then
         // alias is what the next upsert matches on, so it must equal the axonia organization id.
-        // Characterization only: Keycloak defaults alias to name, so a create that omitted alias would also pass
-        // here. The assertion that discriminates the explicit alias lives in the unit test
-        // (KeycloakIdentityBrokerAdapterTest.upsertConnection_organizationAbsent_createsItWithAnExplicitAlias).
         // Matched on the exact alias rather than on the size of the search result: ?search= is a substring match, and
         // the realm is shared with every other Keycloak test, several of which create organizations whose alias
         // contains this one (acme-saml, customer-acme). Asserting the alias appears exactly once still catches the

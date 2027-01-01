@@ -10,7 +10,7 @@ import { LoginMethodsPage } from "./ui/LoginMethodsPage";
 const LOGIN_METHODS_PATH = "login-methods";
 
 /**
- * The login methods wizard, in People & access between Group access and Directory sync, where it
+ * The company login wizard, in People & access between Group access and Directory sync, where it
  * has always sat. Gated on `sso:read`, which only an Enterprise role holds, so a Hub's catalogue
  * keeps the row and its permission filter drops it. A connection's own URL sits below the page.
  */
@@ -20,7 +20,7 @@ export const ssoSettingsSection: SettingsSection = {
     items: [
       {
         path: LOGIN_METHODS_PATH,
-        label: "Login methods",
+        label: "Company login",
         icon: KeyRound,
         permissions: ["sso:read"],
         nested: true,

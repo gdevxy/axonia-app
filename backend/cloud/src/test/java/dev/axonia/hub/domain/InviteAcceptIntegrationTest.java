@@ -22,19 +22,20 @@ import dev.axonia.hub.adapter.out.persistence.CommunityInviteRepository;
 import dev.axonia.hub.application.HubProvisioner;
 import dev.axonia.hub.application.ProvisionHubRequest;
 import dev.axonia.shared.api.error.ConflictException;
+import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Two properties the design spec promises that no unit test can prove, because {@code HubProvisionerTest} mocks
+ * Three properties the design spec promises that no unit test can prove, because {@code HubProvisionerTest} mocks
  * {@link CommunityInviteRepository} and therefore can only assert what the mock was told to return, never what the real
  * transaction actually does to the row:
  *
  * <ul>
- * <li>{@code alreadyMember_rollsBackTheConsumedUse} — an ALREADY_MEMBER conflict rolls the whole transaction back,
- * including the use {@code consumeUse} already recorded.
+ * <li>{@code alreadyMember_consumesNoUse} - a member is answered ALREADY_MEMBER and the link keeps its use.
+ * <li>{@code joinWithoutAUseLeft_isRolledBack} - whoever finds the last use taken does not stay joined.
  * <li>{@code concurrentLastUse_exactlyOneWins} — two callers racing for the last use resolve in the database, not in
  * application code: exactly one {@code consumeUse} call returns 1.
  * </ul>
@@ -80,7 +81,7 @@ class InviteAcceptIntegrationTest {
     }
 
     @Test
-    void alreadyMember_rollsBackTheConsumedUse() {
+    void alreadyMember_consumesNoUse() {
         // given - the invite's creator is already a member: the hub's access seeding bound them to the Owner role
         // during
         // provisioning, before any invite exists
@@ -95,9 +96,32 @@ class InviteAcceptIntegrationTest {
                 () -> OrganizationScope.runAs(slug, () -> provisioner.acceptInvite(inviteId, slug, owner, OWNER_LABEL)))
                 .isInstanceOf(ConflictException.class).extracting("code").isEqualTo("ALREADY_MEMBER");
 
-        // then — if the transaction had NOT rolled back, consumeUse's earlier increment would still be visible here
-        // and this would read 1, not 0. A fresh JDBC read, not the stale entity from seedInvite, proves it.
+        // then
         assertThat(currentUseCount(slug, inviteId)).isZero();
+    }
+
+    @Test
+    void joinWithoutAUseLeft_isRolledBack() {
+        // given
+        var slug = "invite-accept-used-up";
+        var owner = "owner-" + slug;
+        provisionHub(slug, owner);
+        var inviteId = seedInvite(slug, owner, 1);
+        OrganizationScope.runAs(slug, () -> provisioner.acceptInvite(inviteId, slug, "first-" + slug, "First"));
+
+        // when
+        assertThatThrownBy(() -> OrganizationScope.runAs(slug,
+                () -> provisioner.acceptInvite(inviteId, slug, "second-" + slug, "Second")))
+                .isInstanceOf(NotFoundException.class);
+
+        // then
+        assertThat(currentUseCount(slug, inviteId)).isEqualTo(1);
+        assertThat(OrganizationScope.runAs(slug,
+                () -> jdbc.queryForObject(
+                        "SELECT (SELECT count(*) FROM memberships WHERE user_id = :subject) + "
+                                + "(SELECT count(*) FROM role_binding WHERE subject_id = :subject)",
+                        Map.of("subject", "second-" + slug), Long.class)))
+                .isZero();
     }
 
     /**

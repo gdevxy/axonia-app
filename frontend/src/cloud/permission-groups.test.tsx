@@ -3,9 +3,13 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { cloudEdition } from "@/cloud/edition";
+import { invitePermissionGroup } from "@/cloud/features/companies/permission-group";
 import { ssoPermissionGroup } from "@/cloud/features/sso/permission-group";
 import { EditionProvider } from "@/edition-context";
-import { catalogForKind } from "@/features/admin/domain/edition-permissions";
+import {
+  catalogForKind,
+  permissionIn,
+} from "@/features/admin/domain/edition-permissions";
 import { usePermissionCatalog } from "@/features/admin/ui/use-permission-catalog";
 
 function CloudEdition({ children }: Readonly<{ children: ReactNode }>) {
@@ -18,11 +22,12 @@ function cloudCatalog() {
 }
 
 describe("the Cloud's roles matrix", () => {
-  it("draws nine groups, single sign-on beside the roles it feeds", () => {
+  it("draws ten groups, single sign-on beside the roles it feeds", () => {
     expect(cloudCatalog().groups.map((g) => g.label)).toEqual([
       "Workspace",
       "Communication",
       "Members",
+      "Invitations",
       "Roles & access",
       "Single sign-on",
       "Directory sync",
@@ -32,11 +37,19 @@ describe("the Cloud's roles matrix", () => {
     ]);
   });
 
-  it("offers the twenty-four permissions, nine of them enterprise-only", () => {
+  it("offers the twenty-five permissions, ten of them enterprise-only", () => {
     const { entries } = cloudCatalog();
 
-    expect(entries).toHaveLength(24);
-    expect(entries.filter((p) => p.enterpriseOnly)).toHaveLength(9);
+    expect(entries).toHaveLength(25);
+    expect(entries.filter((p) => p.enterpriseOnly)).toHaveLength(10);
+  });
+
+  it("offers inviting as a permission", () => {
+    expect(permissionIn(cloudCatalog(), "invite:write")).toMatchObject({
+      group: "Invitations",
+      label: "Invite people",
+      enterpriseOnly: true,
+    });
   });
 
   it("offers a hub five groups and fifteen permissions", () => {
@@ -53,6 +66,6 @@ describe("the Cloud's roles matrix", () => {
       cloudEdition.settingsSections.flatMap((s) =>
         s.permissionGroup === undefined ? [] : [s.permissionGroup],
       ),
-    ).toEqual([ssoPermissionGroup]);
+    ).toEqual([invitePermissionGroup, ssoPermissionGroup]);
   });
 });

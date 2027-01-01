@@ -3,7 +3,7 @@
 - **Status:** Live - the **Organization is now the hard isolation root** (the former two-level `tenant → organization` model is collapsed into one boundary). Cross-Organization membership, the `GET /me/organizations` switcher read, and token-scoped switching are shipped and verified against the live identity provider. Organizations now come in two **kinds** - enterprise and self-serve Community Hub. Every Organization, of either kind, is **born complete or not at all**: registry identity, role catalogue, an Owner, and its three starting vocabularies, together in one stroke. No surface of the Cloud creates an enterprise Organization today; the Self-hosted edition founds its own at its first start, with an Owner bound to the directory group its configuration names. A token naming an Organization outside the registry is rejected outright, never a reason to create one. An Organization also carries a **lifecycle state**, and it is a real one: an Organization that is not active serves no requests at all.
 - **Context:** `dev.axonia.organization` + `dev.axonia.identity` (backend) · `src/features/identity` + `src/features/admin` (frontend) · `src/cloud/features/sso` (login methods and domain claims)
 - **Roadmap:** [[docs/roadmap/0006-enterprise-foundation]] · [[docs/roadmap/0021-self-serve-social-signup-and-community-hubs]] · [[docs/roadmap/0040-soft-disable-suspend-or-archive-an-organization]]
-- **Decision:** [[docs/adr/0011-organization-as-the-single-tenancy-boundary]] · [[docs/adr/0012-enterprise-organizations-are-provisioned]] · [[docs/adr/0016-the-off-switch-is-enforced-at-axonias-request-edge]] · [[docs/adr/0067-axonia-online-has-no-back-office]] · [[backend/docs/adr/0002-cross-organization-identity-and-token-scoped-switching]]
+- **Decision:** [[docs/adr/0011-organization-as-the-single-tenancy-boundary]] · [[docs/adr/0012-enterprise-organizations-are-provisioned]] · [[docs/adr/0016-the-off-switch-is-enforced-at-axonias-request-edge]] · [[docs/adr/0067-axonia-online-has-no-back-office]] · [[docs/adr/0072-anybody-can-open-a-company]] · [[backend/docs/adr/0002-cross-organization-identity-and-token-scoped-switching]]
 - **Updated:** 2026-12-31
 
 ## Purpose
@@ -40,7 +40,7 @@ Confluent.
 - **Founding** - bringing an enterprise Organization into existence, **complete or not at
   all**: registry identity, role catalogue, an Owner binding, and its three starting
   vocabularies, in one stroke. The Self-hosted edition founds its Organization at the first
-  start; the Cloud has no surface that founds one today.
+  start. In the Cloud anybody opens one, and a company with a contract is provisioned by an operator.
 - **Lifecycle state** - what an Organization currently is to the business, independent of anything inside it.
   **Active** is serving.
   **Suspended** is reversibly off: the account exists in full and answers nothing.
@@ -91,8 +91,9 @@ Confluent.
   the active-`org` claim, so even an Org-scoped (or not-yet-scoped) token can enumerate its
   peers. Each row also wears its community's mark **where the caller may already see the
   hub's card** (public hubs, plus the active Organization); a row whose card is not
-  visible simply stays unadorned. Decoration never filters - what you belong to is decided
-  by the identity provider alone.
+  visible simply stays unadorned. Decoration never filters.
+  The identity provider decides what you belong to, and the registry says what it is called.
+  An Organization that was deleted here is not listed, also while the identity provider still holds it.
 - **Switch Organizations from your profile.** The switcher triggers a silent token re-scope;
   subsequent requests key RLS on the newly active Organization without a full re-login.
 - **Follow a link into the Organization it names.** A link from a message carries its Organization.
@@ -109,18 +110,17 @@ Confluent.
 - **Read your active Organization.** The product exposes only the *current* Organization
   (`GET /axonia/organizations/current`): its id, name, kind, lifecycle state, whether
   communications are enabled, and its member tally.
+  A company also says whether a person opened it, whether its invite links are on, whether a connection exists, and whether it has a company login, which a directory in use counts as too.
   Reading never creates anything, for either kind. A token naming an Organization the registry does not know is
   **rejected outright**, never a reason to conjure one: a stale session scoped to a deleted
   hub, or a realm and database that have drifted apart, fails loudly rather than resurrecting
-  or silently tolerating a phantom Organization. For enterprise Organizations there is no
-  in-app surface to create, rename, or delete: the directory (SCIM/Keycloak) governs their
-  membership, and who may act within one is the role bindings of
-  [[docs/product/access]]. Hub-kind Organizations are the exception — their whole lifecycle
-  (create, and the Owner's hard-confirmed delete) is owned in-app by [[docs/product/hub]],
-  and deletion removes the registry entry with everything else.
+  or silently tolerating a phantom Organization. Who may act within one is the role bindings of [[docs/product/access]].
+  Opening and deleting are owned by [[docs/product/hub]], for communities and for companies that a person opened, and deletion removes the registry entry with everything else.
+  A provisioned company has no in-app surface to delete it.
 - **Remove somebody, and let them back in.** An Owner removes a person from the users list, or in a community hub from its member list.
   Their access ends with their next request, whatever credential it carries: roles, community memberships and the profile end in one act, and what they contributed stays.
   A removed person is refused by every way in, including Discover, an old invite link and a new one, until an Owner lets them back in as a Member.
+  Somebody let back in is no longer managed by the company login: they belong to the Organization like anybody who joined by a link.
   Removing can also reset the invite links, so that a link already passed around opens nothing.
 - **Leave.** A member of an enterprise Organization leaves it themselves.
   Leaving sets no block, so an Owner can let them back in and, in a hub, an invite or Discover works again.
@@ -141,7 +141,7 @@ Confluent.
   No surface of the product throws the switch today: the state is changed in the database, and the refusal reads it on every request.
 
 A production database starts with **no Organizations at all**. Every Organization is created
-deliberately: self-serve Community Hubs through hub creation, enterprise Organizations through
+deliberately: Community Hubs and companies by whoever opens one, provisioned companies through
 founding. The `default` Organization that older documents mention was an artifact of
 the tenant-to-Organization migration and no longer exists (see
 [[docs/adr/0011-organization-as-the-single-tenancy-boundary]]). DEV recreates `default` and `acme`
@@ -162,7 +162,8 @@ through `backend/cloud/src/main/resources/db/devseed/R__dev_seed.sql` for local 
   An Owner who is switched off is no other Owner.
   The directory itself is never refused, so it can switch off the last one.
   Changes to who belongs wait for each other per Organization, so two Owners acting on one another at the same moment still leave one.
-- **An enterprise Organization's first Owner is a directory group, not a person.** Whoever the
+- **The first Owner of a company somebody opened is that person.** They have an account of their own, so nothing has to be connected first.
+- **A provisioned Organization's first Owner is a directory group, not a person.** Whoever the
   customer's identity provider places in that group is Owner from their first sign-in, resolved
   live at token issuance rather than fixed at provisioning time. A person-shaped Owner cannot
   work here: the customer's own directory has no `sub` to crown until it is connected, and

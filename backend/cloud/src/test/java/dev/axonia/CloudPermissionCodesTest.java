@@ -10,6 +10,7 @@ import org.springframework.test.context.ActiveProfiles;
 import dev.axonia.access.api.Permission;
 import dev.axonia.access.application.KnownPermissions;
 import dev.axonia.broker.adapter.out.access.SsoPermissions;
+import dev.axonia.hub.adapter.out.access.InvitePermissions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,14 +30,15 @@ class CloudPermissionCodesTest {
     void theCloudsOwnCodesAreStoredInRolesSoTheyNeverChange() {
 
         // when
-        var actual = Stream.of(SsoPermissions.READ, SsoPermissions.WRITE).map(Permission::code).toList();
+        var actual = Stream.of(SsoPermissions.READ, SsoPermissions.WRITE, InvitePermissions.WRITE).map(Permission::code)
+                .toList();
 
         // then
-        assertThat(actual).containsExactly("sso:read", "sso:write");
+        assertThat(actual).containsExactly("sso:read", "sso:write", "invite:write");
     }
 
     @Test
-    void theCloudKnowsExactlyTheTwentyFourPermissionsItsRolesAreStoredWith() {
+    void theCloudKnowsExactlyTheTwentyFivePermissionsItsRolesAreStoredWith() {
 
         // when
         var actual = knownPermissions.all();
@@ -47,6 +49,6 @@ class CloudPermissionCodesTest {
                 "role:write", "scim:read", "scim:write", "community_kind:read", "community_kind:write",
                 "library_type:read", "library_type:write", "section_type:read", "section_type:write",
                 "community:create", "organization:export", "communication:write", "reaction:read", "reaction:write",
-                "health:read", "sso:read", "sso:write");
+                "health:read", "sso:read", "sso:write", "invite:write");
     }
 }

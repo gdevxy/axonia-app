@@ -6,11 +6,15 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import dev.axonia.community.api.Communities;
+import dev.axonia.hub.application.LiveInvites.LiveInvite;
 import dev.axonia.hub.application.port.out.CommunityInviteAccess;
 import dev.axonia.hub.application.port.out.CommunityInviteStore;
 import dev.axonia.hub.application.port.out.HubCards;
@@ -20,9 +24,11 @@ import dev.axonia.hub.domain.HubVisibility;
 import dev.axonia.identity.api.ClaimsReader;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.UserDirectory;
+import dev.axonia.identity.api.UserDirectory.MemberStatus;
 import dev.axonia.media.api.MediaLinks;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
+import dev.axonia.organization.api.OrganizationLifecycleState;
 import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
@@ -30,10 +36,10 @@ import dev.axonia.shared.api.error.NotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +59,10 @@ class InviteServiceTest {
     private HubCards hubCards;
     @Mock
     private MediaLinks mediaLinks;
+    @Mock
+    private LiveInvites liveInvites;
+    @Mock
+    private Communities communities;
 
     @InjectMocks
     private InviteService sut;
@@ -69,6 +79,15 @@ class InviteServiceTest {
     private static CommunityInvite.CommunityInviteBuilder invite() {
         return CommunityInvite.builder().id(11L).organizationId("rust-hub").code("aB3xK9pQ2fZ").createdBy("sub-1")
                 .useCount(0);
+    }
+
+    private static LiveInvite live(OrganizationKind kind, String name) {
+        return new LiveInvite(invite().build(), Organization.builder().id("rust-hub").name(name).kind(kind)
+                .lifecycleState(OrganizationLifecycleState.ACTIVE).build());
+    }
+
+    private static UserDirectory.DirectoryUser inviter(MemberStatus status) {
+        return new UserDirectory.DirectoryUser("sub-1", "Ada", "ada@example.org", null, null, status);
     }
 
     @Test
@@ -288,7 +307,7 @@ class InviteServiceTest {
     @Test
     void preview_revealsThePrivateHubsCardThroughAValidCode() {
         // given
-        when(inviteStore.findByCode("aB3xK9pQ2fZ")).thenReturn(Optional.of(invite().build()));
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.HUB, "Rust Hub"));
         when(hubCards.card("rust-hub")).thenReturn(Optional.of(HubCard.builder().id("rust-hub").name("Rust Hub")
                 .visibility(HubVisibility.PRIVATE).tagline("For Rustaceans").memberCount(42L).badgeKey("badge/x.png")
                 .accentColor("#1AA6A0").build()));
@@ -298,17 +317,18 @@ class InviteServiceTest {
                         UserDirectory.MemberStatus.PRESENT)));
 
         // when
-        var actual = sut.preview("aB3xK9pQ2fZ");
+        var actual = sut.preview("aB3xK9pQ2fZ", null);
 
         // then
-        assertThat(actual).isEqualTo(new InvitePreview("rust-hub", null, "Rust Hub", "For Rustaceans", 42L,
-                "https://cdn/x.png", "#1AA6A0", "Ada"));
+        assertThat(actual).isEqualTo(InvitePreview.builder().id("rust-hub").name("Rust Hub").tagline("For Rustaceans")
+                .memberCount(42L).badgeUrl("https://cdn/x.png").accentColor("#1AA6A0").inviterName("Ada")
+                .kind(OrganizationKind.HUB).build());
     }
 
     @Test
     void preview_revealsThePublicHubsAddress() {
         // given
-        when(inviteStore.findByCode("aB3xK9pQ2fZ")).thenReturn(Optional.of(invite().build()));
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.HUB, "Rust Hub"));
         when(hubCards.card("rust-hub")).thenReturn(Optional.of(HubCard.builder().id("rust-hub").name("Rust Hub")
                 .visibility(HubVisibility.PUBLIC).tagline("For Rustaceans").memberCount(42L).publicAddress("rust")
                 .accentColor("#1AA6A0").build()));
@@ -317,7 +337,7 @@ class InviteServiceTest {
                         UserDirectory.MemberStatus.PRESENT)));
 
         // when
-        var actual = sut.preview("aB3xK9pQ2fZ");
+        var actual = sut.preview("aB3xK9pQ2fZ", null);
 
         // then
         assertThat(actual.id()).isEqualTo("rust-hub");
@@ -325,52 +345,64 @@ class InviteServiceTest {
     }
 
     @Test
-    void preview_unknownCode_isNotFound() {
+    void preview_aHubWithoutACardIsAnsweredLikeAnUnknownCode() {
         // given
-        when(inviteStore.findByCode("nope")).thenReturn(Optional.empty());
-
-        // when / then
-        assertThatThrownBy(() -> sut.preview("nope")).isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void preview_deadCode_isIndistinguishableFromUnknown() {
-        // given — revoked
-        when(inviteStore.findByCode("deadCode123")).thenReturn(Optional.of(invite().revokedAt(Instant.now()).build()));
-
-        // when / then
-        assertThatThrownBy(() -> sut.preview("deadCode123")).isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void preview_vanishedOrReclaimedHub_isIndistinguishableFromAnUnknownCode() {
-        // given - the invite is live, but its hub is gone or the slug now belongs to an enterprise organization, and
-        // neither has a hub card
-        when(inviteStore.findByCode("aB3xK9pQ2fZ")).thenReturn(Optional.of(invite().build()));
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.HUB, "Rust Hub"));
         when(hubCards.card("rust-hub")).thenReturn(Optional.empty());
-        when(inviteStore.findByCode("nope")).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> sut.preview("aB3xK9pQ2fZ", null)).isInstanceOf(NotFoundException.class)
+                .hasMessage("Invite not found");
+    }
+
+    @Test
+    void preview_ofACompanySaysItsNameAndTheCommunityTheLinkNames() {
+        // given
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.ENTERPRISE, "Northwind"));
+        when(communities.nameOfActive("rust-hub", "platform-guild")).thenReturn(Optional.of("Platform Guild"));
+        when(userDirectory.byIds("rust-hub", List.of("sub-1"))).thenReturn(List.of(inviter(MemberStatus.PRESENT)));
 
         // when
-        var reclaimedAddress = catchThrowable(() -> sut.preview("aB3xK9pQ2fZ"));
-        var unknownCode = catchThrowable(() -> sut.preview("nope"));
+        var actual = sut.preview("aB3xK9pQ2fZ", "platform-guild");
 
-        // then — both are NotFoundException, and the message is byte-identical: a reclaimed address
-        // must be indistinguishable from an unknown code
-        assertThat(reclaimedAddress).isInstanceOf(NotFoundException.class);
-        assertThat(unknownCode).isInstanceOf(NotFoundException.class);
-        assertThat(reclaimedAddress.getMessage()).isEqualTo(unknownCode.getMessage());
+        // then
+        assertThat(actual).isEqualTo(InvitePreview.builder().id("rust-hub").name("Northwind").inviterName("Ada")
+                .kind(OrganizationKind.ENTERPRISE).communityName("Platform Guild").build());
+        verifyNoInteractions(hubCards);
+    }
+
+    @Test
+    void preview_ofACompanyLeavesOutACommunityThatIsNotOpenThere() {
+        // given
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.ENTERPRISE, "Northwind"));
+        when(communities.nameOfActive("rust-hub", "gone")).thenReturn(Optional.empty());
+
+        // when / then
+        assertThat(sut.preview("aB3xK9pQ2fZ", "gone").communityName()).isNull();
+        assertThat(sut.preview("aB3xK9pQ2fZ", null).communityName()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = MemberStatus.class, names = "PRESENT", mode = EnumSource.Mode.EXCLUDE)
+    void preview_namesOnlyAnInviterWhoIsStillThere(MemberStatus status) {
+        // given
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.ENTERPRISE, "Northwind"));
+        when(userDirectory.byIds("rust-hub", List.of("sub-1"))).thenReturn(List.of(inviter(status)));
+
+        // when / then
+        assertThat(sut.preview("aB3xK9pQ2fZ", null).inviterName()).isNull();
     }
 
     @Test
     void preview_missingInviterProfile_yieldsNullName() {
         // given
-        when(inviteStore.findByCode("aB3xK9pQ2fZ")).thenReturn(Optional.of(invite().build()));
+        when(liveInvites.require("aB3xK9pQ2fZ")).thenReturn(live(OrganizationKind.HUB, "Rust Hub"));
         when(hubCards.card("rust-hub")).thenReturn(Optional.of(HubCard.builder().id("rust-hub").name("Rust Hub")
                 .visibility(HubVisibility.PUBLIC).memberCount(1L).build()));
         when(userDirectory.byIds("rust-hub", List.of("sub-1"))).thenReturn(List.of());
 
         // when / then
-        assertThat(sut.preview("aB3xK9pQ2fZ").inviterName()).isNull();
-        assertThat(sut.preview("aB3xK9pQ2fZ").badgeUrl()).isNull();
+        assertThat(sut.preview("aB3xK9pQ2fZ", null).inviterName()).isNull();
+        assertThat(sut.preview("aB3xK9pQ2fZ", null).badgeUrl()).isNull();
     }
 }

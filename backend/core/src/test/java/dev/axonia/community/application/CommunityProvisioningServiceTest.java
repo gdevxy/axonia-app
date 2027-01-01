@@ -48,6 +48,50 @@ class CommunityProvisioningServiceTest {
     private static final Instant UPDATED_AT = Instant.parse("2026-07-05T10:00:01Z");
 
     @Test
+    void enroll_joinsAnActiveCommunityAsAMember() {
+
+        // given
+        when(communityStore.findBySlug("acme", "platform-guild"))
+                .thenReturn(Optional.of(CommunityRecordMother.any().id(5L).status(CommunityStatus.ACTIVE).build()));
+        when(membershipLedger.find("acme", 5L, "sub-1")).thenReturn(Optional.empty());
+
+        // when
+        var joined = sut.enroll("acme", "platform-guild", "sub-1");
+
+        // then
+        assertThat(joined).isTrue();
+        verify(membershipLedger).save(MembershipRecord.builder().organizationId("acme").communityId(5L).userId("sub-1")
+                .role(CommunityRole.MEMBER).build());
+    }
+
+    @Test
+    void enroll_leavesAMemberAsTheyAre() {
+
+        // given
+        when(communityStore.findBySlug("acme", "platform-guild"))
+                .thenReturn(Optional.of(CommunityRecordMother.any().id(5L).status(CommunityStatus.ACTIVE).build()));
+        when(membershipLedger.find("acme", 5L, "sub-1"))
+                .thenReturn(Optional.of(MembershipRecord.builder().role(CommunityRole.ORGANIZER).build()));
+
+        // when / then
+        assertThat(sut.enroll("acme", "platform-guild", "sub-1")).isFalse();
+        verify(membershipLedger, never()).save(any());
+    }
+
+    @Test
+    void enroll_joinsNothingWhereTheCommunityIsArchivedOrUnknown() {
+
+        // given
+        when(communityStore.findBySlug("acme", "old-guild"))
+                .thenReturn(Optional.of(CommunityRecordMother.any().id(6L).status(CommunityStatus.ARCHIVED).build()));
+
+        // when / then
+        assertThat(sut.enroll("acme", "old-guild", "sub-1")).isFalse();
+        assertThat(sut.enroll("acme", "unknown", "sub-1")).isFalse();
+        verify(membershipLedger, never()).save(any());
+    }
+
+    @Test
     void provisionInitial_savesActiveCommunityWithSeededKind() {
 
         // given

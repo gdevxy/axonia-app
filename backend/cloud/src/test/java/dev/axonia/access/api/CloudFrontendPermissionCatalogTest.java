@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.axonia.access.api.spi.ClasspathPermissions;
 import dev.axonia.broker.adapter.out.access.SsoPermissions;
+import dev.axonia.hub.adapter.out.access.InvitePermissions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,13 +27,15 @@ class CloudFrontendPermissionCatalogTest {
     void theCloudKnowsTheOpenPermissionsAndWhatItsModulesContribute() {
 
         assertThat(ClasspathPermissions.known()).containsAll(Permission.OPEN)
-                .contains(SsoPermissions.READ, SsoPermissions.WRITE).hasSize(Permission.OPEN.size() + 2);
+                .contains(SsoPermissions.READ, SsoPermissions.WRITE, InvitePermissions.WRITE)
+                .hasSize(Permission.OPEN.size() + 3);
     }
 
     @Test
     void readsTheGroupOfEverySliceThatContributesOne() {
 
-        assertThat(CloudFrontendPermissionCatalog.contributionFiles())
-                .containsExactly("frontend/src/cloud/features/sso/permission-group.ts");
+        assertThat(CloudFrontendPermissionCatalog.contributionFiles()).containsExactlyInAnyOrder(
+                "frontend/src/cloud/features/companies/permission-group.ts",
+                "frontend/src/cloud/features/sso/permission-group.ts");
     }
 }

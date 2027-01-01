@@ -62,9 +62,8 @@ class KeycloakOrganizations {
      *
      * <p>
      * Matching is on {@code alias}, because that is what Keycloak enforces uniqueness on. Matching on {@code name}
-     * misses an organization whose display name differs from its alias - {@code name} {@code Default} with
-     * {@code alias} {@code default} is what the enterprise provisioner produces - and the create that follows is then
-     * rejected with {@code 409 A organization with the same alias already exists}.
+     * misses an organization that carries another name than {@link #nameOf} gives, as one created earlier does, and the
+     * create that follows is then rejected with {@code 409 A organization with the same alias already exists}.
      *
      * <p>
      * The lookup is {@link #findByAlias}, an exact alias query. If it finds nothing the org is created. An existing
@@ -108,12 +107,17 @@ class KeycloakOrganizations {
     }
 
     /**
-     * Sets {@code alias} explicitly so it can never diverge from {@code name} for an Organization axonia creates -
-     * which is what makes the alias match above find it again on every subsequent upsert.
+     * The name an Organization has at Keycloak. Keycloak allows each name once in a realm, while Organizations here may
+     * share theirs, so it is built from the id. The prefix keeps it apart from the names people typed, which
+     * Organizations created earlier still carry.
      */
+    static String nameOf(String organizationId) {
+        return "organization:" + organizationId;
+    }
+
     private String create(String organizationId, List<String> organizationDomains) {
         var domains = organizationDomains.stream().map(d -> Map.of("name", d)).toList();
-        var body = Map.of("name", organizationId, "alias", organizationId, "domains", domains);
+        var body = Map.of("name", nameOf(organizationId), "alias", organizationId, "domains", domains);
 
         var response = restClient.post().uri("/admin/realms/{realm}/organizations", props.realm())
                 .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();

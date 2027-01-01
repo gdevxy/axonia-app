@@ -36,7 +36,7 @@ INSERT INTO role_permission (role_id, permission) VALUES
     (1, 'section_type:read'), (1, 'section_type:write'),
     (1, 'community:create'), (1, 'organization:export'),
     (1, 'communication:write'),
-    (1, 'reaction:read'), (1, 'reaction:write'), (1, 'health:read'),
+    (1, 'reaction:read'), (1, 'reaction:write'), (1, 'health:read'), (1, 'invite:write'),
     (2, 'organization:write'),
     (2, 'member:read'), (2, 'member:write'),
     (2, 'role:read'), (2, 'role:assign'), (2, 'role:write'),

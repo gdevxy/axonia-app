@@ -13,6 +13,9 @@ public interface OrganizationRepository extends CrudRepository<OrganizationEntit
     @Query("SELECT * FROM organization WHERE id = :id FOR NO KEY UPDATE")
     Optional<OrganizationEntity> lock(@Param("id") String id);
 
+    @Query("SELECT * FROM organization WHERE id = :id FOR KEY SHARE")
+    Optional<OrganizationEntity> keep(@Param("id") String id);
+
     /** Stamps {@code updated_at} itself, as {@link #updateCommunicationsEnabled} does. */
     @Modifying
     @Query("UPDATE organization SET name = :name, updated_at = :updatedAt WHERE id = :id")

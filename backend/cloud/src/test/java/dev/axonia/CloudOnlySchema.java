@@ -12,7 +12,8 @@ import java.util.Set;
 final class CloudOnlySchema {
 
     /** Set aside in every facet, so a view's grants and options are the Cloud's too. */
-    static final Set<String> VIEWS = Set.of("enterprise_identity_without_hub", "enterprise_only_membership");
+    static final Set<String> VIEWS = Set.of("enterprise_identity_without_hub", "enterprise_only_membership",
+            "owned_space");
 
     /** {@code table.policy}: a policy on an open table that reads a closed one. */
     static final Set<String> POLICIES_ON_OPEN_TABLES = Set.of("organization.organization_public_hub_card_directory");

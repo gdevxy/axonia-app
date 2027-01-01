@@ -5,7 +5,11 @@ import type { CreateHubInput } from "../domain/hub";
 import { hubSchema, publicHubSummarySchema } from "../domain/hub";
 import type { HubsGateway } from "../domain/hubs-gateway";
 import type { CreateInviteInput } from "../domain/invite";
-import { invitePreviewSchema, inviteSchema } from "../domain/invite";
+import {
+  invitePreviewSchema,
+  inviteSchema,
+  joinedByInviteSchema,
+} from "../domain/invite";
 
 // /public/hubs is served anonymously by the backend; apiFetch simply omits the
 // Authorization header when no token is published — same client, both worlds.
@@ -70,18 +74,18 @@ export const httpHubsGateway: HubsGateway = {
     );
   },
 
-  async invitePreview(code) {
+  async invitePreview({ code, community }) {
     const data = await apiFetch<unknown>(
-      `/public/invites/${encodeURIComponent(code)}`,
+      `/public/invites/${encodeURIComponent(code)}${buildQuery({ community })}`,
     );
     return invitePreviewSchema.parse(data);
   },
 
-  async acceptInvite(code) {
+  async acceptInvite({ code, community }) {
     const data = await apiFetch<unknown>(
-      `/axonia/invites/${encodeURIComponent(code)}/accept`,
+      `/axonia/invites/${encodeURIComponent(code)}/accept${buildQuery({ community })}`,
       { method: "POST" },
     );
-    return hubSchema.parse(data);
+    return joinedByInviteSchema.parse(data);
   },
 };

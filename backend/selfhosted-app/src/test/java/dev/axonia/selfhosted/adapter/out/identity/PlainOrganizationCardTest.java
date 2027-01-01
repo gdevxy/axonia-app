@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import dev.axonia.identity.api.spi.OrganizationCardLookSource.RegisteredOrganization;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.Organizations;
@@ -45,26 +46,26 @@ class PlainOrganizationCardTest {
     }
 
     @Test
-    void theKindIsTheRegistrys() {
+    void theNameAndTheKindAreTheRegistrys() {
 
         // given
         when(organizations.byId("acme")).thenReturn(Optional.of(acme()));
 
         // when
-        var actual = card().kindFor(List.of("acme"));
+        var actual = card().registered(List.of("acme"));
 
         // then
-        assertThat(actual).isEqualTo(Map.of("acme", "ENTERPRISE"));
+        assertThat(actual).isEqualTo(Map.of("acme", new RegisteredOrganization("Acme", "ENTERPRISE")));
     }
 
     @Test
-    void anOrganizationTheRegistryLacksHasNoKind() {
+    void anOrganizationTheRegistryLacksIsAbsent() {
 
         // given
         when(organizations.byId("ghost")).thenReturn(Optional.empty());
 
         // when
-        var actual = card().kindFor(List.of("ghost"));
+        var actual = card().registered(List.of("ghost"));
 
         // then
         assertThat(actual).isEmpty();
@@ -77,10 +78,10 @@ class PlainOrganizationCardTest {
         when(organizations.byId("acme")).thenReturn(Optional.of(acme()));
 
         // when
-        var actual = card().kindFor(List.of("acme", "acme"));
+        var actual = card().registered(List.of("acme", "acme"));
 
         // then
-        assertThat(actual).isEqualTo(Map.of("acme", "ENTERPRISE"));
+        assertThat(actual).isEqualTo(Map.of("acme", new RegisteredOrganization("Acme", "ENTERPRISE")));
         verify(organizations, times(1)).byId("acme");
     }
 
@@ -95,7 +96,7 @@ class PlainOrganizationCardTest {
         });
 
         // when
-        card().kindFor(List.of("acme"));
+        card().registered(List.of("acme"));
 
         // then
         assertThat(seen.get()).isInstanceOfSatisfying(OrganizationBoundAuthentication.class,

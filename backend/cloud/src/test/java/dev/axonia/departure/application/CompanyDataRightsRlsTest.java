@@ -161,8 +161,7 @@ class CompanyDataRightsRlsTest extends DepartureTestSupport {
 
         // given
         var company = company();
-        when(membershipSource.membershipsFor(OLIVIA))
-                .thenReturn(List.of(new OrganizationMembership(company, "Northwind")));
+        when(membershipSource.membershipsFor(OLIVIA)).thenReturn(List.of(new OrganizationMembership(company)));
         when(passwords.hasPassword(OLIVIA)).thenReturn(true);
 
         // when / then
@@ -184,8 +183,7 @@ class CompanyDataRightsRlsTest extends DepartureTestSupport {
         asOwner("INSERT INTO role_binding (organization_id, subject_type, subject_id, role_id, created_at, "
                 + "updated_at, version) SELECT organization_id, 'GROUP', 'admins', id, now(), now(), 0 FROM role "
                 + "WHERE organization_id = '%s' AND name = 'Owner'".formatted(company));
-        when(membershipSource.membershipsFor(OLIVIA))
-                .thenReturn(List.of(new OrganizationMembership(company, "Northwind")));
+        when(membershipSource.membershipsFor(OLIVIA)).thenReturn(List.of(new OrganizationMembership(company)));
         when(passwords.hasPassword(OLIVIA)).thenReturn(true);
 
         // when / then
@@ -314,8 +312,7 @@ class CompanyDataRightsRlsTest extends DepartureTestSupport {
 
         var company = company();
         member(company, ALICE);
-        when(membershipSource.membershipsFor(ALICE))
-                .thenReturn(List.of(new OrganizationMembership(company, "Northwind")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(company)));
         SecurityContextHolder.clearContext();
         return company;
     }

@@ -32,7 +32,7 @@ describe("LobbyTopbar", () => {
     render(topbar(onCreate));
 
     // when
-    await user.click(screen.getByRole("button", { name: "New community" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
 
     // then
     expect(onCreate).toHaveBeenCalled();

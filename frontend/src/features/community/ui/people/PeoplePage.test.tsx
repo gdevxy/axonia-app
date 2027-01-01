@@ -8,7 +8,6 @@ import { useEdition } from "@/edition-context";
 import { useCommunity } from "@/features/community/api/use-communities";
 import { useGuildPeople } from "@/features/community/api/use-guild-people";
 import { useManagementAccess } from "@/features/community/api/use-management-access";
-import { useMayInvite } from "@/features/community/api/use-may-invite";
 import type { GuildPerson } from "@/features/community/domain/people";
 import { PeoplePage } from "@/features/community/ui/people/PeoplePage";
 import { openSlots } from "@/open-slots";
@@ -26,9 +25,6 @@ vi.mock("@/features/community/api/use-management-access", () => ({
 vi.mock("@/edition-context", () => ({ useEdition: vi.fn() }));
 vi.mock("@/features/community/ui/community-chrome", () => ({
   useCommunityCrumbs: vi.fn(),
-}));
-vi.mock("@/features/community/api/use-may-invite", () => ({
-  useMayInvite: vi.fn(),
 }));
 
 const LONG_AGO = "2020-01-01T00:00:00Z";
@@ -98,7 +94,6 @@ beforeEach(() => {
   user = userEvent.setup({ delay: null });
   vi.mocked(currentUserId).mockReturnValue("Bo Lind");
   vi.mocked(useCommunity).mockReturnValue({ data: { id: 1 } } as never);
-  vi.mocked(useMayInvite).mockReturnValue(false);
   vi.mocked(useEdition).mockReturnValue(openSlots);
   vi.mocked(useManagementAccess).mockReturnValue({ members: false } as never);
   given([ada, bo, chloe]);
@@ -225,10 +220,12 @@ describe("PeoplePage", () => {
 
   it("opens the invitation for whoever may invite", async () => {
     // given
-    vi.mocked(useMayInvite).mockReturnValue(true);
     vi.mocked(useEdition).mockReturnValue({
       ...openSlots,
-      CommunityInvite: ({ isOpen }) => (isOpen ? <p>the invitation</p> : null),
+      CommunityInvite: {
+        Offer: ({ children }) => <>{children}</>,
+        Dialog: ({ isOpen }) => (isOpen ? <p>the invitation</p> : null),
+      },
     });
     renderPage();
 
@@ -237,6 +234,20 @@ describe("PeoplePage", () => {
 
     // then
     expect(screen.getByText("the invitation")).toBeVisible();
+  });
+
+  it("hides the invitation where the edition offers it to nobody", () => {
+    // given
+    vi.mocked(useEdition).mockReturnValue({
+      ...openSlots,
+      CommunityInvite: { Offer: () => null, Dialog: () => null },
+    });
+
+    // when
+    renderPage();
+
+    // then
+    expect(screen.queryByRole("button", { name: "Invite people" })).toBeNull();
   });
 
   it("offers to try again when the roster fails to load", async () => {

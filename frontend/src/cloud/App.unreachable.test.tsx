@@ -35,7 +35,7 @@ function visit(path: string) {
 }
 
 describe("Cloud with only the organization and permissions answering", () => {
-  it("says the login methods could not load, offering to try again and nothing to add", async () => {
+  it("says the company login could not load, offering to try again and nothing to add", async () => {
     // given
     backendUnreachable({
       [CURRENT_ORGANIZATION]: currentOrganization(),
@@ -47,7 +47,7 @@ describe("Cloud with only the organization and permissions answering", () => {
 
     // then
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not load the login methods.",
+      "Could not load the company login.",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(

@@ -10,7 +10,7 @@ export function blockerMessage(blocker: ErasureBlocker): string {
     return `This account is still a member of ${blocker.organizationName}. Once that membership ends, deletion works.`;
   }
   if (blocker.communityName === null) {
-    return `This account is the last owner of ${blocker.organizationName}. Make somebody else an owner first.`;
+    return `This account is the last owner of ${blocker.organizationName}. Make somebody else an owner or delete that company first.`;
   }
   return `This account is the sole owner of “${blocker.communityName}”. Transfer ownership or delete that community first.`;
 }

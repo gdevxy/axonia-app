@@ -55,6 +55,9 @@ const rustHub = {
   badgeUrl: null,
   accentColor: null,
   inviterName: "Ada",
+  kind: "HUB",
+  communityName: null,
+  communitySlug: null,
 };
 
 function page(code: string) {
@@ -98,23 +101,6 @@ describe("InvitePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Rust Hub")).toBeInTheDocument();
     expect(screen.getByText("42 members")).toBeInTheDocument();
-  });
-
-  it("falls back to a neutral line when inviterName is null", () => {
-    // given - the invite carries no inviter name
-    mockUseInvitePreview.mockReturnValue({
-      data: { ...rustHub, inviterName: null },
-      isPending: false,
-      error: null,
-    } as never);
-
-    // when
-    render(page(CODE));
-
-    // then
-    expect(
-      screen.getByText("An invitation to join this community"),
-    ).toBeInTheDocument();
   });
 
   it("shows a neutral invalid message and leaks no community identity for a dead code", () => {
@@ -183,10 +169,14 @@ describe("InvitePage", () => {
     await user.click(screen.getByRole("button", { name: "Accept invitation" }));
 
     // then
-    expect(acceptMutate).toHaveBeenCalledWith(CODE, expect.any(Object));
+    expect(acceptMutate).toHaveBeenCalledWith(
+      { code: CODE, community: undefined },
+      expect.any(Object),
+    );
     expect(enterOrganizationMock).toHaveBeenCalledWith(
       { isAuthenticated: true, signinRedirect },
       "rust-hub-id",
+      "/",
     );
     expect(pendingCeremony(rustHub.id)).toBe("welcome");
   });
@@ -233,6 +223,7 @@ describe("InvitePage", () => {
     expect(enterOrganizationMock).toHaveBeenCalledWith(
       { isAuthenticated: true, signinRedirect },
       "rust-hub-id",
+      "/",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(pendingCeremony(rustHub.id)).toBeNull();

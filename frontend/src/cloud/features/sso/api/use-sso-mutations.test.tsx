@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { companyKeys } from "@/cloud/features/companies/api/query-keys";
 import { httpSsoGateway } from "@/cloud/features/sso/adapters/http-sso-gateway";
 import { ssoKeys } from "@/cloud/features/sso/api/query-keys";
 import {
@@ -74,6 +75,27 @@ describe("useCreateSsoConnection", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(gateway.createConnection.mock.calls[0]).toEqual([createBody]);
   });
+
+  it("asks again whether the company has a login", async () => {
+    // given
+    gateway.createConnection.mockResolvedValue(oidcConnection);
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(
+      () => useCreateSsoConnection(),
+      inQueryClient(client),
+    );
+
+    // when
+    result.current.mutate(createBody);
+
+    // then
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: companyKeys.current(),
+      }),
+    );
+  });
 });
 
 describe("useUpdateSsoConnection", () => {
@@ -116,7 +138,7 @@ describe("useDeleteSsoConnection", () => {
     expect(gateway.deleteConnection.mock.calls[0]).toEqual([1]);
   });
 
-  it("asks again what the person may do with their own data", async () => {
+  it("asks again what the person may do and whether the company has a login", async () => {
     // given
     gateway.deleteConnection.mockResolvedValue(undefined);
     const client = new QueryClient();
@@ -135,6 +157,9 @@ describe("useDeleteSsoConnection", () => {
         queryKey: privacyKeys.dataRights(),
       }),
     );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: companyKeys.current(),
+    });
   });
 });
 

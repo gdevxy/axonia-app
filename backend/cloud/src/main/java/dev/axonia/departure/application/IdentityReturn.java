@@ -10,12 +10,11 @@ import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.departure.application.port.out.DepartureStore;
 import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.organization.api.Organization;
-import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** Starts again at the identity provider what the directory started again here. */
+/** Adds at the identity provider whoever belongs here again, or for the first time, and is not known there yet. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -23,7 +22,7 @@ public class IdentityReturn implements IdentityCatchUp {
 
     private final ReturnStore returns;
     private final DepartureStore departures;
-    private final OrganizationRegistry organizations;
+    private final IdentityStep step;
     private final IdentityOrganizations identityOrganizations;
 
     @Override
@@ -33,19 +32,21 @@ public class IdentityReturn implements IdentityCatchUp {
         return returns.pendingIn(organizationId);
     }
 
-    /** Holds the membership lock throughout, so that nobody who is out again meanwhile is added afterwards. */
+    /** Whoever is out again is not added, and going out has settled their return already. */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void catchUp(String organizationId, String subject) {
 
-        var organization = organizations.lockMembership(organizationId);
-        if (!returns.pendingIn(organizationId).contains(subject)) {
-            return;
-        }
-        if (departures.reasonOf(organizationId, subject).isEmpty()) {
+        step.begin(organizationId, subject).filter(_ -> isDue(organizationId, subject)).ifPresent(organization -> {
             add(organization, subject);
-        }
-        returns.settled(organizationId, subject);
+            returns.settled(organizationId, subject);
+        });
+    }
+
+    private boolean isDue(String organizationId, String subject) {
+
+        return returns.pendingIn(organizationId).contains(subject)
+                && departures.reasonOf(organizationId, subject).isEmpty();
     }
 
     private void add(Organization organization, String subject) {
@@ -55,7 +56,7 @@ public class IdentityReturn implements IdentityCatchUp {
         try {
             identityOrganizations.addMember(identityOrganizationId, subject);
         } catch (ConflictException accountGone) {
-            log.info("Somebody switched on again in Organization '{}' has no account any more", organization.id(),
+            log.info("Somebody who belongs to Organization '{}' has no account any more", organization.id(),
                     accountGone);
         }
     }

@@ -11,6 +11,7 @@ import {
   apiFetchOptional,
   apiFetchVoid,
 } from "@/lib/api-client";
+import { jsonResponse } from "@/test/fetch";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -181,7 +182,9 @@ describe("authentication", () => {
     setUnauthorizedHandler(handler);
     vi.spyOn(globalThis, "fetch").mockImplementation(() => {
       setAccessToken("a-fresh-token");
-      return Promise.resolve(new Response("{}", { status: 401 }));
+      return Promise.resolve(
+        jsonResponse({ code: "unknown_organization" }, 401),
+      );
     });
 
     // when
@@ -189,7 +192,10 @@ describe("authentication", () => {
 
     // then - still surfaces the ApiError AND hands the auth layer the token that was refused
     expect(actual).toBeInstanceOf(ApiError);
-    expect(handler).toHaveBeenCalledExactlyOnceWith("the-sent-token");
+    expect(handler).toHaveBeenCalledExactlyOnceWith(
+      "the-sent-token",
+      "unknown_organization",
+    );
   });
 });
 

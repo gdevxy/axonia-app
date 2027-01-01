@@ -29,9 +29,19 @@ export default defineConfig({
       name: "chromium",
       testIgnore: OTHER_PROJECTS,
       use: { ...devices["Desktop Chrome"] },
-      // The batch every avatar asks for its ring at, which only the Cloud calls.
-      // Nobody wears one here, which is also the honest default.
-      metadata: { shellAnswers: { "/axonia/rings": [] } },
+      // What only the Cloud's shell asks: the batch every avatar asks for its ring at, where nobody
+      // wears one, and what the company allows, one with a company login and no invite links.
+      metadata: {
+        shellAnswers: {
+          "/axonia/rings": [],
+          "/axonia/companies/current": {
+            openedByPerson: false,
+            inviteLinks: false,
+            companyLogin: true,
+            loginConnected: true,
+          },
+        },
+      },
     },
     {
       // The Cloud's own checks of the open build: what it must not serve, call or offer.

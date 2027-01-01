@@ -15,6 +15,9 @@ vi.mock("@/features/admin/api/use-permissions", () => ({
 vi.mock("@/cloud/features/sso/api/use-sso-mutations", () => ({
   useCreateSsoConnection: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/cloud/features/companies/ui/InviteLinksSwitch", () => ({
+  InviteLinksSwitch: () => null,
+}));
 
 describe("LoginMethodsPage when the connections cannot be read", () => {
   /**
@@ -43,7 +46,7 @@ describe("LoginMethodsPage when the connections cannot be read", () => {
 
     // then
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not load the login methods.",
+      "Could not load the company login.",
     );
     expect(screen.queryByText(/no sso connections/i)).not.toBeInTheDocument();
     expect(
@@ -98,7 +101,7 @@ describe("LoginMethodsPage when the connections cannot be read", () => {
 
     // then
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not load the login methods.",
+      "Could not load the company login.",
     );
     expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
   });

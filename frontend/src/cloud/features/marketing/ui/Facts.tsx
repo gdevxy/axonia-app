@@ -54,6 +54,10 @@ const WAYS: readonly Fact[] = [
     text: "Listed in Discover, for everybody who shares the craft. Joining takes one click.",
   },
   {
+    title: "For one company",
+    text: "Private to one company, with room for many communities. Colleagues join by link, and a company login can come later.",
+  },
+  {
     title: "On own servers",
     text: (
       <>
@@ -104,7 +108,7 @@ export function Facts() {
           heading="Less to organize, more to share"
           facts={CARED_FOR}
         />
-        <FactList id="ways" heading="Two ways to run a guild" facts={WAYS} />
+        <FactList id="ways" heading="Three ways to run a guild" facts={WAYS} />
         <section>
           <h2 className={HEADING}>Assistants are members too</h2>
           <p className="text-muted-foreground mt-6 max-w-[62ch] text-lg md:text-xl">

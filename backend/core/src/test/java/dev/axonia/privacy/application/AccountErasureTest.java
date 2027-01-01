@@ -203,7 +203,7 @@ class AccountErasureTest {
         // there)
         var ghostId = "ghost-hub";
         when(organizations.organization(ghostId)).thenReturn(Optional.empty());
-        givenMemberships(new OrganizationMembership(ghostId, ghostId));
+        givenMemberships(new OrganizationMembership(ghostId));
 
         var preflight = accountErasure.preflight(SUBJECT);
 
@@ -422,7 +422,7 @@ class AccountErasureTest {
 
         when(organizations.organization(id))
                 .thenReturn(Optional.of(Organization.builder().id(id).name("Name of " + id).build()));
-        return new OrganizationMembership(id, id);
+        return new OrganizationMembership(id);
     }
 
     private void givenSoleOwnerOf(String hubId, String communityName) {

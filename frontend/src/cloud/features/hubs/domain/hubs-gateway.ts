@@ -1,5 +1,11 @@
 import type { CreateHubInput, Hub, PublicHubSummary } from "./hub";
-import type { CreateInviteInput, Invite, InvitePreview } from "./invite";
+import type {
+  CreateInviteInput,
+  Invite,
+  InviteAddress,
+  InvitePreview,
+  JoinedByInvite,
+} from "./invite";
 
 export interface HubsGateway {
   directory(query: string): Promise<PublicHubSummary[]>;
@@ -12,6 +18,6 @@ export interface HubsGateway {
   listInvites(id: string): Promise<Invite[]>;
   revokeInvite(id: string, inviteId: number): Promise<void>;
   /** Anonymous: a valid code reveals the community's card, even for a private one. */
-  invitePreview(code: string): Promise<InvitePreview>;
-  acceptInvite(code: string): Promise<Hub>;
+  invitePreview(address: InviteAddress): Promise<InvitePreview>;
+  acceptInvite(address: InviteAddress): Promise<JoinedByInvite>;
 }

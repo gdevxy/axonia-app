@@ -10,6 +10,7 @@ import { signedInShell } from "../../selfhosted/shell";
 
 /** The Cloud's API: the open edition calls none of it. */
 const CLOUD_API = [
+  "/axonia/companies",
   "/axonia/hubs",
   "/axonia/invites",
   "/axonia/rings",

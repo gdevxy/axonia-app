@@ -32,6 +32,15 @@ vi.mock("@/auth/active-organization", async (importActual) => {
   return { ...actual, activeOrganizationId: vi.fn() };
 });
 
+const { rights } = vi.hoisted(() => ({ rights: { ownsAccount: false } }));
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: rights }),
+}));
+vi.mock("@/cloud/features/companies/api/use-company", () => ({
+  useCompany: () => ({ data: undefined }),
+  useIsOwner: () => false,
+}));
+
 const mockUseCurrentOrganization = vi.mocked(useCurrentOrganization);
 const mockUseMyOrganizations = vi.mocked(useMyOrganizations);
 const mockActiveOrganizationId = vi.mocked(activeOrganizationId);
@@ -78,6 +87,7 @@ let user: ReturnType<typeof userEvent.setup>;
 beforeEach(() => {
   user = userEvent.setup({ delay: null });
   vi.clearAllMocks();
+  rights.ownsAccount = false;
   signinRedirect.mockResolvedValue(undefined);
   mockActiveOrganizationId.mockReturnValue(undefined);
 });
@@ -206,11 +216,9 @@ describe("TenantSettingsPage discover/create actions", () => {
       screen.getByRole("button", { name: /discover communities/i }),
     ).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: /create a community/i }),
-    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
     expect(
-      screen.getByRole("dialog", { name: "Create a community" }),
+      screen.getByRole("dialog", { name: "Start something" }),
     ).toBeInTheDocument();
   });
 
@@ -225,7 +233,19 @@ describe("TenantSettingsPage discover/create actions", () => {
     expect(screen.getByText("discover page")).toBeInTheDocument();
   });
 
-  it("offers neither for an enterprise tenant", () => {
+  it("offers both inside a company to somebody who owns the account", () => {
+    rights.ownsAccount = true;
+    mockOrg("ENTERPRISE", "acme", "Acme");
+    mockOrgs([{ id: "acme", name: "Acme" }]);
+    renderPage();
+
+    expect(
+      screen.getByRole("button", { name: /discover communities/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+  });
+
+  it("offers neither to an account of the company", () => {
     mockOrg("ENTERPRISE", "acme", "Acme");
     mockOrgs([{ id: "acme", name: "Acme" }]);
     renderPage();
@@ -234,7 +254,7 @@ describe("TenantSettingsPage discover/create actions", () => {
       screen.queryByRole("button", { name: /discover communities/i }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /create a community/i }),
+      screen.queryByRole("button", { name: "Create" }),
     ).not.toBeInTheDocument();
   });
 });

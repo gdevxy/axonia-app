@@ -66,6 +66,7 @@ export function tenantWord(kind: OrganizationKind): { label: string } {
 }
 
 export const GROUP_ACCESS_PATH = "group-access";
+export const DIRECTORY_SYNC_PATH = "directory-sync";
 
 /** A directory group can confer a role only where a directory exists to assert it. A hub brokers
  *  none: its members arrive by social or native sign-in, so no token reaching it carries a
@@ -162,7 +163,7 @@ export function organizationSettingsGroups(
         ...(kind === "HUB" ? [] : [GROUP_ACCESS]),
         ...joiningPeopleAndAccess(contributed),
         {
-          path: "directory-sync",
+          path: DIRECTORY_SYNC_PATH,
           label: "Directory sync",
           icon: FolderSync,
           permissions: ["scim:read"],
@@ -197,18 +198,21 @@ export interface SettingsAccess {
 }
 
 /** Filters the catalogue down to what this caller may actually reach: each section is checked,
- *  then groups left with nothing in them disappear rather than render an empty header. */
+ *  `withheld` paths go, and groups left with nothing in them disappear rather than render an
+ *  empty header. */
 export function visibleGroups(
   groups: ReadonlyArray<SettingsGroup>,
   access: Readonly<SettingsAccess>,
+  withheld: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<SettingsGroup> {
   return groups
     .map((group) => ({
       ...group,
       items: group.items.filter(
         (item) =>
-          item.permissions === undefined ||
-          item.permissions.some((permission) => access.can(permission)),
+          !withheld.has(item.path) &&
+          (item.permissions === undefined ||
+            item.permissions.some((permission) => access.can(permission))),
       ),
     }))
     .filter((group) => group.items.length > 0);

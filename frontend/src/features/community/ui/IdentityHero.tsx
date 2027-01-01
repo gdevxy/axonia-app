@@ -18,7 +18,6 @@ import {
   type ManagementAccess,
   useManagementAccess,
 } from "@/features/community/api/use-management-access";
-import { useMayInvite } from "@/features/community/api/use-may-invite";
 import { useMyMembership } from "@/features/community/api/use-membership";
 import { type Community } from "@/features/community/domain/community";
 import { BringIntoSight } from "@/features/community/ui/ceremony/BringIntoSight";
@@ -129,7 +128,6 @@ function CeremonyBackdrop({
 export function IdentityHero({ community, slug }: Readonly<IdentityHeroProps>) {
   const access = useManagementAccess(slug);
   const { CommunityInvite } = useEdition();
-  const mayInvite = useMayInvite(slug);
   const [inviting, setInviting] = useState(false);
   const faces = useHeroFaces(slug);
   const ceremony = useHeroCeremony(community);
@@ -148,19 +146,22 @@ export function IdentityHero({ community, slug }: Readonly<IdentityHeroProps>) {
   const footer = visiting ? undefined : (
     <HeroFooter community={community} slug={slug} access={access} />
   );
-  const cornerControl = mayInvite ? (
-    <div className="absolute top-4 right-4">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Invite people"
-        className={shareTriggerClass}
-        onPress={() => setInviting(true)}
-      >
-        <Share2 size={18} aria-hidden />
-      </Button>
-    </div>
-  ) : undefined;
+  const cornerControl =
+    CommunityInvite !== null ? (
+      <CommunityInvite.Offer slug={slug}>
+        <div className="absolute top-4 right-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Invite people"
+            className={shareTriggerClass}
+            onPress={() => setInviting(true)}
+          >
+            <Share2 size={18} aria-hidden />
+          </Button>
+        </div>
+      </CommunityInvite.Offer>
+    ) : undefined;
 
   return (
     <>
@@ -202,13 +203,15 @@ export function IdentityHero({ community, slug }: Readonly<IdentityHeroProps>) {
         key={ceremony.announcementKey}
         text={ceremony.announcement}
       />
-      {mayInvite && CommunityInvite !== null && (
-        <CommunityInvite
-          slug={slug}
-          community={community}
-          isOpen={inviting}
-          onOpenChange={setInviting}
-        />
+      {CommunityInvite !== null && (
+        <CommunityInvite.Offer slug={slug}>
+          <CommunityInvite.Dialog
+            slug={slug}
+            community={community}
+            isOpen={inviting}
+            onOpenChange={setInviting}
+          />
+        </CommunityInvite.Offer>
       )}
     </>
   );

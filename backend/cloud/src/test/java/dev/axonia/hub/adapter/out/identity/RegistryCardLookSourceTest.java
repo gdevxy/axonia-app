@@ -14,6 +14,7 @@ import dev.axonia.hub.application.port.out.HubCards;
 import dev.axonia.hub.domain.HubCard;
 import dev.axonia.hub.domain.HubVisibility;
 import dev.axonia.identity.api.spi.OrganizationCardLookSource.CardLook;
+import dev.axonia.identity.api.spi.OrganizationCardLookSource.RegisteredOrganization;
 import dev.axonia.media.api.MediaLinks;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
@@ -78,48 +79,48 @@ class RegistryCardLookSourceTest {
     }
 
     @Test
-    void kindFor_resolvesHubKindEvenWithNoCardLookConfigured() {
+    void registered_resolvesAHubEvenWithNoCardLookConfigured() {
 
-        // given — no badge, no accent colour at all: kind must not ride on look
+        // given - no badge, no accent colour at all: name and kind must not ride on look
         var bare = Organization.builder().id("split-check").name("Split Check Hub").kind(OrganizationKind.HUB).build();
         when(organizationService.organization("split-check")).thenReturn(Optional.of(bare));
 
         // when
-        var actual = sut.kindFor(List.of("split-check"));
+        var actual = sut.registered(List.of("split-check"));
 
         // then
-        assertThat(actual).containsEntry("split-check", "HUB");
+        assertThat(actual).containsEntry("split-check", new RegisteredOrganization("Split Check Hub", "HUB"));
     }
 
     @Test
-    void kindFor_resolvesEnterpriseKindEvenWithNoCardLookConfigured() {
+    void registered_resolvesACompanyEvenWithNoCardLookConfigured() {
 
         // given
         var acme = Organization.builder().id("acme").name("Acme").kind(OrganizationKind.ENTERPRISE).build();
         when(organizationService.organization("acme")).thenReturn(Optional.of(acme));
 
         // when
-        var actual = sut.kindFor(List.of("acme"));
+        var actual = sut.registered(List.of("acme"));
 
         // then
-        assertThat(actual).containsEntry("acme", "ENTERPRISE");
+        assertThat(actual).containsEntry("acme", new RegisteredOrganization("Acme", "ENTERPRISE"));
     }
 
     @Test
-    void kindFor_omitsAnIdWhoseRegistryRowDoesNotExist() {
+    void registered_omitsAnIdWhoseRegistryRowDoesNotExist() {
 
         // given — genuine invisibility: the row cannot be resolved even under its own assumed scope
         when(organizationService.organization("ghost")).thenReturn(Optional.empty());
 
         // when
-        var actual = sut.kindFor(List.of("ghost"));
+        var actual = sut.registered(List.of("ghost"));
 
         // then
         assertThat(actual).isEmpty();
     }
 
     @Test
-    void kindFor_restoresThePriorSecurityContextAfterEachLookup() {
+    void registered_restoresThePriorSecurityContextAfterEachLookup() {
 
         // given
         var rust = Organization.builder().id("rust").name("Rust").kind(OrganizationKind.HUB).build();
@@ -128,9 +129,9 @@ class RegistryCardLookSourceTest {
         var before = SecurityContextHolder.getContext().getAuthentication();
 
         // when
-        sut.kindFor(List.of("rust"));
+        sut.registered(List.of("rust"));
 
-        // then — the transient per-id scope assumed to read kind never leaks past the call
+        // then - the transient per-id scope assumed never leaks past the call
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isEqualTo(before);
     }
 }

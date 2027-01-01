@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  lastOrganizationId,
   setStoredActiveOrganizationId,
   storedActiveOrganizationId,
 } from "@/auth/active-organization";
@@ -20,12 +21,14 @@ describe("exitOrganization", () => {
     // given
     const signinRedirect = vi.fn(() => Promise.resolve());
     setStoredActiveOrganizationId("acme");
+    localStorage.setItem("axonia.last-organization", "acme");
 
     // when
     exitOrganization({ signinRedirect }, "/invite/abc");
 
     // then
     expect(storedActiveOrganizationId()).toBeUndefined();
+    expect(lastOrganizationId()).toBeUndefined();
     expect(signinRedirect).toHaveBeenCalledExactlyOnceWith({
       scope: "openid profile email",
       state: { returnTo: "/invite/abc" },

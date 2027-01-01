@@ -55,12 +55,12 @@ export function Scraps({ chapter }: Readonly<{ chapter: ChapterName }>) {
         } as CSSProperties
       }
       className={cn(
-        "group [container-type:size] pointer-events-none fixed inset-x-4 top-[4.75rem] bottom-[calc(46svh+1.25rem)] grid place-items-center transition-opacity duration-300 [--list:17rem] md:[--list:21rem] lg:top-[14svh] lg:right-[3vw] lg:bottom-[12svh] lg:left-[60vw] [@media(max-height:35rem)]:hidden",
+        "group [container-type:size] pointer-events-none fixed inset-x-4 top-[4.75rem] bottom-[calc(46svh+1.25rem)] grid place-items-center transition-opacity duration-300 [--list:19rem] md:[--list:21rem] lg:top-[14svh] lg:right-[3vw] lg:bottom-[12svh] lg:left-[60vw] [@media(max-height:35rem)]:hidden",
         shown ? "opacity-100" : "opacity-0",
       )}
     >
       <div className="relative w-[min(var(--list),100cqw)]">
-        <div className="bg-surface/90 absolute -inset-x-5 -inset-y-3 rounded-lg opacity-[var(--gathered)] shadow-lg transition-opacity duration-300" />
+        <div className="bg-surface/90 absolute -inset-3 rounded-lg opacity-[var(--gathered)] shadow-lg transition-opacity duration-300 md:-inset-x-5" />
         <ul className="relative">
           {SCRAPS.map(({ what, lost, kept, drift: [x, y, turn] }) => (
             <li
@@ -76,7 +76,7 @@ export function Scraps({ chapter }: Readonly<{ chapter: ChapterName }>) {
               }
               className="py-1.5 transition-transform duration-500 ease-out md:py-2"
             >
-              <span className="bg-surface/90 flex w-full items-baseline justify-between gap-4 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap md:text-base">
+              <span className="bg-surface/90 flex w-full items-baseline justify-between gap-3 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap md:gap-4 md:text-base">
                 {what}
                 <span className="text-muted-foreground text-xs font-normal md:text-sm">
                   <span className="group-data-[gathering=true]:hidden">

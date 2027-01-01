@@ -40,7 +40,7 @@ class SingleOrganizationMembershipTest {
         var actual = source().membershipsFor("never-seen-before");
 
         // then
-        assertThat(actual).containsExactly(new OrganizationMembership("acme", "Acme"));
+        assertThat(actual).containsExactly(new OrganizationMembership("acme"));
     }
 
     /** The configured name only seeds the founding; the switcher shows what every other page shows. */
@@ -54,7 +54,7 @@ class SingleOrganizationMembershipTest {
         var actual = source().membershipsFor("sub-1");
 
         // then
-        assertThat(actual).containsExactly(new OrganizationMembership("acme", "Acme Corporation"));
+        assertThat(actual).containsExactly(new OrganizationMembership("acme"));
     }
 
     @Test

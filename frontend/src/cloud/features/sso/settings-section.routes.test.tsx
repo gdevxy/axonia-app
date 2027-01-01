@@ -28,6 +28,9 @@ vi.mock("@/cloud/features/sso/api/use-sso-connections", () => ({
   useSsoConnections: vi.fn(),
   useSpMetadata: vi.fn(),
 }));
+vi.mock("@/cloud/features/companies/ui/InviteLinksSwitch", () => ({
+  InviteLinksSwitch: () => <p>invite links switch</p>,
+}));
 // SettingsShell mounts the onboarding chip, and there is no QueryClientProvider here.
 vi.mock("@/features/onboarding/api/use-onboarding", () => ({
   useOnboarding: () => ({ data: undefined }),
@@ -141,7 +144,7 @@ describe("the login-methods detail route", () => {
     renderSettingsAt("/settings/organization/login-methods");
 
     expect(
-      screen.getByRole("heading", { name: "Login methods" }),
+      screen.getByRole("heading", { name: "Company login" }),
     ).toBeVisible();
   });
 
@@ -149,7 +152,7 @@ describe("the login-methods detail route", () => {
     renderSettingsAt("/admin/login-methods");
 
     expect(
-      screen.getByRole("heading", { name: "Login methods" }),
+      screen.getByRole("heading", { name: "Company login" }),
     ).toBeVisible();
   });
 
@@ -160,7 +163,7 @@ describe("the login-methods detail route", () => {
 
     expect(
       within(screen.getByRole("main")).getByRole("link", {
-        name: "Login methods",
+        name: "Company login",
       }),
     ).toHaveAttribute("href", "/settings/organization/login-methods");
   });

@@ -317,6 +317,29 @@ class CommunityServiceTest {
     }
 
     @Test
+    void nameOfActive_namesAnActiveCommunity() {
+
+        // given
+        when(communityStore.findBySlug("acme", "platform-guild")).thenReturn(
+                Optional.of(CommunityRecordMother.any().name("Platform Guild").status(CommunityStatus.ACTIVE).build()));
+
+        // when / then
+        assertThat(sut.nameOfActive("acme", "platform-guild")).contains("Platform Guild");
+    }
+
+    @Test
+    void nameOfActive_isEmptyForAnArchivedOrUnknownCommunity() {
+
+        // given
+        when(communityStore.findBySlug("acme", "old-guild")).thenReturn(
+                Optional.of(CommunityRecordMother.any().name("Old Guild").status(CommunityStatus.ARCHIVED).build()));
+
+        // when / then
+        assertThat(sut.nameOfActive("acme", "old-guild")).isEmpty();
+        assertThat(sut.nameOfActive("acme", "unknown")).isEmpty();
+    }
+
+    @Test
     void countFixedAtFounding_isWhatTheRuleSays() {
 
         assertThat(sut.countFixedAtFounding("default")).isFalse();

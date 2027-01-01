@@ -64,8 +64,20 @@ public class OrganizationService implements OrganizationRegistry {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Organization lockMembership(String organizationId) {
-        return store.lock(organizationId).map(this::toModel)
+        return lockMembershipIfPresent(organizationId)
                 .orElseThrow(() -> new NotFoundException("Organization not found: " + organizationId));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Organization> lockMembershipIfPresent(String organizationId) {
+        return store.lock(organizationId).map(this::toModel);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Organization> keepFromDeletion(String organizationId) {
+        return store.keep(organizationId).map(this::toModel);
     }
 
     /**

@@ -27,9 +27,10 @@ public interface DepartureStore {
     /** Whoever the identity provider may still list as a member of this Organization. */
     List<String> pendingAtIdentityProvider(String organizationId);
 
+    /** Never waits: a record somebody else is changing stays due, and telling twice is harmless. */
     void identityProviderTold(String organizationId, String subject);
 
-    /** Replaces whatever was recorded before, and leaves the identity provider to be told. */
+    /** Replaces whatever was recorded before, a return included, and leaves the identity provider to be told. */
     void record(String organizationId, String subject, DepartureReason reason);
 
     /** False when the person was not out. */

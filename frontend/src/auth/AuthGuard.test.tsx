@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   autoEnterAttempted,
   markAutoEnterAttempted,
-  rearmAutoEnterOnOrganizationToken,
+  noticeOrganizationToken,
   setStoredActiveOrganizationId,
   storedActiveOrganizationId,
 } from "@/auth/active-organization";
@@ -36,7 +36,7 @@ function authState(overrides: Record<string, unknown>) {
 
 afterEach(() => {
   setAccessToken(undefined);
-  rearmAutoEnterOnOrganizationToken(undefined);
+  noticeOrganizationToken(undefined);
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();

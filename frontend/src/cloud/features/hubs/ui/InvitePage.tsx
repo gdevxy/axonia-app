@@ -9,52 +9,41 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { useMyOrganizations } from "@/features/admin/api/use-my-organizations";
 import { handOffCeremony } from "@/features/community/api/ceremony-handoff";
 import { preloadHeroCeremony } from "@/features/community/ui/ceremony/lazy-ceremonies";
-import { ApiError } from "@/lib/api-client";
 
 import { useAcceptInvite, useInvitePreview } from "../api/use-invites";
+import { invitePath, type JoinedByInvite } from "../domain/invite";
 import { CommunityCardHeader } from "./CommunityCardHeader";
 import { openHub } from "./enter-hub";
-import { isMembershipEnded, joinErrorMessage } from "./join-refusal";
+import {
+  acceptErrorMessage,
+  DEAD_LINK,
+  invitationLine,
+  placeOf,
+} from "./invite-copy";
+import { isAlreadyMemberError, standsInLostOrganization } from "./join-refusal";
 
-// Kept outside the component (CommunityMenu's eslint-complexity idiom): the
-// nullish inviter fold stays out of InvitePage's own branch count.
-function invitationLine(inviterName: string | null): string {
-  return inviterName === null
-    ? "An invitation to join this community"
-    : `Invitation from ${inviterName} to join this community`;
-}
-
-// Kept outside the component (CommunityMenu's eslint-complexity idiom): a 409
-// only means "already a member" when the backend's code says so too - status
-// alone is a backend invariant, not something this page should assume.
-function isAlreadyMemberError(cause: unknown): boolean {
-  if (!(cause instanceof ApiError)) return false;
-  return cause.status === 409 && cause.code === "ALREADY_MEMBER";
-}
-
-// Kept outside the component (same idiom): accept is refused whenever the
-// caller's own active Organization is offline, which has nothing to do with
-// the - perfectly healthy - hub they are trying to join. ApiError.message is
-// the backend's detail for *that* Organization, so surfacing it verbatim
-// would read as an accusation against the hub's card sitting right above it.
-function organizationOfflineMessage(cause: unknown): string | undefined {
-  if (!(cause instanceof ApiError)) return undefined;
-  if (cause.code === "organization_suspended") {
-    return "This axonia account is suspended. Switch to another organization to accept this invitation.";
-  }
-  if (cause.code === "organization_closed") {
-    return "This axonia account is closed. Switch to another organization to accept this invitation.";
-  }
-  return undefined;
+/** Where an accepted invite lands: the community it joined, or the front of where it led. */
+function landingOf({ id, kind, communitySlug }: JoinedByInvite) {
+  if (kind === "HUB") return { welcomedIn: id, returnTo: "/" };
+  if (communitySlug === null) return { welcomedIn: null, returnTo: "/" };
+  return {
+    welcomedIn: communitySlug,
+    returnTo: `/communities/${communitySlug}`,
+  };
 }
 
 /**
  * The invite landing (axonia.dev/invite/<code>): a valid code is the sanctioned
- * reveal, so this renders a private community's card to anyone holding the link,
- * logged-out included. Dead codes collapse to one neutral message that leaks nothing.
+ * reveal, so this renders a private community's card, or a company's name, to anyone holding the
+ * link, logged-out included. Dead codes collapse to one neutral message that leaks nothing.
  */
-export function InvitePage({ code }: Readonly<{ code: string }>) {
-  const { data: invite, isPending, error } = useInvitePreview(code);
+export function InvitePage({
+  code,
+  community,
+}: Readonly<{ code: string; community?: string | undefined }>) {
+  const address = { code, community };
+  const path = invitePath(address);
+  const { data: invite, isPending, error } = useInvitePreview(address);
   const auth = useAuth();
   const navigate = useNavigate();
   const { mutate: accept, isPending: isAccepting } = useAcceptInvite();
@@ -88,7 +77,7 @@ export function InvitePage({ code }: Readonly<{ code: string }>) {
   if (error !== null) {
     return (
       <PreviewFrame>
-        <PreviewTitle>This invite link is invalid or has expired.</PreviewTitle>
+        <PreviewTitle>{DEAD_LINK}</PreviewTitle>
         <Link className={buttonClass("outline")} to="/">
           Go to axonia
         </Link>
@@ -96,38 +85,42 @@ export function InvitePage({ code }: Readonly<{ code: string }>) {
     );
   }
 
+  // A link naming no community of the company leads to the company alone.
+  const named = invite.communityName === null ? undefined : community;
+
   // Defined here (not in InviteCallToAction) so the 409 fallback can re-enter with
   // the invite's own id directly, the same enterOrganization round-trip HubPreviewPage's
   // onJoin uses for the mirror "already a member" case.
   const onAccept = () => {
     setAcceptError(undefined);
-    accept(code, {
+    accept(address, {
       onSuccess: (joined) => {
-        handOffCeremony("welcome", joined.id);
-        enterOrganization(auth, joined.id);
+        const { welcomedIn, returnTo } = landingOf(joined);
+        if (welcomedIn !== null) handOffCeremony("welcome", welcomedIn);
+        enterOrganization(auth, joined.id, returnTo);
       },
       onError: (cause) => {
         // Already a member: the desired end state holds - just go in.
         if (isAlreadyMemberError(cause)) {
-          enterOrganization(auth, invite.id);
+          const { returnTo } = landingOf({
+            ...invite,
+            communitySlug: named ?? null,
+          });
+          enterOrganization(auth, invite.id, returnTo);
           return;
         }
-        if (isMembershipEnded(cause)) {
-          exitOrganization(auth, `/invite/${code}`);
+        if (standsInLostOrganization(cause)) {
+          exitOrganization(auth, path);
           return;
         }
-        setAcceptError(
-          organizationOfflineMessage(cause) ?? joinErrorMessage(cause),
-        );
+        setAcceptError(acceptErrorMessage(cause));
       },
     });
   };
 
   return (
     <PreviewFrame>
-      <p className="text-muted-foreground text-lg">
-        {invitationLine(invite.inviterName)}
-      </p>
+      <p className="text-muted-foreground text-lg">{invitationLine(invite)}</p>
       <CommunityCardHeader
         name={invite.name}
         tagline={invite.tagline}
@@ -135,14 +128,21 @@ export function InvitePage({ code }: Readonly<{ code: string }>) {
         accentColor={invite.accentColor ?? null}
         memberCount={invite.memberCount}
       />
+      {invite.communityName !== null && (
+        <p className="text-muted-foreground text-lg">
+          Community:{" "}
+          <span className="text-foreground font-semibold">
+            {invite.communityName}
+          </span>
+        </p>
+      )}
       <InviteCallToAction
-        isMember={isMember}
+        standing={standingOf(isMember, named !== undefined)}
+        place={placeOf(invite)}
         isAccepting={isAccepting}
         onAccept={onAccept}
         onEnter={() => openHub(auth, navigate, invite.id)}
-        onSignIn={() =>
-          void auth.signinRedirect({ state: { returnTo: `/invite/${code}` } })
-        }
+        onSignIn={() => void auth.signinRedirect({ state: { returnTo: path } })}
       />
       {acceptError !== undefined && (
         <p role="alert" className="text-danger-ink text-base">
@@ -153,8 +153,17 @@ export function InvitePage({ code }: Readonly<{ code: string }>) {
   );
 }
 
+type Standing = "outside" | "member" | "colleague";
+
+/** A colleague is in the company already, and may still join the community the link names. */
+function standingOf(isMember: boolean, namesCommunity: boolean): Standing {
+  if (!isMember) return "outside";
+  return namesCommunity ? "colleague" : "member";
+}
+
 interface CallToActionProps {
-  isMember: boolean;
+  standing: Standing;
+  place: string;
   isAccepting: boolean;
   onAccept: () => void;
   onEnter: () => void;
@@ -162,24 +171,25 @@ interface CallToActionProps {
 }
 
 function InviteCallToAction({
-  isMember,
+  standing,
+  place,
   isAccepting,
   onAccept,
   onEnter,
   onSignIn,
 }: Readonly<CallToActionProps>) {
   const auth = useAuth();
-  if (isMember) {
+  if (standing === "member") {
     return (
       <Button size="lg" onPress={onEnter}>
-        Enter this community
+        Enter this {place}
       </Button>
     );
   }
   if (auth.isAuthenticated) {
     return (
       <Button size="lg" onPress={onAccept} isDisabled={isAccepting}>
-        Accept invitation
+        {standing === "colleague" ? "Join this community" : "Accept invitation"}
       </Button>
     );
   }

@@ -1,5 +1,10 @@
 import { useEffect } from "react";
-import { Navigate, type RouteObject, useParams } from "react-router-dom";
+import {
+  Navigate,
+  type RouteObject,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 
 import { useAuth } from "@/auth/session";
 import { usePublicAccessToken } from "@/cloud/auth/use-public-access-token";
@@ -26,8 +31,14 @@ function LegalRoute() {
 
 function InviteRoute() {
   const { code = "" } = useParams();
+  const [searchParams] = useSearchParams();
   usePublicAccessToken();
-  return <InvitePage code={code} />;
+  return (
+    <InvitePage
+      code={code}
+      community={searchParams.get("community") ?? undefined}
+    />
+  );
 }
 
 // The front door is public only to a visitor with no session.

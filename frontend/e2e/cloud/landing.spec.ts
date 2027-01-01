@@ -67,6 +67,56 @@ function misplacedLabels(page: Page): Promise<string[]> {
   );
 }
 
+/** Words of a scrap that stick out of its pill, and pills that stick out of the panel or window. */
+function spilledScraps(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const within = (inner: DOMRect, outer: DOMRect) =>
+      inner.left >= outer.left && inner.right <= outer.right;
+    const view = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    return [...document.querySelectorAll("[data-gathering] li")]
+      .filter((scrap) => {
+        const pill = scrap.firstElementChild;
+        const panel = scrap.closest("ul")?.previousElementSibling;
+        if (!pill || !panel) return true;
+        const box = pill.getBoundingClientRect();
+        const room = panel.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(pill);
+        return !(
+          within(words.getBoundingClientRect(), box) &&
+          within(box, room) &&
+          within(room, view)
+        );
+      })
+      .map((scrap) => scrap.textContent);
+  });
+}
+
+for (const width of [360, 412, 768, 1024]) {
+  test(`every scrap, once gathered, keeps its words in a window of ${width}`, async ({
+    page,
+  }) => {
+    // given
+    await page.setViewportSize({ width, height: 860 });
+    await quietNerve(page);
+    await anonymous(page);
+    await page.goto("/");
+    const kept = page.getByText("a talk in January", { exact: true });
+    await expect(kept).toBeAttached();
+
+    // when
+    await page.evaluate(() => {
+      const session = document.querySelector("[data-chapter=session]");
+      const { top = 0, height = 0 } = session?.getBoundingClientRect() ?? {};
+      window.scrollTo(0, top + (height - window.innerHeight) * 0.7);
+    });
+
+    // then
+    await expect(kept).toBeVisible();
+    await expect.poll(() => spilledScraps(page)).toEqual([]);
+  });
+}
+
 for (const [width, height] of [
   [360, 740],
   [1024, 768],

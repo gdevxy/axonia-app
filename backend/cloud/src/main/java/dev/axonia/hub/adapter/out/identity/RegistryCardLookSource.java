@@ -12,12 +12,13 @@ import dev.axonia.hub.application.port.out.HubCards;
 import dev.axonia.hub.domain.HubCard;
 import dev.axonia.identity.api.spi.OrganizationCardLookSource;
 import dev.axonia.media.api.MediaLinks;
+import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.tenancy.OrganizationScope;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Decorates Org-switcher rows with a hub card's look & feel, and resolves each row's kind.
+ * Decorates Org-switcher rows with a hub card's look & feel, and resolves each row's name and kind.
  *
  * <p>
  * {@link #lookFor} reads go through the hub cards' ambient RLS SELECT policies: public hubs resolve from any scope, the
@@ -25,11 +26,9 @@ import lombok.RequiredArgsConstructor;
  * absent and the switcher falls back to initials.
  *
  * <p>
- * {@link #kindFor} does not: kind is coarse, non-sensitive taxonomy, and the caller's own Keycloak membership (the only
- * ids ever passed in here) already vouches for every id — so each lookup briefly assumes that one organization's own
- * RLS scope ({@link OrganizationScope#runAs}) to read just its kind, the same pattern {@code HubService.acceptInvite}
- * uses to resolve a hub the caller has not joined yet. Only badge and accent colour stay gated to the ambient scope;
- * kind does not inherit that gate.
+ * {@link #registered} does not: the caller's own Keycloak membership (the only ids ever passed in here) already vouches
+ * for every id, so each lookup briefly assumes that one organization's own RLS scope ({@link OrganizationScope#runAs})
+ * to read just its name and kind.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,9 +45,10 @@ class RegistryCardLookSource implements OrganizationCardLookSource {
     }
 
     @Override
-    public Map<String, String> kindFor(Collection<String> organizationIds) {
-        return organizationIds.stream().map(this::kindEntry).flatMap(Optional::stream)
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    public Map<String, RegisteredOrganization> registered(Collection<String> organizationIds) {
+        return organizationIds.stream().map(this::organization).flatMap(Optional::stream)
+                .collect(Collectors.toMap(Organization::id,
+                        organization -> new RegisteredOrganization(organization.name(), organization.kind().name())));
     }
 
     private CardLook toLook(HubCard card) {
@@ -56,8 +56,7 @@ class RegistryCardLookSource implements OrganizationCardLookSource {
         return new CardLook(badgeUrl, card.accentColor());
     }
 
-    private Optional<Map.Entry<String, String>> kindEntry(String organizationId) {
-        return OrganizationScope.runAs(organizationId, () -> organizationService.organization(organizationId))
-                .map(organization -> Map.entry(organizationId, organization.kind().name()));
+    private Optional<Organization> organization(String organizationId) {
+        return OrganizationScope.runAs(organizationId, () -> organizationService.organization(organizationId));
     }
 }

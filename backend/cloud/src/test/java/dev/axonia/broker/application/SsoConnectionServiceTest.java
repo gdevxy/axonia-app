@@ -10,6 +10,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -48,6 +50,7 @@ import dev.axonia.identity.api.DirectoryGroupKeys;
 import dev.axonia.identity.api.GraphConsent;
 import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.IdpProvider;
+import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
 import dev.axonia.shared.api.error.NotFoundException;
@@ -66,6 +69,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @MockitoSettings
@@ -127,6 +131,9 @@ class SsoConnectionServiceTest {
     @Mock
     private SamlMetadataSource samlMetadataSource;
 
+    @Mock
+    private OrganizationRegistry organizations;
+
     /**
      * The issuer check is real over a mocked {@link OpenIdDiscovery}, for the reason the routing collaborator is real
      * over a mocked repository: mocking the check itself would make every assertion below a restatement of its own
@@ -149,7 +156,7 @@ class SsoConnectionServiceTest {
         sut = new SsoConnectionService(repository, identityBrokerAdmin, gate, claimsReader, rekeyer, entraTenantGuard,
                 consentAssembler, duplicateAliasGuard,
                 new ConnectionRouting(routeRepository, emailDomainClaims, lockedOrganizations::add,
-                        mock(EmailDomainRelease.class)),
+                        mock(EmailDomainRelease.class), organizations),
                 emailDomainClaims, tickets, testVerdict, new ConnectionIssuerCheck(discovery, CLOCK),
                 new SamlMetadataUrlSource(samlMetadataSource), discovery, successions, CLOCK);
 
@@ -158,6 +165,7 @@ class SsoConnectionServiceTest {
         // Every save runs consentAssembler.withConsent(); default to a pass-through so tests that only care about
         // health/tenant behaviour are unaffected by it.
         lenient().when(consentAssembler.withConsent(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(organizations.organizationExists("default")).thenReturn(true);
         // Nothing is verified unless a test says so, which is the state every Organization starts in.
         lenient().when(emailDomainClaims.provedDomainsOf("default")).thenReturn(provedByRecord());
         // No connection is a succession's predecessor unless a test says so, so every alias is the cleanup's to remove.
@@ -408,6 +416,27 @@ class SsoConnectionServiceTest {
         var request = oidcRequest("Acme", List.of("acme.example"), "https://acme.okta.com", "cid", "sec");
         assertThatThrownBy(() -> sut.create(request)).isInstanceOf(ForbiddenException.class);
         verify(repository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"OIDC", "SAML"})
+    void create_inAnOrganizationThatIsGone_savesNothing(SsoProtocol protocol) {
+
+        // given
+        when(organizations.organizationExists("default")).thenReturn(false);
+        var request = protocol == SsoProtocol.OIDC
+                ? oidcRequest("Acme Okta", List.of("acme.example"), "https://acme.okta.com", "cid", "sec")
+                : new CreateSsoConnectionRequest(SsoProtocol.SAML, "Acme SAML", List.of("acme.example"),
+                        IdpProvider.GENERIC_SAML, null,
+                        new SsoProviderConfig(null, null, "https://idp.acme/metadata", null));
+        lenient().when(samlMetadataSource.fetchUsableDocument("https://idp.acme/metadata"))
+                .thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> sut.create(request)).isInstanceOf(NotFoundException.class);
+        verify(repository, never()).save(any());
+        verifyNoInteractions(identityBrokerAdmin);
+        assertThat(lockedOrganizations).containsExactly("default");
     }
 
     @Test

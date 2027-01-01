@@ -12,6 +12,7 @@ import {
 import { SettingsLanding } from "@/components/patterns/SettingsLanding";
 import { SettingsShell } from "@/components/patterns/SettingsShell";
 import type { EditionSlots } from "@/edition";
+import { useEdition } from "@/edition-context";
 import { RolesPage } from "@/features/admin/ui/RolesPage";
 import { VOCABULARY_PATH } from "@/features/admin/ui/vocabulary";
 import { VocabularyPage } from "@/features/admin/ui/VocabularyPage";
@@ -123,6 +124,15 @@ function accountSettingsRoutes(
   );
 }
 
+function GatedOrganizationSettings({ base }: Readonly<{ base: string }>) {
+  const { OrganizationSettingsGate } = useEdition();
+  return (
+    <OrganizationSettingsGate>
+      <OrganizationSettingsShell base={base} />
+    </OrganizationSettingsGate>
+  );
+}
+
 function OrganizationSettingsShell({ base }: Readonly<{ base: string }>) {
   const {
     groups,
@@ -202,7 +212,7 @@ function organizationSettingsRoutes(
 ): ReactNode {
   const orgBase = `${base}/${ORGANIZATION_SETTINGS}`;
   return (
-    <Route element={<OrganizationSettingsShell base={base} />}>
+    <Route element={<GatedOrganizationSettings base={base} />}>
       <Route
         path={orgBase}
         element={<OrganizationSettingsOverview base={base} />}

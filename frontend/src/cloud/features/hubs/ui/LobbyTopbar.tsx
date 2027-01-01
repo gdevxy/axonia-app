@@ -26,12 +26,12 @@ export function LobbyTopbar({ onCreate }: Readonly<{ onCreate: () => void }>) {
       <span className="flex-1" />
       <Button
         variant="outline"
-        aria-label="New community"
+        aria-label="Create"
         onPress={onCreate}
         className="max-sm:size-11 max-sm:p-0"
       >
         <Plus size={16} aria-hidden />
-        <span className="hidden sm:inline">New community</span>
+        <span className="hidden sm:inline">Create</span>
       </Button>
       <ThemeToggle />
       <AccountMenu />

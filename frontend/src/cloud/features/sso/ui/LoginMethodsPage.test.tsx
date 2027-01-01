@@ -17,6 +17,10 @@ vi.mock("@/features/admin/api/use-permissions", () => ({
   usePermissions: vi.fn(),
 }));
 
+vi.mock("@/cloud/features/companies/ui/InviteLinksSwitch", () => ({
+  InviteLinksSwitch: () => <p>invite links switch</p>,
+}));
+
 const createMutate = vi.fn();
 
 vi.mock("@/cloud/features/sso/api/use-sso-mutations", () => ({
@@ -84,6 +88,18 @@ async function chooseFromCatalogue(label: string) {
 }
 
 describe("LoginMethodsPage", () => {
+  it("shows the invite links switch below the connections", () => {
+    // given
+    mockUsePermissions.mockReturnValue(permissions(() => true));
+    stubConnections([okta]);
+
+    // when
+    renderPage();
+
+    // then
+    expect(screen.getByText("invite links switch")).toBeInTheDocument();
+  });
+
   it("lists SSO connections with display name, provider and readiness", () => {
     renderPage();
 
@@ -97,7 +113,7 @@ describe("LoginMethodsPage", () => {
   it("shows the page heading", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: "Login methods" }),
+      screen.getByRole("heading", { name: "Company login" }),
     ).toBeInTheDocument();
   });
 

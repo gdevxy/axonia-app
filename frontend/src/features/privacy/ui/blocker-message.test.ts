@@ -18,7 +18,7 @@ describe("blockerMessage", () => {
     );
   });
 
-  it("asks the last owner of a company for another owner, a company having no deletion", () => {
+  it("asks the last owner of a company for another owner or its deletion", () => {
     // when
     const actual = blockerMessage({
       kind: "SOLE_OWNER",
@@ -29,7 +29,7 @@ describe("blockerMessage", () => {
 
     // then
     expect(actual).toBe(
-      "This account is the last owner of Northwind. Make somebody else an owner first.",
+      "This account is the last owner of Northwind. Make somebody else an owner or delete that company first.",
     );
   });
 

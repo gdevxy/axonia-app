@@ -36,6 +36,7 @@ import dev.axonia.identity.api.IdentityClaims;
 import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.identity.api.UserDirectory.DirectoryUser;
 import dev.axonia.identity.api.UserDirectory.MemberStatus;
+import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.ForbiddenException;
 import dev.axonia.shared.api.error.NotFoundException;
 import dev.axonia.shared.api.error.ValidationException;
@@ -125,7 +126,7 @@ class SuccessionServiceTest {
     void setUp() {
 
         var routing = new ConnectionRouting(domainRepository, emailDomainClaims, organizationId -> {
-        }, mock(EmailDomainRelease.class));
+        }, mock(EmailDomainRelease.class), mock(OrganizationRegistry.class));
         sut = new SuccessionService(repository, domainRepository, linkRepository,
                 new SuccessionLinks(linkRepository, routing, memberIdentityLinks, directory), routing, brokerAdmin,
                 gate, claimsReader, CLOCK);

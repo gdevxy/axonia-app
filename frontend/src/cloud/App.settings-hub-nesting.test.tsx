@@ -99,6 +99,12 @@ vi.mock("@/features/admin/api/use-my-organizations", () => ({
   useMyOrganizations: () => ({ data: [] }),
 }));
 
+vi.mock("@/cloud/features/companies/api/use-company", () => ({
+  useCompany: () => ({ data: { companyLogin: true }, errorUpdateCount: 0 }),
+  useIsOwner: () => false,
+  useMayInviteColleagues: () => false,
+}));
+
 // Everything the two trees below reach that is not already stubbed above. A real App render
 // pulls the whole shell in with the page, and every unstubbed query in it goes to the
 // deployed API on every gate run. Each override names one hook and leaves the rest of its

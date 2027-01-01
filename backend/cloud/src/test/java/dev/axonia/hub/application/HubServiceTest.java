@@ -2,6 +2,7 @@ package dev.axonia.hub.application;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,7 @@ import org.springframework.web.client.RestClientException;
 import dev.axonia.access.api.AuthorizationGate;
 import dev.axonia.access.api.Permission;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.hub.application.SpaceOpening.NewSpace;
 import dev.axonia.hub.application.port.out.CommunityInviteStore;
 import dev.axonia.hub.application.port.out.HubCards;
 import dev.axonia.hub.domain.CommunityInvite;
@@ -26,12 +28,13 @@ import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.error.ConflictException;
-import dev.axonia.shared.api.error.ForbiddenException;
 import dev.axonia.shared.api.error.NotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -41,6 +44,8 @@ import static org.mockito.Mockito.when;
 class HubServiceTest {
 
     @Mock
+    private SpaceOpening opening;
+    @Mock
     private IdentityOrganizations identityOrganizations;
     @Mock
     private HubRegistry hubRegistry;
@@ -48,6 +53,8 @@ class HubServiceTest {
     private HubCards hubCards;
     @Mock
     private HubProvisioner provisioner;
+    @Mock
+    private JoiningInTwoSteps joining;
     @Mock
     private ClaimsReader claimsReader;
     @Mock
@@ -64,6 +71,15 @@ class HubServiceTest {
 
     private void stubCurrentOrganization(String id, OrganizationKind kind) {
         when(organizations.current()).thenReturn(Organization.builder().id(id).kind(kind).build());
+    }
+
+    private void theOpeningSucceeds() {
+        when(opening.open(any(), any())).thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(1).get());
+    }
+
+    private void bothStepsSucceed() {
+        when(joining.join(eq("rust-practitioners"), eq("sub-1"), any(), any()))
+                .thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(2).get());
     }
 
     private static IdentityClaims ada() {
@@ -91,7 +107,7 @@ class HubServiceTest {
         when(claimsReader.read()).thenReturn(ada());
         when(idGenerator.newId()).thenReturn("01hzid");
         when(hubRegistry.publicAddressTaken("rust-practitioners")).thenReturn(false);
-        when(identityOrganizations.createFreshHubOrganization("01hzid", "Rust Practitioners")).thenReturn("kc-1");
+        theOpeningSucceeds();
         when(provisioner.provisionHub(rustProvision())).thenReturn(publicHub());
 
         // when
@@ -99,10 +115,7 @@ class HubServiceTest {
 
         // then - Keycloak org keyed by the opaque id, not the address
         assertThat(actual.address()).isEqualTo("rust-practitioners");
-        InOrder inOrder = Mockito.inOrder(identityOrganizations, provisioner);
-        inOrder.verify(identityOrganizations).createFreshHubOrganization("01hzid", "Rust Practitioners");
-        inOrder.verify(identityOrganizations).addMember("kc-1", "sub-1");
-        inOrder.verify(provisioner).provisionHub(rustProvision());
+        verify(opening).open(eq(new NewSpace("01hzid", "Rust Practitioners", "sub-1")), any());
     }
 
     @Test
@@ -110,7 +123,7 @@ class HubServiceTest {
         // given
         when(claimsReader.read()).thenReturn(ada());
         when(idGenerator.newId()).thenReturn("01hzid");
-        when(identityOrganizations.createFreshHubOrganization("01hzid", "Rust Practitioners")).thenReturn("kc-1");
+        theOpeningSucceeds();
         when(provisioner.provisionHub(privateProvision())).thenReturn(privateHub());
 
         // when
@@ -134,7 +147,7 @@ class HubServiceTest {
                 .isInstanceOf(ConflictException.class).hasMessageContaining("rust-practitioners-2")
                 .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("%s")).extracting("code")
                 .isEqualTo("HUB_ADDRESS_TAKEN");
-        Mockito.verifyNoInteractions(identityOrganizations);
+        Mockito.verifyNoInteractions(opening);
     }
 
     private static ProvisionHubRequest rustProvision() {
@@ -150,12 +163,11 @@ class HubServiceTest {
     }
 
     @Test
-    void join_joinsLocallyThenTellsKeycloak() {
+    void join_opensAPublicHub() {
         // given
         when(claimsReader.read()).thenReturn(ada());
         when(hubCards.publicCard("rust-practitioners")).thenReturn(Optional.of(publicHub()));
-        when(identityOrganizations.ensureHubOrganization("rust-practitioners", "Rust Practitioners"))
-                .thenReturn("kc-1");
+        bothStepsSucceed();
         when(provisioner.joinHub("rust-practitioners", "sub-1", "Ada")).thenReturn(publicHub());
 
         // when
@@ -163,40 +175,6 @@ class HubServiceTest {
 
         // then
         assertThat(actual.id()).isEqualTo("rust-practitioners");
-        var order = Mockito.inOrder(provisioner, identityOrganizations);
-        order.verify(provisioner).joinHub("rust-practitioners", "sub-1", "Ada");
-        order.verify(identityOrganizations).addMember("kc-1", "sub-1");
-    }
-
-    @Test
-    void aRefusedJoinTellsKeycloakNothing() {
-
-        // given
-        when(claimsReader.read()).thenReturn(ada());
-        when(hubCards.publicCard("rust-practitioners")).thenReturn(Optional.of(publicHub()));
-        when(provisioner.joinHub("rust-practitioners", "sub-1", "Ada"))
-                .thenThrow(new ForbiddenException("removed_from_organization", "Removed"));
-
-        // when / then
-        assertThatThrownBy(() -> sut.join("rust-practitioners")).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(identityOrganizations);
-    }
-
-    @Test
-    void aFailedIdentityStepHealsOnRetry() {
-
-        // given
-        when(claimsReader.read()).thenReturn(ada());
-        when(hubCards.publicCard("rust-practitioners")).thenReturn(Optional.of(publicHub()));
-        when(provisioner.joinHub("rust-practitioners", "sub-1", "Ada")).thenReturn(publicHub())
-                .thenThrow(new ConflictException("ALREADY_MEMBER", "Already a member of this hub"));
-        when(identityOrganizations.ensureHubOrganization("rust-practitioners", "Rust Practitioners"))
-                .thenThrow(new RestClientException("kc down")).thenReturn("kc-1");
-
-        // when / then
-        assertThatThrownBy(() -> sut.join("rust-practitioners")).isInstanceOf(RestClientException.class);
-        assertThatThrownBy(() -> sut.join("rust-practitioners")).isInstanceOf(ConflictException.class);
-        verify(identityOrganizations).addMember("kc-1", "sub-1");
     }
 
     @Test
@@ -266,17 +244,16 @@ class HubServiceTest {
 
         // then
         assertThatThrownBy(() -> sut.join("secret-hub")).isInstanceOf(NotFoundException.class);
-        Mockito.verifyNoInteractions(identityOrganizations);
+        Mockito.verifyNoInteractions(opening);
     }
 
     @Test
-    void acceptInvite_joinsAPrivateHubThenTellsKeycloak() {
+    void acceptInvite_opensAPrivateHub() {
         // given
         when(claimsReader.read()).thenReturn(ada());
         when(inviteStore.findByCode("aB3xK9pQ2fZ")).thenReturn(Optional.of(liveInvite()));
         when(hubCards.card("rust-practitioners")).thenReturn(Optional.of(privateHub()));
-        when(identityOrganizations.ensureHubOrganization("rust-practitioners", "Rust Practitioners"))
-                .thenReturn("kc-1");
+        bothStepsSucceed();
         when(provisioner.acceptInvite(11L, "rust-practitioners", "sub-1", "Ada")).thenReturn(privateHub());
 
         // when
@@ -284,9 +261,6 @@ class HubServiceTest {
 
         // then
         assertThat(actual.id()).isEqualTo("rust-practitioners");
-        var inOrder = Mockito.inOrder(identityOrganizations, provisioner);
-        inOrder.verify(provisioner).acceptInvite(11L, "rust-practitioners", "sub-1", "Ada");
-        inOrder.verify(identityOrganizations).addMember("kc-1", "sub-1");
     }
 
     @Test

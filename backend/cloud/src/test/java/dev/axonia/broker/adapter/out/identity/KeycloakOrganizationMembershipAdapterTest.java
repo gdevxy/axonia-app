@@ -52,7 +52,7 @@ class KeycloakOrganizationMembershipAdapterTest {
     }
 
     @Test
-    void membershipsFor_mapsAliasToIdAndNameToDisplayName_andPassesBearerToken() {
+    void membershipsFor_mapsAliasToId_andPassesBearerToken() {
 
         // given
         // The second org's display name differs from its alias in exactly the way the enterprise provisioner
@@ -72,8 +72,8 @@ class KeycloakOrganizationMembershipAdapterTest {
         // then
         server.verify();
         assertThat(actual).hasSize(2);
-        assertThat(actual.get(0)).isEqualTo(new OrganizationMembership("acme", "acme-org-id"));
-        assertThat(actual.get(1)).isEqualTo(new OrganizationMembership("globex", "Globex"));
+        assertThat(actual.get(0)).isEqualTo(new OrganizationMembership("acme"));
+        assertThat(actual.get(1)).isEqualTo(new OrganizationMembership("globex"));
     }
 
     @Test

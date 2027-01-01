@@ -20,7 +20,7 @@ const SSO_PERMISSIONS: ReadonlyArray<PermissionDef> = [
   },
 ];
 
-/** Login methods' permissions, drawn in the roles matrix right after Roles & access. The backend's
+/** The company login's permissions, drawn in the roles matrix right after Roles & access. The backend's
  *  CloudFrontendPermissionCatalogTest reads this file by its name. */
 export const ssoPermissionGroup: PermissionGroupContribution = {
   follows: "Roles & access",

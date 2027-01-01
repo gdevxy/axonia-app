@@ -9,6 +9,9 @@ import { InviteDialog } from "./InviteDialog";
 
 const { useShareLinkMock } = vi.hoisted(() => ({ useShareLinkMock: vi.fn() }));
 
+vi.mock("@/features/admin/api/use-current-organization", () => ({
+  useCurrentOrganization: () => ({ data: { kind: "HUB" } }),
+}));
 vi.mock("../api/use-invites", () => ({ useShareLink: useShareLinkMock }));
 
 const url = `${window.location.origin}/invite/aB3xK9pQ2fZ`;

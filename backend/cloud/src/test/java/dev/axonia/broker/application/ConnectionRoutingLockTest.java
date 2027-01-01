@@ -14,7 +14,10 @@ import dev.axonia.broker.application.port.out.SsoConnectionDomainStore;
 import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoAliases;
 import dev.axonia.broker.domain.SsoConnectionDomainRecord;
+import dev.axonia.organization.api.OrganizationRegistry;
+import dev.axonia.shared.api.error.NotFoundException;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -34,7 +37,9 @@ class ConnectionRoutingLockTest {
     private final EmailDomainClaims emailDomainClaims = mock(EmailDomainClaims.class);
     private final OrganizationRoutingLock lock = mock(OrganizationRoutingLock.class);
     private final EmailDomainRelease release = mock(EmailDomainRelease.class);
-    private final ConnectionRouting sut = new ConnectionRouting(repository, emailDomainClaims, lock, release);
+    private final OrganizationRegistry organizations = mock(OrganizationRegistry.class);
+    private final ConnectionRouting sut = new ConnectionRouting(repository, emailDomainClaims, lock, release,
+            organizations);
     private final InOrder order = inOrder(lock, repository, emailDomainClaims);
 
     @Test
@@ -46,6 +51,28 @@ class ConnectionRoutingLockTest {
         // then
         order.verify(lock).lock("acme");
         order.verify(emailDomainClaims).provedDomainsOf("acme");
+    }
+
+    @Test
+    void aNewConnectionLocksTheOrganizationBeforeAskingWhetherItIsStillThere() {
+
+        // given
+        when(organizations.organizationExists("acme")).thenReturn(true);
+
+        // when
+        sut.lockForNewConnection("acme");
+
+        // then
+        var steps = inOrder(lock, organizations);
+        steps.verify(lock).lock("acme");
+        steps.verify(organizations).organizationExists("acme");
+    }
+
+    @Test
+    void anOrganizationThatIsGoneTakesNoNewConnection() {
+
+        // when / then
+        assertThatThrownBy(() -> sut.lockForNewConnection("acme")).isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -84,7 +111,8 @@ class ConnectionRoutingLockTest {
                 .build());
 
         verify(release).connectionWritten("acme", List.of("acme.example", "before.example", "routed.example"),
-                Set.of(SsoAliases.forDomain("acme", "acme-okta", "acme.example")));
+                Set.of(SsoAliases.forDomain("acme", "acme-okta", "acme.example")),
+                Set.of("acme-okta", SsoAliases.forDomain("acme", "acme-okta", "acme.example")));
     }
 
     @Test
@@ -93,7 +121,7 @@ class ConnectionRoutingLockTest {
         sut.planForCreate(RoutePlanRequest.builder().connectionId(7L).organizationId("acme").baseAlias("acme-okta")
                 .typedDomains(List.of()).previousDomains(List.of()).build());
 
-        verify(release).connectionWritten("acme", List.of(), Set.of("acme-okta"));
+        verify(release).connectionWritten("acme", List.of(), Set.of("acme-okta"), Set.of("acme-okta"));
     }
 
     @Test
@@ -108,6 +136,7 @@ class ConnectionRoutingLockTest {
                 .typedDomains(List.of("again.example", "routed.example"))
                 .previousDomains(List.of("again.example", "routed.example")).build());
 
-        verify(release).connectionWritten("acme", List.of("again.example", "routed.example"), Set.of());
+        verify(release).connectionWritten("acme", List.of("again.example", "routed.example"), Set.of(),
+                Set.of("acme-okta", SsoAliases.forDomain("acme", "acme-okta", "again.example")));
     }
 }

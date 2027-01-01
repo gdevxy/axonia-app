@@ -119,8 +119,7 @@ class CloudErasureSweepTest {
         var untouchedHub = seedOtherHubNaming(CROSS_ORG_SUBJECT);
 
         // only the first hub is a membership this erasure is asked about
-        when(memberships.membershipsFor(CROSS_ORG_SUBJECT))
-                .thenReturn(List.of(new OrganizationMembership(erasedHub, "Erased Hub")));
+        when(memberships.membershipsFor(CROSS_ORG_SUBJECT)).thenReturn(List.of(new OrganizationMembership(erasedHub)));
 
         // when
         accountErasure.erase(CROSS_ORG_SUBJECT);
@@ -156,7 +155,7 @@ class CloudErasureSweepTest {
 
         ErasureSweepFixtures.authenticateAs(userId);
         hubService.join(hubId);
-        when(memberships.membershipsFor(userId)).thenReturn(List.of(new OrganizationMembership(hubId, hubName)));
+        when(memberships.membershipsFor(userId)).thenReturn(List.of(new OrganizationMembership(hubId)));
 
         // Leave an org-scoped token active for the rest of setup and the sweep itself, rather than the org-less one
         // create/join used: with the dev fallback (allow-default-fallback) the org-less token still resolves, but

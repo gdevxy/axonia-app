@@ -35,9 +35,10 @@ describe("MarketingTopBar", () => {
 
   it("leads to the ways to run a guild", () => {
     renderTopBar();
-    expect(
-      screen.getByRole("link", { name: "On own servers" }),
-    ).toHaveAttribute("href", "#ways");
+    expect(screen.getByRole("link", { name: "For companies" })).toHaveAttribute(
+      "href",
+      "#ways",
+    );
   });
 
   it("takes the wordmark home", () => {

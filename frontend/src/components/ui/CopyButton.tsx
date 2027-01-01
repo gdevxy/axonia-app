@@ -26,10 +26,26 @@ function outcomeOf(status: CopyStatus, idleText: string): Outcome {
   }
 }
 
+/**
+ * Puts text on the clipboard that is still on its way. Safari only allows a write the press itself
+ * starts, so where the browser takes a promised item the write begins before the text is there.
+ */
+function writeOnceKnown(
+  clipboard: Clipboard,
+  text: Promise<string>,
+): Promise<void> {
+  if (typeof ClipboardItem === "undefined") {
+    return text.then((known) => clipboard.writeText(known));
+  }
+  const blob = text.then((known) => new Blob([known], { type: "text/plain" }));
+  return clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+}
+
 const STATUS_RESET_MS = 2000;
 
 interface Props {
-  value: string;
+  /** What to copy, or how to get it once asked. */
+  value: string | (() => Promise<string>);
   /** What this button copies, for a reader who cannot see what it sits beside. */
   label: string;
   /** Drops the word and leaves the glyph, for a row too narrow to carry both. The label still
@@ -37,6 +53,7 @@ interface Props {
   iconOnly?: boolean;
   /** The visible word before anything is copied. */
   text?: string;
+  isDisabled?: boolean;
 }
 
 /**
@@ -53,6 +70,7 @@ export function CopyButton({
   label,
   iconOnly = false,
   text = "Copy",
+  isDisabled = false,
 }: Readonly<Props>) {
   const [status, setStatus] = useState<CopyStatus>("idle");
 
@@ -76,8 +94,11 @@ export function CopyButton({
       setStatus("failed");
       return;
     }
-    void clipboard
-      .writeText(value)
+    const written =
+      typeof value === "string"
+        ? clipboard.writeText(value)
+        : writeOnceKnown(clipboard, value());
+    void written
       .then(() => setStatus("copied"))
       .catch(() => setStatus("failed"));
   }
@@ -91,6 +112,7 @@ export function CopyButton({
         size="sm"
         onPress={handleCopy}
         aria-label={label}
+        isDisabled={isDisabled}
       >
         <Icon size={13} />
         {!iconOnly && shown}

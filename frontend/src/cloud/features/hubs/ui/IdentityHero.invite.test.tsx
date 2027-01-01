@@ -41,6 +41,11 @@ vi.mock("@/features/community/api/use-management-access", () => ({
 vi.mock("@/features/admin/api/use-current-organization", () => ({
   useCurrentOrganization: useCurrentOrganizationMock,
 }));
+vi.mock("@/cloud/features/companies/api/use-company", () => ({
+  useCompany: () => ({ data: undefined }),
+  useIsOwner: () => false,
+  useMayInviteColleagues: () => false,
+}));
 // The dialog's own behaviour is InviteDialog.test.tsx's; here it only has to be the Cloud's,
 // opened for the community shown.
 vi.mock("@/cloud/features/hubs/ui/InviteDialog", () => ({

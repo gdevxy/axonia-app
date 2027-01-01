@@ -10,18 +10,17 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import dev.axonia.access.api.AccessSeeding;
 import dev.axonia.access.api.OrganizationOwners;
-import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.community.api.Memberships;
 import dev.axonia.departure.application.port.out.DepartureStore;
+import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.departure.domain.DepartureReason;
 import dev.axonia.identity.api.MemberActivation;
-import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.shared.api.error.NotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -32,6 +31,9 @@ class LettingBackInRaceTest {
 
     @Mock
     private DepartureStore departures;
+
+    @Mock
+    private ReturnStore returns;
 
     @Mock
     private CurrentDepartures current;
@@ -52,7 +54,7 @@ class LettingBackInRaceTest {
     private MemberActivation activation;
 
     @Mock
-    private IdentityOrganizations identityOrganizations;
+    private LimitedIdentityMembership identityMembership;
 
     @Mock
     private MemberReturn memberReturn;
@@ -68,11 +70,12 @@ class LettingBackInRaceTest {
 
         // given
         when(current.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
-        when(organizations.organization("rust-hub")).thenReturn(Optional.empty());
+        doThrow(new NotFoundException("Organization not found: rust-hub")).when(identityMembership)
+                .addAheadOfReturn("rust-hub", "alice");
 
         // when / then
         assertThatThrownBy(() -> sut.letBackIn("rust-hub", "alice")).isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(identityOrganizations, memberReturn);
+        verifyNoInteractions(memberReturn);
     }
 
     /** The person is back by then, so a confirmation the identity provider refuses is no failure of the request. */
@@ -81,11 +84,7 @@ class LettingBackInRaceTest {
 
         // given
         when(current.reasonOf("rust-hub", "alice")).thenReturn(Optional.of(DepartureReason.REMOVED));
-        when(organizations.organization("rust-hub"))
-                .thenReturn(Optional.of(Organization.builder().id("rust-hub").name("Rust Hub").build()));
-        when(identityOrganizations.ensureHubOrganization("rust-hub", "Rust Hub")).thenReturn("kc-1");
-        doNothing().doThrow(new IllegalStateException("kc down")).when(identityOrganizations).addMember("kc-1",
-                "alice");
+        when(identityMembership.confirm("rust-hub", "alice")).thenThrow(new IllegalStateException("kc down"));
 
         // when / then
         assertThatCode(() -> sut.letBackIn("rust-hub", "alice")).doesNotThrowAnyException();

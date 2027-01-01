@@ -31,20 +31,32 @@ export function ChoiceCards({
   value,
   options,
   onChange,
+  isStacked = false,
+  isDisabled = false,
 }: Readonly<{
   label: string;
   value: string;
   options: ReadonlyArray<ChoiceCardOption>;
   onChange: (value: string) => void;
+  /** One card per row at every width, for a number of choices two columns leave uneven. */
+  isStacked?: boolean;
+  isDisabled?: boolean;
 }>) {
   return (
     <RadioGroup
       value={value}
       onChange={onChange}
-      className="flex flex-col gap-1.5"
+      isDisabled={isDisabled}
+      className="flex flex-col gap-1.5 data-[disabled]:opacity-50"
     >
       <Label className="text-foreground text-sm font-semibold">{label}</Label>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div
+        className={
+          isStacked
+            ? "grid grid-cols-1 gap-2"
+            : "grid grid-cols-1 gap-2 sm:grid-cols-2"
+        }
+      >
         {options.map((option) => (
           <RadioField
             key={option.id}
@@ -61,7 +73,7 @@ export function ChoiceCards({
             <RadioButton
               className={({ isFocusVisible }) =>
                 cn(
-                  "block cursor-pointer rounded-lg p-4 outline-none",
+                  "block cursor-pointer rounded-lg p-4 outline-none data-[disabled]:cursor-default",
                   isFocusVisible && "ring-focus-ring ring-2",
                 )
               }

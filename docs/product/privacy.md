@@ -93,10 +93,13 @@ It is deliberately thin: the actual personal data lives in the modules that hold
   Whether someone is present, deactivated, or erased is read off the same directory record every other lookup already uses; an unresolvable identifier *is* the erasure signal, so there is no separate flag, table, or second source of truth that could drift from it.
 - **Export and erasure are asymmetric on purpose.**
   A member's export is scoped to what is theirs; erasure reaches further, into other people's rows, because leaving a stray identifier behind after the person is gone would be an incomplete erasure, even though shipping it in an export would be somebody else's data.
-- **Guards run before the button is even live**, not just before the delete: somebody a company vouches for, or whose account is not their own, cannot erase it while that membership lasts, because that company answers for its part of the data. The company is named. The sole owner of a community must transfer or delete it first, and the last owner of a company must make somebody else an owner first, named explicitly rather than left for the request to fail on.
+- **Guards run before the button is even live**, not just before the delete: somebody a company vouches for, or whose account is not their own, cannot erase it while that membership lasts, because that company answers for its part of the data. The company is named. The sole owner of a community must transfer or delete it first, and the last owner of a company must make somebody else an owner or, when they opened it, delete the company first, named explicitly rather than left for the request to fail on.
   A membership that has ended never stands in the way, and what a company that vouched holds stays with that company.
   When the identity provider cannot say who owns the account, nothing is erased.
   In the Self-hosted edition every member belongs to its one Enterprise Organization, so self-serve erasure is always guarded there; the account itself is the company directory's, and axonia never deletes it.
+- **Deleting a company erases what it held.**
+  An account goes with it only when the company's login was its one way in and it belongs nowhere else, and then everything rooted at that person goes too.
+  What is still to be removed at the identity provider is remembered by the Organization's identifier alone.
 - **Old payment records are kept, and stay within reach of these rights.**
   axonia online charges nobody, and the records of past payments are read by nothing else in the product; a small module, `dev.axonia.retired`, exists only to answer for them.
   A person's own export contains theirs, and erasure deletes their stored card details and leaves each past charge without a name.

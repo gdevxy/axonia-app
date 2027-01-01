@@ -77,7 +77,7 @@ class HubMembershipsTest {
     void doesNotBelongToAHub_whenTheOnlyHubIsStillListedThoughLeft() {
 
         // given
-        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("a-hub", "Hub")));
+        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("a-hub")));
         pastMemberships.add("a-hub");
 
         // when / then
@@ -89,7 +89,7 @@ class HubMembershipsTest {
     void doesNotBelongToAHub_whenNoMembershipsKindIsKnown() {
 
         // given
-        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("gone", "Gone")));
+        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("gone")));
         when(registry.organization("gone")).thenReturn(Optional.empty());
 
         // when / then
@@ -101,7 +101,7 @@ class HubMembershipsTest {
     void readsEachMembershipsKindInsideThatOrganizationsOwnScope() {
 
         // given
-        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("a-hub", "Hub")));
+        when(memberships.membershipsFor("alice-sub")).thenReturn(List.of(new OrganizationMembership("a-hub")));
         when(registry.organization("a-hub")).thenAnswer(invocation -> {
             assertThat(SecurityContextHolder.getContext().getAuthentication()).isInstanceOfSatisfying(
                     ProvisioningAuthentication.class, scope -> assertThat(scope.organizationId()).isEqualTo("a-hub"));
@@ -118,7 +118,7 @@ class HubMembershipsTest {
     private void givenMemberships(Map<String, OrganizationKind> kinds) {
 
         when(memberships.membershipsFor("alice-sub"))
-                .thenReturn(kinds.keySet().stream().sorted().map(id -> new OrganizationMembership(id, id)).toList());
+                .thenReturn(kinds.keySet().stream().sorted().map(id -> new OrganizationMembership(id)).toList());
         kinds.forEach((id, kind) -> when(registry.organization(id)).thenReturn(Optional.of(organization(id, kind))));
     }
 

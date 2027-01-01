@@ -3,6 +3,7 @@ package dev.axonia.hub.application;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,10 +40,10 @@ import lombok.RequiredArgsConstructor;
  * transaction (default propagation): the hub, its access, its vocabulary, and its one community all commit or roll back
  * together. {@code joinHub} and {@code acceptInvite} both bind the org Member role AND enroll the joiner into the hub's
  * single community in the same transaction (the 1:1 invariant: joining the hub IS joining the community); {@code
- * acceptInvite} additionally consumes one invite use first, so a racing last-use accept resolves in the database and an
- * ALREADY_MEMBER conflict rolls the consumed use back with the rest of the transaction. {@code purgeHub} is the
- * exception: it runs under the caller's own org-scoped authentication (the caller's token org IS the hub being
- * deleted), so no scope swap is needed.
+ * acceptInvite} additionally consumes one invite use last, so a member never needs one, and a racing last-use accept
+ * resolves in the database and takes the join back with the rest of the transaction. {@code purgeHub} is the exception:
+ * it runs under the caller's own org-scoped authentication (the caller's token org IS the hub being deleted), so no
+ * scope swap is needed.
  */
 @Component
 @RequiredArgsConstructor
@@ -91,29 +92,32 @@ public class HubProvisioner {
 
     @Transactional
     public HubCard joinHub(String slug, String subject, String subjectLabel) {
-        requireOpenTo(slug, subject, hubCards::publicCard);
+        requireOpenTo(slug, subject, hubCards::publicCard, () -> new NotFoundException("Hub not found: " + slug));
         return join(slug, subject, subjectLabel);
     }
 
     /**
-     * Accept = consume one use, then the exact join. The conditional UPDATE re-checks validity inside this transaction,
-     * so a racing last use resolves in the database; ALREADY_MEMBER rolls the consumed use back.
+     * Accept = the exact join, then consume one use. A member is answered ALREADY_MEMBER before a use is looked at. The
+     * conditional UPDATE re-checks validity inside this transaction, so a racing last use resolves in the database and
+     * the loser's join is rolled back.
      */
     @Transactional
     public HubCard acceptInvite(Long inviteId, String slug, String subject, String subjectLabel) {
-        requireOpenTo(slug, subject, hubCards::card);
+        requireOpenTo(slug, subject, hubCards::card, LiveInvites::notFound);
+        var joined = join(slug, subject, subjectLabel);
         if (!inviteStore.consumeUse(inviteId)) {
-            throw new NotFoundException("Invite not found");
+            throw LiveInvites.notFound();
         }
-        return join(slug, subject, subjectLabel);
+        return joined;
     }
 
     /** Asked again under the lock: since the caller looked, the hub or this person's place in it may have changed. */
-    private void requireOpenTo(String slug, String subject, Function<String, Optional<HubCard>> card) {
-        var organization = organizations.lockMembership(slug);
+    private void requireOpenTo(String slug, String subject, Function<String, Optional<HubCard>> card,
+            Supplier<NotFoundException> notOpen) {
+        var organization = organizations.lockMembershipIfPresent(slug).orElseThrow(notOpen);
         departures.requireNotRemoved(slug, subject);
         if (organization.kind() != OrganizationKind.HUB || card.apply(slug).isEmpty()) {
-            throw new NotFoundException("Hub not found: " + slug);
+            throw notOpen.get();
         }
     }
 
@@ -124,7 +128,7 @@ public class HubProvisioner {
     private HubCard join(String slug, String subject, String subjectLabel) {
         var isBack = departures.returned(slug, subject);
         if (!accessSeeder.bindMemberIfAbsent(slug, subject, subjectLabel) && !isBack) {
-            throw new ConflictException("ALREADY_MEMBER", "Already a member of this hub");
+            throw new ConflictException(JoiningInTwoSteps.ALREADY_MEMBER, "Already a member of this hub");
         }
         if (communityProvisioning.enrollJoiner(slug, subject)) {
             hubRegistry.incrementMemberCount(slug);

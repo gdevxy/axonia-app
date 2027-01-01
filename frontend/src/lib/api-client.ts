@@ -123,7 +123,7 @@ async function request(path: string, init?: ApiRequestInit): Promise<Response> {
   if (response.status === 401) {
     // The token no longer convinces the backend - let the auth layer decide. The token sent travels
     // with it: only the auth layer can tell an old token from a dead session.
-    notifyUnauthorized(token);
+    notifyUnauthorized(token, problem.code);
   }
   notifyIfOrganizationOffline(response.status, problem.code);
   throw ApiError.fromProblem(

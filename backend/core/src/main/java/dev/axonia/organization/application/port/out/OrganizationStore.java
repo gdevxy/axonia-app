@@ -19,6 +19,9 @@ public interface OrganizationStore {
     /** Locks the row until the surrounding transaction ends, without blocking inserts that reference it. */
     Optional<RegistryEntry> lock(String id);
 
+    /** Holds off the deletion of the row, and nothing else, until the surrounding transaction ends. */
+    Optional<RegistryEntry> keep(String id);
+
     /** Writes the name alone. Returns the affected row count, {@code 0} for an unknown id. */
     int rename(String id, String name, Instant updatedAt);
 

@@ -1,5 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
+import { companyKeys } from "@/cloud/features/companies/api/query-keys";
 import { httpSsoGateway } from "@/cloud/features/sso/adapters/http-sso-gateway";
 import { ssoKeys } from "@/cloud/features/sso/api/query-keys";
 import type {
@@ -21,6 +26,7 @@ const gateway = httpSsoGateway;
  */
 function useConnectionWrite<TArgs>(
   run: (args: TArgs) => Promise<SsoConnection>,
+  alsoChanged: ReadonlyArray<QueryKey> = [],
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -32,13 +38,18 @@ function useConnectionWrite<TArgs>(
       void queryClient.invalidateQueries({
         queryKey: ssoKeys.connection(connection.id),
       });
+      for (const queryKey of alsoChanged) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }
 
+/** The first connection opens the settings that build on one. */
 export function useCreateSsoConnection() {
-  return useConnectionWrite((body: CreateSsoConnectionBody) =>
-    gateway.createConnection(body),
+  return useConnectionWrite(
+    (body: CreateSsoConnectionBody) => gateway.createConnection(body),
+    [companyKeys.current()],
   );
 }
 
@@ -77,6 +88,9 @@ export function useDeleteSsoConnection() {
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: privacyKeys.dataRights(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: companyKeys.current(),
       });
       void queryClient.invalidateQueries({
         queryKey: ssoKeys.connections(),

@@ -158,8 +158,7 @@ class ExportLeakTest {
                 .thenReturn(Optional.of(StubbedPersonRights.exercisedOnlyIn(organizationId)));
         new ErasureSweepFixtures(jdbc).found(founder, organizationId, "Leak Organization", List.of(TARGET, NEIGHBOUR));
         for (var member : List.of(TARGET, NEIGHBOUR)) {
-            when(memberships.membershipsFor(member))
-                    .thenReturn(List.of(new OrganizationMembership(organizationId, "Leak Organization")));
+            when(memberships.membershipsFor(member)).thenReturn(List.of(new OrganizationMembership(organizationId)));
         }
         ErasureSweepFixtures.authenticateAsInOrg(TARGET, organizationId);
         fixtures.seedTwoMembers(organizationId, patHash);

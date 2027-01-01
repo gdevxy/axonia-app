@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
   autoEnterAttempted,
+  lastOrganizationId,
   markAutoEnterAttempted,
 } from "@/auth/active-organization";
 import { enterOrganization } from "@/auth/enter-organization";
@@ -17,7 +18,8 @@ export type AutoEntry = Readonly<{
 
 /**
  * The Organization to land an Organization-less caller in, or undefined when the lobby is the
- * honest answer. A membership in the Organization the link names wins outright; otherwise:
+ * honest answer. A membership in the Organization the link names wins outright, then one in the
+ * Organization this device was in last; otherwise:
  *
  * One membership means there is no choice to present. Several means there may be, but only
  * between hubs: the lobby is a place to discover and create communities, which is not what an
@@ -27,16 +29,17 @@ export type AutoEntry = Readonly<{
  * already sorts by. Several hubs and no employer is the one real choice, and no membership at all
  * is the newcomer: both belong in the lobby.
  *
- * A null `kind` (the decoration read is RLS-scoped, so it can come back blind) counts as neither,
- * which fails closed to the lobby rather than guessing that an unreadable row is a workplace.
+ * An Organization without a `kind` has no registry row, so nothing in it could answer: it is never
+ * entered, however it is named, and does not count as a membership here.
  */
 function organizationToEnter(
-  organizations: ReadonlyArray<MyOrganization>,
-  preferredId: string | undefined,
+  memberships: ReadonlyArray<MyOrganization>,
+  preferredIds: ReadonlyArray<string | undefined>,
 ): MyOrganization | undefined {
-  const preferred = organizations.find(
-    (organization) => organization.id === preferredId,
-  );
+  const organizations = memberships.filter(({ kind }) => Boolean(kind));
+  const preferred = preferredIds
+    .map((id) => organizations.find((organization) => organization.id === id))
+    .find((organization) => organization !== undefined);
   if (preferred !== undefined) return preferred;
   if (organizations.length === 1) return organizations[0];
   return organizations.find(
@@ -73,7 +76,7 @@ export function useAutoEnterOrganization(
   const organizations = memberships.data;
   const destination =
     orgless && organizations !== undefined
-      ? organizationToEnter(organizations, preferredId)
+      ? organizationToEnter(organizations, [preferredId, lastOrganizationId()])
       : undefined;
   // The flag as it stood BEFORE this mount could set it, snapshotted once. Re-reading it every
   // render would flip us to "someone already tried" the instant our own effect fires, dropping

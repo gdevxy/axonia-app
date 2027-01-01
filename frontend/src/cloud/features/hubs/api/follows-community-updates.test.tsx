@@ -46,7 +46,7 @@ function renderHubReadsBesideARename() {
       useHubDirectory("");
       useHubPreview("rust-hub");
       useInvites("rust-hub", true);
-      useInvitePreview("aB3xK9pQ2fZ");
+      useInvitePreview({ code: "aB3xK9pQ2fZ", community: undefined });
       return useUpdateCommunity("rust-hub");
     },
     { wrapper },

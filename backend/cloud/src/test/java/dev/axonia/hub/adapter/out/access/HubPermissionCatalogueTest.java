@@ -36,7 +36,8 @@ class HubPermissionCatalogueTest {
 
         assertThat(applicable).doesNotContain(SsoPermissions.READ, SsoPermissions.WRITE, Permission.SCIM_READ,
                 Permission.SCIM_WRITE, Permission.COMMUNITY_KIND_READ, Permission.COMMUNITY_KIND_WRITE,
-                Permission.ORGANIZATION_EXPORT, Permission.COMMUNITY_CREATE, Permission.HEALTH_READ);
+                Permission.ORGANIZATION_EXPORT, Permission.COMMUNITY_CREATE, Permission.HEALTH_READ,
+                InvitePermissions.WRITE);
         assertThat(applicable).contains(Permission.ROLE_WRITE, Permission.MEMBER_READ, Permission.LIBRARY_TYPE_READ,
                 Permission.SECTION_TYPE_READ, Permission.ORGANIZATION_DELETE, Permission.OWNERSHIP_TRANSFER);
         assertThat(applicable).hasSize(15);

@@ -40,8 +40,8 @@ public interface Departures {
     void requireNotRemoved(String organizationId, String subject);
 
     /**
-     * Ends the departure of somebody who left and is joining again, in the joining transaction. Returns whether they
-     * were out.
+     * Notes in the joining transaction that somebody belongs here, for the identity provider to be told, and ends the
+     * departure of whoever left before. Returns whether they were out.
      */
     boolean returned(String organizationId, String subject);
 }

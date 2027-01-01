@@ -64,7 +64,7 @@ class HubErasureTest extends DepartureTestSupport {
         asOwner("UPDATE identity_user SET external_id = 'directory-alice' WHERE organization_id = '%s' ".formatted(hub)
                 + "AND user_id = '%s'".formatted(ALICE));
         directoryKey(hub);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub)));
         signInTo(hub, ALICE);
         assertThatThrownBy(() -> membershipService.leave(hub)).isInstanceOf(ConflictException.class);
         SecurityContextHolder.clearContext();
@@ -83,7 +83,7 @@ class HubErasureTest extends DepartureTestSupport {
 
         // given
         var hub = hubWithAlice(HubVisibility.PRIVATE);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub)));
         SecurityContextHolder.clearContext();
 
         // when
@@ -100,7 +100,7 @@ class HubErasureTest extends DepartureTestSupport {
 
         // given
         var hub = hubWithAlice(HubVisibility.PRIVATE);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub)));
         doThrow(new IllegalStateException("unavailable")).when(identityAccounts).deleteAccount(ALICE);
         SecurityContextHolder.clearContext();
 
@@ -136,7 +136,7 @@ class HubErasureTest extends DepartureTestSupport {
 
         // given
         var hub = hubWithAlice(HubVisibility.PRIVATE);
-        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub, "Hub")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(hub)));
         doThrow(new IllegalStateException("unavailable")).when(identityOrganizations).removeMember(hub, ALICE);
         SecurityContextHolder.clearContext();
 

@@ -46,7 +46,8 @@ public class BrokerPersonalDataFootprint implements PersonalDataFootprint {
     public List<TableFootprint> tables() {
 
         return List.of(ssoConnection(), ssoConnectionDomain(), ssoEmailDomainClaim(), emailDomainSettlement(),
-                ssoConnectionTestTicket(), ssoSuccessionLink(), platformAccount(), platformAccountBackfill());
+                ssoConnectionTestTicket(), ssoSuccessionLink(), platformAccount(), platformAccountBackfill(),
+                identityOrganizationRemoval());
     }
 
     /**
@@ -258,5 +259,13 @@ public class BrokerPersonalDataFootprint implements PersonalDataFootprint {
                         "created_at", "updated_at", "version"))
                 .exportedContext(Set.of("matched_by", "linked_at", "created_at", "updated_at"))
                 .exportedLabels(Set.of("connection")).build();
+    }
+
+    /** Which Organizations still have to go at the identity provider, by id alone. */
+    private TableFootprint identityOrganizationRemoval() {
+
+        return TableFootprint.builder().table("identity_organization_removal")
+                .category(DataCategory.ACCESS_AND_SECURITY).personal(List.of())
+                .notPersonal(Set.of("organization_id", "due_at", "begun_at")).build();
     }
 }

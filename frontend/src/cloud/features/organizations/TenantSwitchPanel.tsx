@@ -13,6 +13,7 @@ import { useCurrentOrganization } from "@/features/admin/api/use-current-organiz
 import { useMyOrganizations } from "@/features/admin/api/use-my-organizations";
 import type { MyOrganization } from "@/features/admin/domain/my-organization";
 import { orgHue } from "@/features/admin/ui/OrganizationSwitcher";
+import { useDataRights } from "@/features/privacy/api/use-data-rights";
 
 import { tenantSwitchGroups } from "./tenant-switch-groups";
 
@@ -62,7 +63,7 @@ function SwitchGroup({ heading, rows, onSwitch }: Readonly<SwitchGroupProps>) {
   );
 }
 
-function HubActions({
+function StartActions({
   onDiscover,
   onCreate,
 }: Readonly<{ onDiscover: () => void; onCreate: () => void }>) {
@@ -74,7 +75,7 @@ function HubActions({
       </Button>
       <Button variant="secondary" onPress={onCreate}>
         <Plus size={16} aria-hidden />
-        Create a community
+        Create
       </Button>
     </div>
   );
@@ -83,9 +84,8 @@ function HubActions({
 /**
  * The tenant page's switching: every other tenant the caller belongs to, in two groups by kind
  * (see {@link tenantSwitchGroups}) so a hub row never sits under an organization label or the
- * reverse, entered by the same round trip as every other picker. A hub organization holds
- * exactly one community, so for a hub this also carries the two self-serve actions the hub chip
- * used to offer (Discover, Create).
+ * reverse, entered by the same round trip as every other picker. In a hub, and for whoever owns
+ * their account in a company too, it also carries the two self-serve actions (Discover, Create).
  */
 export function TenantSwitchPanel({
   returnTo,
@@ -94,6 +94,7 @@ export function TenantSwitchPanel({
   const navigate = useNavigate();
   const { data: organization } = useCurrentOrganization();
   const { data: organizations } = useMyOrganizations();
+  const { data: rights } = useDataRights();
   const [creating, setCreating] = useState(false);
 
   if (organization === undefined || organizations === undefined) return null;
@@ -113,8 +114,8 @@ export function TenantSwitchPanel({
           onSwitch={(id) => enterOrganization(auth, id, returnTo)}
         />
       ))}
-      {organization.kind === "HUB" && (
-        <HubActions
+      {(organization.kind === "HUB" || rights?.ownsAccount === true) && (
+        <StartActions
           onDiscover={() => void navigate("/discover")}
           onCreate={() => setCreating(true)}
         />

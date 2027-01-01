@@ -206,6 +206,6 @@ class CloudExportLeakTest {
 
         authenticateAs(userId);
         hubService.join(hubId);
-        when(memberships.membershipsFor(userId)).thenReturn(List.of(new OrganizationMembership(hubId, hubName)));
+        when(memberships.membershipsFor(userId)).thenReturn(List.of(new OrganizationMembership(hubId)));
     }
 }

@@ -50,6 +50,15 @@ public class CommunityProvisioningService implements dev.axonia.community.api.Co
                 .createdAt(saved.getCreatedAt()).updatedAt(saved.getUpdatedAt()).build();
     }
 
+    @Override
+    @Transactional
+    public boolean enroll(String organizationId, String slug, String userId) {
+
+        return communityStore.findBySlug(organizationId, slug)
+                .filter(community -> community.getStatus() == CommunityStatus.ACTIVE)
+                .filter(community -> enroll(organizationId, community, userId)).isPresent();
+    }
+
     /**
      * Enrolls a hub joiner as MEMBER of the hub's single community (slug == organization id, the 1:1 invariant). Called
      * from hub join inside the join transaction, under the hub's RLS scope. Idempotent: an existing membership is left
@@ -62,6 +71,11 @@ public class CommunityProvisioningService implements dev.axonia.community.api.Co
     public boolean enrollJoiner(String organizationId, String userId) {
         var community = communityStore.findBySlug(organizationId, organizationId)
                 .orElseThrow(() -> new IllegalStateException("Hub community missing for: " + organizationId));
+        return enroll(organizationId, community, userId);
+    }
+
+    private boolean enroll(String organizationId, CommunityRecord community, String userId) {
+
         if (membershipLedger.find(organizationId, community.getId(), userId).isPresent()) {
             return false;
         }

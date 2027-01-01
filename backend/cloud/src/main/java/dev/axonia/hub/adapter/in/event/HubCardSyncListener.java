@@ -14,14 +14,13 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Keeps a hub's outward identity in step with its single community (strict 1:1): when the community's name or
- * description change, the Organization registry card (name + tagline) and the Keycloak organization's display name
+ * description change, the Organization registry card (name + tagline) and the name noted at the Keycloak organization
  * follow.
  *
  * <p>
  * Deliberately a plain synchronous {@link EventListener} — NOT {@code @ApplicationModuleListener} — so it joins the
  * community-rename transaction: the registry update commits atomically with the community row, and a Keycloak failure
- * rolls the whole edit back. The pair can never diverge, matching the create path where identity confirms before local
- * state exists.
+ * rolls the whole edit back. Keycloak is told first, because writing the registry row holds up everybody who joins.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,8 +41,8 @@ class HubCardSyncListener {
             throw new ValidationException("HUB_NAME_TOO_LONG",
                     "A community's name is limited to %d characters".formatted(CreateHubRequest.NAME_MAX_LENGTH));
         }
-        hubRegistry.updateCard(event.organizationId(), event.name(), tagline(event.description()));
         identityOrganizations.renameHubOrganization(event.organizationId(), event.name());
+        hubRegistry.updateCard(event.organizationId(), event.name(), tagline(event.description()));
     }
 
     /** The card tagline is a preview of the community's description, cut to the card's column limit. */

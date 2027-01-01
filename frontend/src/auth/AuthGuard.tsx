@@ -2,7 +2,8 @@ import { type ReactNode, useCallback, useEffect, useRef } from "react";
 
 import { forgetStateOfPreviousAccount } from "@/auth/account-state";
 import {
-  rearmAutoEnterOnOrganizationToken,
+  forgetGoneOrganization,
+  noticeOrganizationToken,
   startupScope,
 } from "@/auth/active-organization";
 import { type RefusalSeam, useSessionGuard } from "@/auth/core/session-guard";
@@ -19,6 +20,8 @@ import { ApiError } from "@/lib/api-client";
 
 const REFUSALS: RefusalSeam = {
   setUnauthorizedHandler,
+  forgetRefused: (sentToken, code) =>
+    code === "unknown_organization" && forgetGoneOrganization(sentToken),
   isRefusal: (error) => error instanceof ApiError && error.status === 401,
 };
 
@@ -34,7 +37,7 @@ export function AuthGuard({ children }: Readonly<{ children: ReactNode }>) {
   // it, and strand the arriving member in the lobby for that whole page load.
   forgetStateOfPreviousAccount(auth.user?.profile.sub);
   // Render too: an entry gate snapshots the one-shot flag at mount, before a parent effect runs.
-  rearmAutoEnterOnOrganizationToken(auth.user?.access_token);
+  noticeOrganizationToken(auth.user?.access_token);
 
   // The organization scope rides every login because a refresh grant can only narrow scope,
   // never add one.

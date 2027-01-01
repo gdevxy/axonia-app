@@ -100,7 +100,10 @@ create" model) and the foundation the marketing landing page's call to action st
 - **Accepting** — following a valid invite to become a Member: the recipient lands on the invite
   page, signs in if needed, accepts, and enters the community through the very same join path
   Discover uses. Accepting an invite one already holds a membership for simply takes the person
-  inside. Invite links live only in self-serve hubs; enterprise membership stays SSO/SCIM-governed.
+  inside.
+- **Company** - an enterprise Organization that a person opened, or that an operator provisioned. It holds as many communities as it likes and is always private.
+- **Company link** - the one invite link of a company. It works like a community's, except that a reset replaces it at once and that it can name one of the company's communities.
+- **Space** - a community or a company. A person owns at most ten, provisioned companies included.
 - **Joining** — becoming a member in one step: hub standing and community membership are
   granted together in the same act — there is no half-joined state — and the person is
   switched straight into the community. Joining twice is refused as already-a-member.
@@ -118,7 +121,7 @@ create" model) and the foundation the marketing landing page's call to action st
 - **The switcher** — the one cross-boundary control. Inside a self-serve community it lists
   all the person's communities and organizations uniformly — each wearing its community's
   mark where the person may see it — and carries the two standing gestures: *Discover
-  communities* and *Create a community*.
+  communities* and *Create*. Inside a company, both show for whoever owns their account.
 - **Starter vocabulary** — the default taxonomies every new hub is born with; the community
   itself is born from it, as a *Community of Practice*.
 
@@ -129,14 +132,17 @@ create" model) and the foundation the marketing landing page's call to action st
   whose spotlight invites them to join a featured community — or create their own, one click
   away in the topbar; once they belong anywhere, signing in lands them
   **inside** — a self-serve member lands directly on their community's page, never on a list.
-- **Create a community in one dialog.** Name it, optionally give it a tagline, choose public
-  or private — and land inside the new community as its Owner and first Organizer. The
+- **Start something in one dialog.** Say who it is for: *everyone* (listed in Discover, open
+  to join), *a private group* (one community, by invitation) or *a company* (many
+  communities, by invitation). A community takes a name and an optional tagline, and its
+  creator lands inside it as its Owner and first Organizer. A company takes its name and
+  that of its first community, and opens on its lobby. Either way the
   community arrives fully furnished and ready to use; there is no empty container to fill
   first, and no half-created state can exist.
 - **Live entirely inside the community.** The community page is the whole product for a
   self-serve member: its sections, the personal pages (impact, expertise, saved), and the
   Owner's administration (people, roles, taxonomies) all hang off the community's own
-  navigation. Enterprise-only concerns (SSO login methods, directory sync) simply don't
+  navigation. Enterprise-only concerns (company login, directory sync) simply don't
   exist here — hubs are social-login by definition.
 - **Discover public communities.** Browse and search the gallery; each card wears the
   community's own mark — its badge image, or accent-tinted initials when none is set —
@@ -165,6 +171,14 @@ create" model) and the foundation the marketing landing page's call to action st
   the same link; a signed-in non-member accepts and enters as a Member through the ordinary join
   path; someone already a member is simply taken in. A dead link (expired, its hub gone, or
   unknown) shows a neutral "invalid or expired" message and nothing about any community.
+- **Open a company.** Whoever is signed in names a company and its first community, and stands in it as its Owner a moment later.
+  Everything a company needs is there from the start: its roles, its vocabularies and that one community.
+- **Bring colleagues in with one link.** Whoever holds the *invite* permission of the company shares its link, and can reset it when it went too far.
+  An Owner can switch links off altogether, which also stops the one in circulation. In a provisioned company they are off until its Owner switches them on.
+- **Follow a company link.** The page names the company, whoever invited, and the community when the link names one.
+  Accepting makes the person a Member of the company and of that community. Somebody already in the company joins the community alone.
+- **Delete a company.** An Owner deletes the company they opened by typing its name, once its company login is removed.
+  All it holds goes. Its members keep their accounts, their rings and everything elsewhere.
 - **Leave, and be gone entirely.** A member leaves from the community page; that single act
   ends their membership on every plane — the community, the hub standing, the member count,
   and the identity provider's record — and returns them to the Discover lobby. No lingering
@@ -231,8 +245,23 @@ create" model) and the foundation the marketing landing page's call to action st
   simply takes the person in and grants nothing twice. An invite minted before a hub is deleted can
   never open the address afterwards: deletion purges every link, so a reclaimed address starts with
   none.
+- **A company has one live link, or none.** Making, resetting, switching and removing somebody wait for each other per company, so two people pressing at once end up with the same single link.
+  A link into a company whose links are off, or that is suspended, is as dead as an expired one.
+- **A link that names a community not open there still opens the company.** An unknown and an archived community are left out alike, so the link does not tell which it was.
+- **A removed person stays out.** A company link refuses them as every other way in does.
+- **The limit on owned spaces is exact.** Opening two at the same moment never ends in eleven. Communities and companies count, provisioned ones too, wherever the person holds the Owner role directly.
+- **Names may repeat.** Two companies, or two private communities, can carry the same name, and neither opening nor renaming one tells that another has it.
+- **A failed opening leaves nothing.** The identity provider is told first, and what it already made is removed again when the rest fails, at once or within minutes.
+- **A company is deleted here first.** It is gone for everybody when the deletion is committed, and from the list of whoever belonged to it. The identity provider follows, and is asked again until it has.
+  Only the current company, only by an Owner, only one that somebody opened, and only without a connection of any status. What a directory pushed goes with the company.
+- **An account goes along only when nothing else is left of it.** Somebody who exists only through the login of that company loses their account and ring with it. A login of their own, a password or another membership keeps it, and when that cannot be read nothing is deleted.
 - **Identity confirms before the hub exists.** Creation is recorded with the identity provider first, and local state exists only once the identity side has confirmed.
-  Joining is the other way round: the hub decides first, so that a refused joiner is never enrolled at the identity provider, and a failed second step heals when the person joins again.
+  Joining is the other way round: the hub decides first, so that a refused joiner is never enrolled at the identity provider, and a second step that failed is repeated when the person joins again, or by the sweep that runs every 15 minutes.
+  When many people follow one link at once, a few are added there at a time and the rest wait for up to ten seconds.
+  Whoever is still waiting then reads that the membership is saved and that signing in is not ready yet; trying again a moment later on that same page lets them in.
+  That also holds when their own accept took the last use of a community's link, and no further use is counted.
+  Opened anew, a link whose uses are all taken answers everybody like an unknown one.
+  A hub or company deleted in between is not created there again, and its link answers like any dead one.
 - **The creator is Owner and Organizer; a joiner is Member — on both planes, in one act.**
   Standings are seeded by the system at create/join time — consistent with the rule that
   access derives solely from role bindings ([[docs/product/access]]) — and joining a hub
@@ -294,6 +323,7 @@ create" model) and the foundation the marketing landing page's call to action st
 This context owns **hub lifecycle (create, join, accept-an-invite), discovery, the public
 preview, the hub's own public card, and the invite links themselves** - the self-serve doors
 into the product, including its first own aggregate, the invite link.
+It also owns **opening and deleting a company, and the company's link**, which share those doors.
 It deliberately does **not** own:
 
 - **What an Organization *is*** - the registry, the isolation boundary, and kind as facts:

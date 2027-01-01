@@ -22,6 +22,8 @@ import dev.axonia.broker.domain.ProvedDomain;
 import dev.axonia.broker.domain.SsoAliases;
 import dev.axonia.broker.domain.SsoConnectionDomainRecord;
 import dev.axonia.broker.domain.SsoConnectionRecord;
+import dev.axonia.organization.api.OrganizationRegistry;
+import dev.axonia.shared.api.error.NotFoundException;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 
@@ -60,6 +62,7 @@ public class ConnectionRouting {
     private final EmailDomainClaims emailDomainClaims;
     private final OrganizationRoutingLock lock;
     private final EmailDomainRelease release;
+    private final OrganizationRegistry organizations;
 
     /**
      * The routes the connection should be serving, and nothing else - what on-demand verification asserts against.
@@ -250,6 +253,16 @@ public class ConnectionRouting {
         lock.lock(organizationId);
     }
 
+    /** For a first write of a connection, so none is left behind by an Organization deleted in the meantime. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockForNewConnection(String organizationId) {
+
+        lock.lock(organizationId);
+        if (!organizations.organizationExists(organizationId)) {
+            throw new NotFoundException("Organization not found");
+        }
+    }
+
     /**
      * Drops every route the connection holds, for a connection being deleted.
      *
@@ -270,8 +283,9 @@ public class ConnectionRouting {
         var proved = provedDomainsOf(request);
         var routes = routesOf(request, existing, proved);
         var written = routes.stream().map(BrokerRoute::alias).collect(Collectors.toSet());
+        var provisioned = Stream.concat(Stream.of(request.baseAlias()), written.stream()).collect(Collectors.toSet());
         release.connectionWritten(request.organizationId(), provedDomainsTouched(request, existing, proved),
-                createdAliases(request, existing, ownedAliases, written));
+                createdAliases(request, existing, ownedAliases, provisioned), provisioned);
         return ConnectionRoutePlan.builder().routes(routes).retiredAliases(retiredAliases(request, existing, written))
                 .ownedAliases(ownedAliases).organizationDomains(organizationDomains(request, routes, proved))
                 .provedByRecord(proved.stream().filter(ProvedDomain::isProvedByRecord).map(ProvedDomain::name)
@@ -284,13 +298,12 @@ public class ConnectionRouting {
      * whose claim was withdrawn, which still has the provider its members are linked to.
      */
     private static Set<String> createdAliases(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,
-            List<String> ownedAliases, Set<String> written) {
+            List<String> ownedAliases, Set<String> provisioned) {
 
         var there = Stream
                 .concat(ownedAliases.stream(), aliasesWithoutARow(request, request.previousDomains(), existing))
                 .collect(Collectors.toSet());
-        return Stream.concat(Stream.of(request.baseAlias()), written.stream()).filter(alias -> !there.contains(alias))
-                .collect(Collectors.toSet());
+        return provisioned.stream().filter(alias -> !there.contains(alias)).collect(Collectors.toSet());
     }
 
     private static List<String> provedDomainsTouched(RoutePlanRequest request, List<SsoConnectionDomainRecord> existing,

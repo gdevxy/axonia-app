@@ -85,7 +85,7 @@ class EmailDomainReleaseTest {
         var written = List.of(UUID.randomUUID());
         when(settlements.dueAfterAConnectionWrite("acme", List.of("kept.example"), Set.of())).thenReturn(written);
 
-        sut.connectionWritten("acme", List.of("kept.example"), Set.of());
+        sut.connectionWritten("acme", List.of("kept.example"), Set.of(), Set.of());
 
         verify(settlements).settled(written);
     }
@@ -97,9 +97,19 @@ class EmailDomainReleaseTest {
         when(settlements.dueIn("acme")).thenReturn(List.of(WITHDRAWN, WRITTEN, HELD));
         when(settlements.dueAfterAConnectionWrite("acme", List.of(), Set.of("acme-new"))).thenReturn(List.of(written));
 
-        sut.connectionWritten("acme", List.of(), Set.of("acme-new"));
+        sut.connectionWritten("acme", List.of(), Set.of("acme-new"), Set.of("acme-new"));
 
         verify(settlements).settled(List.of(WRITTEN.id(), written));
+    }
+
+    @Test
+    void aProviderAnEarlierWriteLeftDueStaysWhenThisWriteProvisionsIt() {
+
+        when(settlements.dueIn("acme")).thenReturn(List.of(WITHDRAWN, WRITTEN, HELD));
+
+        sut.connectionWritten("acme", List.of(), Set.of(), Set.of("acme-new"));
+
+        verify(settlements).settled(List.of(WRITTEN.id()));
     }
 
     @Test

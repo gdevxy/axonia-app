@@ -107,7 +107,8 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_CREATE_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.name").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
+                .andExpect(jsonPath("$.name").value("organization:rust-hub"))
+                .andExpect(jsonPath("$.description").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
                 .andRespond(withStatus(HttpStatus.CREATED).header("Location",
                         BASE_URL + "/admin/realms/" + REALM + "/organizations/kc-2"));
 
@@ -139,7 +140,8 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_CREATE_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.name").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
+                .andExpect(jsonPath("$.name").value("organization:rust-hub"))
+                .andExpect(jsonPath("$.description").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
                 .andExpect(jsonPath("$.domains[0].name").value("rust-hub.hub.invalid"))
                 .andRespond(withStatus(HttpStatus.CREATED).header("Location",
                         BASE_URL + "/admin/realms/" + REALM + "/organizations/kc-2"));
@@ -231,11 +233,11 @@ class KeycloakHubOrganizationsAdapterTest {
     }
 
     // -------------------------------------------------------------------------
-    // renameHubOrganization - alias match → PUT with the updated display name
+    // renameHubOrganization - alias match → PUT with the name built from the id and the new name beside it
     // -------------------------------------------------------------------------
 
     @Test
-    void renameHubOrganization_putsUpdatedDisplayName() {
+    void renameHubOrganization_putsTheNewNameAsTheDescription() {
 
         // given
         var builder = RestClient.builder().baseUrl(BASE_URL);
@@ -250,8 +252,9 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_CREATE_URL + "/kc-1")).andExpect(method(HttpMethod.PUT))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.name").value("Rustaceans")).andExpect(jsonPath("$.alias").value("rust-hub"))
-                .andRespond(withStatus(HttpStatus.NO_CONTENT));
+                .andExpect(jsonPath("$.name").value("organization:rust-hub"))
+                .andExpect(jsonPath("$.description").value("Rustaceans"))
+                .andExpect(jsonPath("$.alias").value("rust-hub")).andRespond(withStatus(HttpStatus.NO_CONTENT));
 
         // when
         assertDoesNotThrow(() -> adapter.renameHubOrganization("rust-hub", "Rustaceans"));
@@ -436,7 +439,8 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_CREATE_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.name").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
+                .andExpect(jsonPath("$.name").value("organization:rust-hub"))
+                .andExpect(jsonPath("$.description").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
                 .andRespond(withStatus(HttpStatus.CREATED).header("Location",
                         BASE_URL + "/admin/realms/" + REALM + "/organizations/kc-2"));
 
@@ -468,7 +472,8 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_CREATE_URL)).andExpect(method(HttpMethod.POST))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.name").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
+                .andExpect(jsonPath("$.name").value("organization:rust-hub"))
+                .andExpect(jsonPath("$.description").value("Rust Hub")).andExpect(jsonPath("$.alias").value("rust-hub"))
                 .andRespond(withStatus(HttpStatus.CREATED).header("Location",
                         BASE_URL + "/admin/realms/" + REALM + "/organizations/kc-9"));
 

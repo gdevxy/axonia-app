@@ -8,7 +8,7 @@ interface CommunityCardHeaderProps {
   tagline: string | null;
   badgeUrl?: string | null;
   accentColor?: string | null;
-  memberCount: number;
+  memberCount: number | null;
 }
 
 /** The community's card identity: mark, name, tagline, member count. The shared face of preview and invite. */
@@ -31,9 +31,11 @@ export function CommunityCardHeader({
       {tagline !== null && (
         <p className="text-muted-foreground max-w-[44ch] text-lg">{tagline}</p>
       )}
-      <p className="text-muted-foreground text-sm">
-        {plural(memberCount, "member")}
-      </p>
+      {memberCount !== null && (
+        <p className="text-muted-foreground text-sm">
+          {plural(memberCount, "member")}
+        </p>
+      )}
     </header>
   );
 }

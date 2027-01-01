@@ -1,6 +1,6 @@
 # ADR-0002: Cross-Organization identity and token-scoped switching
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [[docs/adr/0072-anybody-can-open-a-company]]: the name a person reads is the registry's, and `OrganizationMembership` carries the id alone
 - **Date:** 2026-06-25
 - **Scope:** `dev.axonia.identity` (backend) — and the Keycloak realm it federates through
 - **Supersedes the switching half of:** the removed in-tenant `organization` sub-unit + `X-Axonia-Organization` header

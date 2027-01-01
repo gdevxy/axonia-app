@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetStateOfPreviousAccount, signOut } from "@/auth/account-state";
 import {
   autoEnterAttempted,
+  lastOrganizationId,
   markAutoEnterAttempted,
   setStoredActiveOrganizationId,
   storedActiveOrganizationId,
@@ -38,6 +39,17 @@ describe("signOut", () => {
     expect(autoEnterAttempted()).toBe(false);
   });
 
+  it("keeps the organization used last for the same account to return to", () => {
+    // given
+    localStorage.setItem("axonia.last-organization", "acme");
+
+    // when
+    signOut({ signoutRedirect: vi.fn(() => Promise.resolve()) });
+
+    // then
+    expect(lastOrganizationId()).toBe("acme");
+  });
+
   it("ends the Keycloak session too", () => {
     // given
     const signoutRedirect = vi.fn(() => Promise.resolve());
@@ -56,6 +68,7 @@ describe("forgetStateOfPreviousAccount", () => {
     // another tab signed out - leaving one member's organization behind
     forgetStateOfPreviousAccount("sub-1");
     setStoredActiveOrganizationId("acme");
+    localStorage.setItem("axonia.last-organization", "acme");
     markAutoEnterAttempted();
 
     // when somebody else signs in on this browser
@@ -63,6 +76,7 @@ describe("forgetStateOfPreviousAccount", () => {
 
     // then they start from their own membership rather than the last member's
     expect(storedActiveOrganizationId()).toBeUndefined();
+    expect(lastOrganizationId()).toBeUndefined();
     expect(autoEnterAttempted()).toBe(false);
   });
 

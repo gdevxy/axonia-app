@@ -16,6 +16,7 @@ const SEAM: RefusalSeam = {
   setUnauthorizedHandler: (next) => {
     handler = next;
   },
+  forgetRefused: () => false,
   isRefusal: (error) => error instanceof Refusal,
 };
 

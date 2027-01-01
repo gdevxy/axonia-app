@@ -12,10 +12,18 @@ import lombok.Builder;
 public record CommunityInvite(Long id, String organizationId, String code, String createdBy, Instant expiresAt,
         Integer maxUses, int useCount, Instant revokedAt, Instant createdAt, Instant updatedAt, Long version) {
 
-    /** The one validity predicate, applied identically on preview and accept. */
+    /** Lets somebody new in. */
     public boolean isUsable(Instant now) {
 
-        return revokedAt == null && (expiresAt == null || expiresAt.isAfter(now))
-                && (maxUses == null || useCount < maxUses);
+        return isOpen(now) && !isUsedUp();
+    }
+
+    /** Neither revoked nor expired. Used up or not, it still answers a member. */
+    public boolean isOpen(Instant now) {
+        return revokedAt == null && (expiresAt == null || expiresAt.isAfter(now));
+    }
+
+    public boolean isUsedUp() {
+        return maxUses != null && useCount >= maxUses;
     }
 }

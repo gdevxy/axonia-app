@@ -57,7 +57,7 @@ const HEADINGS = [
   "Every subject keeps its thread",
   "After a year, a guild sees what it is made of",
   "Less to organize, more to share",
-  "Two ways to run a guild",
+  "Three ways to run a guild",
   "Assistants are members too",
   "The next session is a good first one",
 ];
@@ -84,7 +84,7 @@ describe("LandingPage", () => {
     expect(document.title).toBe("axonia · what a guild learns stays alive");
   });
 
-  it("says that it is free, on own servers too and open to assistants", () => {
+  it("says that it is free, for one company, on own servers too and open to assistants", () => {
     // when
     renderPage();
 
@@ -92,6 +92,7 @@ describe("LandingPage", () => {
     expect(
       screen.getByText(/^Free\. A Google or GitHub account/),
     ).toBeVisible();
+    expect(screen.getByText(/Private to one company/)).toBeVisible();
     expect(screen.getByText(/inside a company network/)).toBeVisible();
     expect(screen.getByText(/speaks MCP/)).toBeVisible();
   });

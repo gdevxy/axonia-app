@@ -30,8 +30,8 @@ public interface IdentityOrganizations {
     void removeMember(String alias, String userSubject);
 
     /**
-     * Update the display name of the Keycloak Organization whose alias is the hub id. The organization must already
-     * exist - a missing alias is a broken invariant, not a create-on-demand case.
+     * Passes on the hub's new name. Another hub may have the same one. The organization must already exist - a missing
+     * alias is a broken invariant, not a create-on-demand case.
      */
     void renameHubOrganization(String alias, String displayName);
 

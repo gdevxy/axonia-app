@@ -1,5 +1,6 @@
 import {
   clearStoredActiveOrganizationId,
+  forgetLastOrganization,
   organizationlessScope,
 } from "@/auth/active-organization";
 import type { Reauthorizer } from "@/auth/enter-organization";
@@ -15,6 +16,7 @@ import { setOrganizationOfflineHandler } from "@/auth/token";
 export function exitOrganization(auth: Reauthorizer, returnTo = "/"): void {
   setOrganizationOfflineHandler(undefined);
   clearStoredActiveOrganizationId();
+  forgetLastOrganization();
   void auth.signinRedirect({
     scope: organizationlessScope(),
     state: { returnTo },

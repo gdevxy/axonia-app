@@ -94,6 +94,11 @@ vi.mock("@/features/admin/api/use-my-organizations", () => ({
   useMyOrganizations: () => mockUseMyOrganizations() as unknown,
 }));
 
+const rights = vi.fn();
+vi.mock("@/features/privacy/api/use-data-rights", () => ({
+  useDataRights: () => ({ data: rights() as unknown, errorUpdateCount: 0 }),
+}));
+
 /** An authenticated session whose token carries no `org` claim yet. */
 function orglessAuthState(overrides: Record<string, unknown> = {}) {
   return authState({
@@ -114,17 +119,39 @@ beforeEach(() => {
     isError: false,
   });
   mockUseMyOrganizations.mockReturnValue({ data: [], isError: false });
+  rights.mockReturnValue({ ownsAccount: false });
   sessionStorage.clear();
 });
 
 describe("Discover guard", () => {
-  it("redirects an ENTERPRISE-scoped session away from /discover to /communities", () => {
+  it("redirects an account of the company away from /discover to /communities", () => {
     // given - default beforeEach: token org=default, current org kind ENTERPRISE
     window.history.pushState({}, "", "/discover");
     // when
     renderApp();
     // then
     expect(window.location.pathname).toBe("/communities");
+    expect(screen.queryByText("discover-lobby")).not.toBeInTheDocument();
+  });
+
+  it("admits somebody who owns their account to /discover inside a company", () => {
+    // given
+    rights.mockReturnValue({ ownsAccount: true });
+    window.history.pushState({}, "", "/discover");
+    // when
+    renderApp();
+    // then
+    expect(screen.getByText("discover-lobby")).toBeInTheDocument();
+  });
+
+  it("waits inside a company until it is known whose account it is", () => {
+    // given
+    rights.mockReturnValue(undefined);
+    window.history.pushState({}, "", "/discover");
+    // when
+    renderApp();
+    // then
+    expect(window.location.pathname).toBe("/discover");
     expect(screen.queryByText("discover-lobby")).not.toBeInTheDocument();
   });
 
@@ -161,7 +188,7 @@ describe("Discover guard", () => {
     const signinRedirect = vi.fn();
     mockUseAuth.mockReturnValue(orglessAuthState({ signinRedirect }));
     mockUseMyOrganizations.mockReturnValue({
-      data: [{ id: "acme", name: "Acme" }],
+      data: [{ id: "acme", name: "Acme", kind: "ENTERPRISE" }],
       isError: false,
     });
     window.history.pushState({}, "", "/discover");
@@ -260,7 +287,8 @@ describe("Discover guard", () => {
   });
 
   it("catches /home for an ENTERPRISE-scoped session and lands on /communities", () => {
-    // given - default ENTERPRISE state; /home redirects to /discover, the gate must catch it
+    // given - default ENTERPRISE state, of somebody who may open Discover too
+    rights.mockReturnValue({ ownsAccount: true });
     window.history.pushState({}, "", "/home");
     // when
     renderApp();

@@ -14,7 +14,7 @@ function labels(groups: ReturnType<typeof organizationSettingsGroups>) {
   return groups.flatMap((group) => group.items.map((item) => item.label));
 }
 
-describe("login methods in the Cloud's organization settings", () => {
+describe("the company login in the Cloud's organization settings", () => {
   it("keeps the rail the Cloud had before the wizard moved", () => {
     expect(labels(organizationSettingsGroups("ENTERPRISE", CLOUD))).toEqual([
       "General",
@@ -24,7 +24,7 @@ describe("login methods in the Cloud's organization settings", () => {
       "Member names",
       "Roles",
       "Group access",
-      "Login methods",
+      "Company login",
       "Directory sync",
       "Data export",
     ]);
@@ -33,14 +33,14 @@ describe("login methods in the Cloud's organization settings", () => {
   it("stays in a Hub's catalogue, where sso:read drops it", () => {
     const catalogue = organizationSettingsGroups("HUB", CLOUD);
 
-    expect(labels(catalogue)).toContain("Login methods");
+    expect(labels(catalogue)).toContain("Company login");
     expect(
       labels(
         visibleGroups(catalogue, {
           can: (permission) => permission !== "sso:read",
         }),
       ),
-    ).not.toContain("Login methods");
+    ).not.toContain("Company login");
   });
 
   it("roots every page at an item, and gives every item a page", () => {

@@ -44,6 +44,12 @@ public class JdbcOrganizationStore implements OrganizationStore {
 
     @Override
     @Transactional
+    public Optional<RegistryEntry> keep(String id) {
+        return repository.keep(id).map(JdbcOrganizationStore::toEntry);
+    }
+
+    @Override
+    @Transactional
     public int rename(String id, String name, Instant updatedAt) {
         return repository.rename(id, name, updatedAt);
     }

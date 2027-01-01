@@ -93,8 +93,11 @@ class JdbcDepartureStore implements DepartureStore {
     @Transactional
     public void identityProviderTold(String organizationId, String subject) {
 
-        jdbc.update("UPDATE organization_departure SET identity_pending = false WHERE organization_id = :org "
-                + "AND subject = :subject", Map.of("org", organizationId, "subject", subject));
+        jdbc.update("""
+                UPDATE organization_departure SET identity_pending = false WHERE organization_id = :org AND subject IN (
+                    SELECT subject FROM organization_departure WHERE organization_id = :org AND subject = :subject
+                    FOR UPDATE SKIP LOCKED)
+                """, Map.of("org", organizationId, "subject", subject));
     }
 
     @Override
@@ -109,6 +112,8 @@ class JdbcDepartureStore implements DepartureStore {
                     directory_off = organization_departure.directory_off OR organization_departure.reason = 'DIRECTORY'
                 """, Map.of("org", organizationId, "subject", subject, "reason", reason.name(), "now",
                 Timestamp.from(clock.instant())));
+        jdbc.update("DELETE FROM organization_return WHERE organization_id = :org AND subject = :subject",
+                Map.of("org", organizationId, "subject", subject));
     }
 
     @Override

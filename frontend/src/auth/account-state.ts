@@ -1,6 +1,7 @@
 import {
   clearAutoEnterFlag,
   clearStoredActiveOrganizationId,
+  forgetLastOrganization,
 } from "@/auth/active-organization";
 
 /**
@@ -38,7 +39,7 @@ function recordAccount(userId: string): void {
   }
 }
 
-/** Ends the session and leaves nothing of it behind for the next account to inherit. */
+/** Ends the session. Only the Organization used last stays, for the same account to return to. */
 export function signOut(auth: { signoutRedirect: () => Promise<void> }): void {
   forgetAccountState();
   void auth.signoutRedirect();
@@ -57,5 +58,6 @@ export function forgetStateOfPreviousAccount(userId: string | undefined): void {
   if (userId === undefined) return;
   if (accountOnRecord() === userId) return;
   forgetAccountState();
+  forgetLastOrganization();
   recordAccount(userId);
 }

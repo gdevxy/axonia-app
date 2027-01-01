@@ -27,7 +27,11 @@ import {
 import { CreateHubDialog } from "./CreateHubDialog";
 import { openHub } from "./enter-hub";
 import { HubCard } from "./HubCard";
-import { isMembershipEnded, joinErrorMessage } from "./join-refusal";
+import {
+  isAlreadyMemberError,
+  joinErrorMessage,
+  standsInLostOrganization,
+} from "./join-refusal";
 import { LobbyTopbar } from "./LobbyTopbar";
 import { START_PARAM } from "./start-param";
 
@@ -69,9 +73,14 @@ export function DiscoverPage() {
         handOffCeremony("welcome", hub.id);
         enterOrganization(auth, hub.id);
       },
-      // The ended screen replaces this page, and a notice would outlive it.
       onError: (cause) => {
-        if (!isMembershipEnded(cause)) notifyError(joinErrorMessage(cause));
+        if (isAlreadyMemberError(cause)) {
+          enterOrganization(auth, id);
+          return;
+        }
+        // The ended screen or a sign-in replaces this page, and a notice would outlive it.
+        if (!standsInLostOrganization(cause))
+          notifyError(joinErrorMessage(cause));
       },
     });
   const onOpen = (id: string) => openHub(auth, navigate, id);

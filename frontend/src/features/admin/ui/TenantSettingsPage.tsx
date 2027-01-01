@@ -51,7 +51,8 @@ function Hero({ name, hue, badgeUrl, memberCount }: Readonly<HeroProps>) {
  * able to reach it.
  */
 export function TenantSettingsPage() {
-  const { OrganizationPicker, OrganizationDeparture } = useEdition();
+  const { OrganizationPicker, OrganizationControls, OrganizationDeparture } =
+    useEdition();
   const { data: organization } = useCurrentOrganization();
   const memberships = useMyOrganizations();
   const { data: organizations } = memberships;
@@ -83,6 +84,7 @@ export function TenantSettingsPage() {
         badgeUrl={current?.badgeUrl ?? null}
         memberCount={organization.memberCount}
       />
+      {OrganizationControls !== null && <OrganizationControls />}
       {OrganizationPicker !== null && (
         <OrganizationPicker returnTo="/" layout="groups" />
       )}

@@ -1,9 +1,14 @@
 import { Share2 } from "lucide-react";
 
+import { useReadyInviteLink } from "@/cloud/features/companies/api/use-invite-link";
+import { companyErrorMessage } from "@/cloud/features/companies/ui/company-errors";
+import { linkTerms } from "@/cloud/features/companies/ui/link-copy";
 import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog } from "@/components/ui/Dialog";
 import type { CommunityDialogProps } from "@/edition";
+import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
+import { useNow } from "@/lib/use-wake-at";
 
 import { useShareLink } from "../api/use-invites";
 import { inviteUrl } from "../domain/invite";
@@ -12,10 +17,9 @@ const canShare = (): boolean =>
   typeof navigator !== "undefined" && typeof navigator.share === "function";
 
 function ShareRow({
-  code,
+  url,
   communityName,
-}: Readonly<{ code: string; communityName: string }>) {
-  const url = inviteUrl(code);
+}: Readonly<{ url: string; communityName: string }>) {
   const share = () => {
     void navigator
       .share({
@@ -44,16 +48,16 @@ function ShareRow({
 }
 
 function ShareBody({
-  code,
+  url,
   error,
   communityName,
 }: Readonly<{
-  code: string | undefined;
+  url: string | undefined;
   error: string | undefined;
   communityName: string;
 }>) {
-  if (code !== undefined) {
-    return <ShareRow code={code} communityName={communityName} />;
+  if (url !== undefined) {
+    return <ShareRow url={url} communityName={communityName} />;
   }
   if (error !== undefined) {
     return (
@@ -65,6 +69,42 @@ function ShareBody({
   return <p className="text-muted-foreground text-sm">Preparing link…</p>;
 }
 
+type Shared = Readonly<{ slug: string; communityName: string }>;
+
+function OwnLink({ slug, communityName }: Shared) {
+  const { code, error } = useShareLink(slug, true);
+  return (
+    <>
+      <Terms>Anyone with the link can join. Expires in 7 days.</Terms>
+      <ShareBody
+        url={code === undefined ? undefined : inviteUrl(code)}
+        error={error}
+        communityName={communityName}
+      />
+    </>
+  );
+}
+
+/** The company's one link, which leads into this community as well. */
+function CompanyLink({ slug, communityName }: Shared) {
+  const now = useNow();
+  const { link, error } = useReadyInviteLink();
+  return (
+    <>
+      <Terms>{linkTerms(link ?? null, now)}</Terms>
+      <ShareBody
+        url={link === undefined ? undefined : inviteUrl(link.code, slug)}
+        error={error === null ? undefined : companyErrorMessage(error)}
+        communityName={communityName}
+      />
+    </>
+  );
+}
+
+function Terms({ children }: Readonly<{ children: string }>) {
+  return <p className="text-muted-foreground text-sm">{children}</p>;
+}
+
 /** One shareable link: copy it or hand it to the OS share sheet. Anyone with the link can join. */
 export function InviteDialog({
   slug,
@@ -72,14 +112,12 @@ export function InviteDialog({
   isOpen,
   onOpenChange,
 }: CommunityDialogProps) {
-  const { code, error } = useShareLink(slug, isOpen);
+  const { data: organization } = useCurrentOrganization();
+  const Link = organization?.kind === "ENTERPRISE" ? CompanyLink : OwnLink;
   return (
     <Dialog title="Invite people" isOpen={isOpen} onOpenChange={onOpenChange}>
       <div className="flex flex-col gap-4">
-        <p className="text-muted-foreground text-sm">
-          Anyone with the link can join. Expires in 7 days.
-        </p>
-        <ShareBody code={code} error={error} communityName={community.name} />
+        <Link slug={slug} communityName={community.name} />
       </div>
     </Dialog>
   );

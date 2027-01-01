@@ -1,6 +1,6 @@
 # ADR-0012: Enterprise Organizations are provisioned, never auto-vivified
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [[docs/adr/0072-anybody-can-open-a-company]]: on axonia online a person can open a company too, and is then its first Owner
 - **Date:** 2026-07-16
 - **Scope:** Repository-wide (the `axonia` monorepo)
 

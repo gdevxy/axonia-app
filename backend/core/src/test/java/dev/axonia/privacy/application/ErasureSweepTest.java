@@ -187,8 +187,7 @@ public class ErasureSweepTest {
     private String foundWithMember(String organizationId, String userId) {
 
         found(organizationId, List.of(userId));
-        when(memberships.membershipsFor(userId))
-                .thenReturn(List.of(new OrganizationMembership(organizationId, "Sweep Organization")));
+        when(memberships.membershipsFor(userId)).thenReturn(List.of(new OrganizationMembership(organizationId)));
         // an org-scoped token keeps the dev fallback's per-connection warning out of the sweep
         authenticateAsInOrg(userId, organizationId);
         return organizationId;

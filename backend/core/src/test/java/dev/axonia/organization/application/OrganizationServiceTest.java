@@ -138,6 +138,16 @@ class OrganizationServiceTest {
     }
 
     @Test
+    void keepFromDeletionReturnsTheOrganizationAsItStandsNow() {
+
+        // given
+        when(store.keep("rust-hub")).thenReturn(Optional.of(RegistryEntryMother.any().id("rust-hub").build()));
+
+        // when / then
+        assertThat(sut.keepFromDeletion("rust-hub")).get().extracting("id").isEqualTo("rust-hub");
+    }
+
+    @Test
     void organizationExists_delegatesToTheStore() {
 
         // given

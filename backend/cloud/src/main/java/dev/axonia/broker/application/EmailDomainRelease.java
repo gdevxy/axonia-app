@@ -71,13 +71,14 @@ public class EmailDomainRelease {
 
     /**
      * For a write to a connection, which reaches Keycloak before it is committed: its domains and the providers it
-     * creates stay due unless it is. Once it is, so is every provider an earlier write left due under the same alias.
+     * creates stay due unless it is. Once it is, no provider it provisions is due any more, whichever write left it so.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void connectionWritten(String organizationId, Collection<String> domains, Set<String> createdAliases) {
+    public void connectionWritten(String organizationId, Collection<String> domains, Set<String> createdAliases,
+            Set<String> provisionedAliases) {
 
         var earlier = settlements.dueIn(organizationId).stream()
-                .filter(due -> due.afterAConnectionWrite() && createdAliases.contains(due.providerAlias()))
+                .filter(due -> due.afterAConnectionWrite() && provisionedAliases.contains(due.providerAlias()))
                 .map(Due::id);
         var written = settlements.dueAfterAConnectionWrite(organizationId, domains, createdAliases);
         settlements.settled(Stream.concat(earlier, written.stream()).toList());

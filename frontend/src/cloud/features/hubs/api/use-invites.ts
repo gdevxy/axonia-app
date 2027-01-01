@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FOLLOWS_COMMUNITY_UPDATES } from "@/features/community/api/query-keys";
 
 import { httpHubsGateway } from "../adapters/http-hubs-gateway";
-import type { CreateInviteInput } from "../domain/invite";
+import type { CreateInviteInput, InviteAddress } from "../domain/invite";
 import { hubKeys } from "./query-keys";
 
 const gateway = httpHubsGateway;
@@ -29,10 +29,10 @@ export function useCreateInvite(slug: string) {
 }
 
 /** Anonymous: renders the invite landing for logged-out visitors too. */
-export function useInvitePreview(code: string) {
+export function useInvitePreview(address: InviteAddress) {
   return useQuery({
-    queryKey: hubKeys.invitePreview(code),
-    queryFn: () => gateway.invitePreview(code),
+    queryKey: hubKeys.invitePreview(address),
+    queryFn: () => gateway.invitePreview(address),
     meta: FOLLOWS_COMMUNITY_UPDATES,
   });
 }
@@ -40,7 +40,7 @@ export function useInvitePreview(code: string) {
 export function useAcceptInvite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (code: string) => gateway.acceptInvite(code),
+    mutationFn: (address: InviteAddress) => gateway.acceptInvite(address),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hubKeys.all }),
   });
 }

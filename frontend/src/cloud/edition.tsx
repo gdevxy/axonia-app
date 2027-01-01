@@ -1,10 +1,15 @@
 import { cloudAuthenticatedRoutes } from "@/cloud/authenticated-routes";
 import { coffeeMenuItem } from "@/cloud/features/coffee/menu-item";
 import { CommunitiesCoffee } from "@/cloud/features/coffee/ui/CommunitiesCoffee";
+import { companiesSettingsSection } from "@/cloud/features/companies/settings-section";
+import { CompanyLoginGate } from "@/cloud/features/companies/ui/CompanyLoginGate";
+import { CompanyWaysOut } from "@/cloud/features/companies/ui/CompanyWaysOut";
+import { InviteBar } from "@/cloud/features/companies/ui/InviteBar";
+import { InviteLinksSwitch } from "@/cloud/features/companies/ui/InviteLinksSwitch";
 import { DeleteHubDialog } from "@/cloud/features/hubs/ui/DeleteHubDialog";
 import { InviteDialog } from "@/cloud/features/hubs/ui/InviteDialog";
+import { InviteOffer } from "@/cloud/features/hubs/ui/InviteOffer";
 import { PrivacyNoticeLink } from "@/cloud/features/legal/ui/PrivacyNoticeLink";
-import { LeaveCompany } from "@/cloud/features/members/ui/LeaveCompany";
 import { MemberRemoval } from "@/cloud/features/members/ui/MemberRemoval";
 import { OrganizationPicker } from "@/cloud/features/organizations/OrganizationPicker";
 import { ringAccountPage } from "@/cloud/features/ring/account-page";
@@ -28,14 +33,17 @@ export const cloudEdition: Edition = {
   LinkedOrganizationGate: CloudLinkedOrganizationGate,
   HelpEntry: GetHelpDialog,
   OrganizationPicker,
-  CommunityInvite: InviteDialog,
+  CommunityInvite: { Offer: InviteOffer, Dialog: InviteDialog },
   CommunityDeletion: DeleteHubDialog,
   MemberRemoval,
-  OrganizationDeparture: LeaveCompany,
+  OrganizationControls: InviteLinksSwitch,
+  OrganizationSettingsGate: CompanyLoginGate,
+  OrganizationDeparture: CompanyWaysOut,
+  CommunitiesOpening: InviteBar,
   CommunitiesClosing: CommunitiesCoffee,
   PrivacyNotice: PrivacyNoticeLink,
   AvatarDecoration: WornRing,
-  settingsSections: [ssoSettingsSection],
+  settingsSections: [companiesSettingsSection, ssoSettingsSection],
   accountPages: [ringAccountPage, sessionsAccountPage],
   accountMenuItems: [coffeeMenuItem],
   publicRoutes: cloudPublicRoutes,

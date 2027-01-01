@@ -139,6 +139,7 @@ public class SsoConnectionService {
                 .protocol(r.protocol()).aadTenantId(r.aadTenantId()).config(r.providerConfig()).build());
 
         if (SsoProviderConfigMapper.isSamlDraft(r.protocol(), descriptor.config())) {
+            routing.lockForNewConnection(organizationId);
             return toModel(
                     repository
                             .save(issuerCheck
@@ -163,6 +164,7 @@ public class SsoConnectionService {
         var aadTenantId = entraTenantGuard.validatedTenantForCreate(r.provider(), r.aadTenantId(), r.protocol(),
                 config);
 
+        routing.lockForNewConnection(organizationId);
         var draft = saveClaimingTenant(
                 OidcCredentialSource.recordedOn(
                         withDescriptor(SsoConnectionRecord.builder().organizationId(organizationId)

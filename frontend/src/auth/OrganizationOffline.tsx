@@ -1,5 +1,8 @@
 import { signOut } from "@/auth/account-state";
-import { markAutoEnterAttempted } from "@/auth/active-organization";
+import {
+  forgetLastOrganization,
+  markAutoEnterAttempted,
+} from "@/auth/active-organization";
 import { exitOrganization } from "@/auth/exit-organization";
 import { useAuth } from "@/auth/session";
 import type { OrganizationOfflineReason } from "@/auth/token";
@@ -93,6 +96,7 @@ export function OrganizationOffline({
           <Button
             variant="ghost"
             onPress={() => {
+              forgetLastOrganization();
               signOut(auth);
             }}
           >

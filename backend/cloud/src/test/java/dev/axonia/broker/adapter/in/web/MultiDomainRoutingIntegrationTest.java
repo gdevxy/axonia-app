@@ -164,6 +164,7 @@ public class MultiDomainRoutingIntegrationTest {
         // No hyphen: SsoAliases derives its no-collision guarantee from hyphen-free Organization ids.
         var run = SEQUENCE.incrementAndGet();
         organizationId = "multidomain" + run;
+        registerOrganization();
         first = "md" + run + "a.example";
         second = "md" + run + "b.example";
         unproved = "md" + run + "c.example";
@@ -353,8 +354,8 @@ public class MultiDomainRoutingIntegrationTest {
         ((ObjectNode) copy.put("alias", alias).get("config")).put("axonia.connection", alias);
         post(realm + "/identity-provider/instances", copy);
         leftInTheRealm.add(providers + alias);
-        var organization = keycloak.get().uri(realm + "/organizations?search=" + organizationId + "&exact=true")
-                .retrieve().body(JsonNode.class).get(0).get("id").asString();
+        var organization = keycloak.get().uri(realm + "/organizations?q=alias:" + organizationId).retrieve()
+                .body(JsonNode.class).get(0).get("id").asString();
         post(realm + "/organizations/" + organization + "/identity-providers", "\"" + alias + "\"");
         var member = post(realm + "/users", Map.of("username", alias, "enabled", true));
         leftInTheRealm.add(realm + "/users/" + member);
@@ -473,8 +474,14 @@ public class MultiDomainRoutingIntegrationTest {
     private void actAsAnotherOrganization() {
 
         organizationId = organizationId + "next";
+        registerOrganization();
         when(claimsReader.read()).thenReturn(IdentityClaims.builder().userId("admin-next")
                 .organizationId(organizationId).displayName("Bea Min").email("bea@" + second).build());
+    }
+
+    private void registerOrganization() {
+        jdbc.update("INSERT INTO organization (id, name, kind, created_at, updated_at) "
+                + "VALUES (?, ?, 'ENTERPRISE', now(), now())", organizationId, organizationId);
     }
 
     private void vouchFor(String domain, Long connectionId) {

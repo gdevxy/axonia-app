@@ -341,7 +341,7 @@ class PlatformAccountEligibilityRlsTest extends PersonRowsRoleConnectedTestSuppo
     private void givenMemberships(String subject, String... organizationIds) {
 
         when(memberships.membershipsFor(subject))
-                .thenReturn(List.of(organizationIds).stream().map(id -> new OrganizationMembership(id, id)).toList());
+                .thenReturn(List.of(organizationIds).stream().map(id -> new OrganizationMembership(id)).toList());
     }
 
     private static RequestPostProcessor signedInWithNoOrganization(String subject) {

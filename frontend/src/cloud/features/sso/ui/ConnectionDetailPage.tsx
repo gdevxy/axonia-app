@@ -23,7 +23,7 @@ import { usePermissions } from "@/features/admin/api/use-permissions";
 import { RequirePermission } from "@/features/admin/ui/RequirePermission";
 import { failedToLoad } from "@/lib/failed-to-load";
 
-const BACK_LABEL = "Login methods";
+const BACK_LABEL = "Company login";
 
 /**
  * The whole thesis of this page, in one predicate.
@@ -151,7 +151,7 @@ function ConnectionDetailPageContent() {
 
 export function ConnectionDetailPage() {
   return (
-    <RequirePermission permission="sso:read" title="Login methods">
+    <RequirePermission permission="sso:read" title="Company login">
       <ConnectionDetailPageContent />
     </RequirePermission>
   );

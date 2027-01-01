@@ -5,10 +5,13 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.axonia.community.api.Communities;
+import dev.axonia.hub.application.LiveInvites.LiveInvite;
 import dev.axonia.hub.application.port.out.CommunityInviteAccess;
 import dev.axonia.hub.application.port.out.CommunityInviteStore;
 import dev.axonia.hub.application.port.out.HubCards;
@@ -42,6 +45,8 @@ public class InviteService {
     private final UserDirectory userDirectory;
     private final HubCards hubCards;
     private final MediaLinks mediaLinks;
+    private final LiveInvites liveInvites;
+    private final Communities communities;
 
     @Transactional
     public Invite create(String slug, CreateInviteRequest request) {
@@ -87,22 +92,38 @@ public class InviteService {
 
     /**
      * Anonymous: the code is the key. The invite row is readable pre-scope (auth-lookup policy); everything else is
-     * read under the hub's own RLS scope, so a valid code deliberately reveals a private hub's card and nothing more.
+     * read under the Organization's own RLS scope, so a valid code deliberately reveals a private hub's card, or a
+     * company's name, and nothing more.
      */
-    public InvitePreview preview(String code) {
-        var invite = inviteStore.findByCode(code).filter(candidate -> candidate.isUsable(Instant.now()))
-                .orElseThrow(() -> new NotFoundException("Invite not found"));
-        var organizationId = invite.organizationId();
-        return OrganizationScope.runAs(organizationId, () -> toPreview(organizationId, invite.createdBy()));
+    public InvitePreview preview(String code, String communitySlug) {
+        var live = liveInvites.require(code);
+        return OrganizationScope.runAs(live.organization().id(),
+                () -> live.organization().kind() == OrganizationKind.HUB
+                        ? hubPreview(live)
+                        : companyPreview(live, communitySlug));
     }
 
-    private InvitePreview toPreview(String organizationId, String inviterSubject) {
-        var hub = hubCards.card(organizationId).orElseThrow(() -> new NotFoundException("Invite not found"));
-        var inviterName = userDirectory.byIds(organizationId, List.of(inviterSubject)).stream().findFirst()
-                .map(UserDirectory.DirectoryUser::displayName).orElse(null);
+    private InvitePreview hubPreview(LiveInvite live) {
+        var hub = hubCards.card(live.organization().id()).orElseThrow(LiveInvites::notFound);
         var badgeUrl = hub.badgeKey() == null ? null : mediaLinks.urlFor(hub.badgeKey());
-        return new InvitePreview(hub.id(), hub.publicAddress(), hub.name(), hub.tagline(), hub.memberCount(), badgeUrl,
-                hub.accentColor(), inviterName);
+        return InvitePreview.builder().id(hub.id()).address(hub.publicAddress()).name(hub.name()).tagline(hub.tagline())
+                .memberCount(hub.memberCount()).badgeUrl(badgeUrl).accentColor(hub.accentColor())
+                .inviterName(inviterName(live)).kind(OrganizationKind.HUB).build();
+    }
+
+    private InvitePreview companyPreview(LiveInvite live, String communitySlug) {
+        var company = live.organization();
+        var communityName = Optional.ofNullable(communitySlug)
+                .flatMap(slug -> communities.nameOfActive(company.id(), slug)).orElse(null);
+        return InvitePreview.builder().id(company.id()).name(company.name()).inviterName(inviterName(live))
+                .kind(company.kind()).communityName(communityName).build();
+    }
+
+    /** Null once they have left, because the link then outlives their place in the Organization. */
+    private String inviterName(LiveInvite live) {
+        return userDirectory.byIds(live.organization().id(), List.of(live.invite().createdBy())).stream()
+                .filter(user -> user.status() == UserDirectory.MemberStatus.PRESENT).findFirst()
+                .map(UserDirectory.DirectoryUser::displayName).orElse(null);
     }
 
     private void requireOwnHub(String slug) {

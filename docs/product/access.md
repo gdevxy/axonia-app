@@ -200,7 +200,7 @@ are in*.
 
 ### Permission catalog
 
-Twenty-two open permissions, in the Cloud two more that its single sign-on module declares beside the code that checks them, and in a Self-hosted installation two more that its `installation` module declares, grouped by resource:
+Twenty-two open permissions, in the Cloud three more that its single sign-on and hub modules declare beside the code that checks them, and in a Self-hosted installation two more that its `installation` module declares, grouped by resource:
 
 | Group | Permissions | Notes |
 |---|---|---|
@@ -210,6 +210,7 @@ Twenty-two open permissions, in the Cloud two more that its single sign-on modul
 | **Members** | `member:read`, `member:write` | |
 | **Roles & access** | `role:read`, `role:assign`, `role:write` | |
 | **Single sign-on** | `sso:read`, `sso:write` | Cloud only, declared by the `broker` module. Gates SSO connection configuration; independently grantable from directory sync. |
+| **Invitations** | `invite:write` | Cloud only, declared by the `hub` module. Seeing, making and resetting the invite link of a company. Switching links on or off is the Owner's alone. Enterprise-only: in a hub the community's own policy says who invites. |
 | **Directory sync** | `scim:read`, `scim:write` | Gates SCIM provisioning token management; independently grantable from SSO. |
 | **Communities** | `community:create`, `health:read` | Starting a community is a granted capability, not something every member may do. Enterprise-only: a hub's one community is born with it, and another is refused. `health:read` opens the Health dashboard of every community in the Organization to its holder, member or not, so management can read how communities are doing without joining them. It grants no membership and no management power, and it deliberately does not open session feedback results, which stay with organizers, members the community has opened them to, and presenters. Enterprise-only. |
 | **Catalog** | `community_kind:read`, `community_kind:write`, `library_type:read`, `library_type:write`, `section_type:read`, `section_type:write`, `reaction:read`, `reaction:write` | The vocabularies an Organization curates. Reactions are the custom ones a community proposes and the Organization approves or retires. |
@@ -240,7 +241,7 @@ it was.
 
 | Role | Permissions | Notes |
 |---|---|---|
-| **Owner** | Every permission applicable to the Organization's kind | A Cloud enterprise Owner holds all twenty-four, a Self-hosted Owner the twenty-two open ones and the two of the mail server (including `organization:delete` and `ownership:transfer`); a hub Owner holds the fifteen hub-applicable ones and never the enterprise-only eleven. An installation founded before the mail server permissions existed receives them by a migration, and an Organization founded before `health:read` existed receives it on its Owner role by a migration, hubs and custom roles excepted. |
+| **Owner** | Every permission applicable to the Organization's kind | A Cloud enterprise Owner holds all twenty-five, a Self-hosted Owner the twenty-two open ones and the two of the mail server (including `organization:delete` and `ownership:transfer`); a hub Owner holds the fifteen hub-applicable ones and never the enterprise-only twelve. An installation founded before the mail server permissions existed receives them by a migration, and an Organization founded before `health:read` existed receives it on its Owner role by a migration, hubs and custom roles excepted. `invite:write` reached the Owner roles of existing companies the same way. |
 | **Member** | None | Enterprise: implicit baseline, no binding rows, shown as "Member (default)". Community Hubs: an explicit system role bound to each joiner - the binding is the membership record. |
 
 Only Owner and Member are seeded: there is no system Admin role, and an operations administrator without the two Owner-only permissions is a custom role an Owner authors.
@@ -254,6 +255,7 @@ still goes through the gated role administration above.
 
 An **enterprise Organization** is seeded the same way at birth.
 In the Self-hosted edition its Owner role binds at founding to a directory group named in the installation's configuration, because the identity provider is configured before the first start (ADR-0051); every start binds the configured group again if it is missing and never removes a binding.
+A company that a person opens binds its Owner role to that person ([[docs/adr/0072-anybody-can-open-a-company]]).
 Founding an enterprise Organization whole is recorded in [[docs/adr/0012-enterprise-organizations-are-provisioned]].
 
 ### Authorization

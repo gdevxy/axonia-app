@@ -24,12 +24,15 @@ const OIDC_BASE_SCOPE = "openid profile email";
 /** Where the chosen active Organization persists, so login + silent renew stay scoped to it. */
 const ACTIVE_ORG_STORAGE_KEY = "axonia.active-organization";
 
+/** Where the Organization used last on this device persists, for the sign-in after a sign-out. */
+const LAST_ORG_STORAGE_KEY = "axonia.last-organization";
+
 /**
  * A one-shot marker that the sole-Organization auto-enter already fired. It is never cleared by an
  * org-less sign-in: the auto-enter's own redirect is what establishes the session, so clearing it
  * there would let a token that comes back org-less (Keycloak granting the scope but emitting no
  * `org` claim) re-trigger the redirect forever. A new token that does name an organization is the
- * entry working, so that re-arms it (see {@link rearmAutoEnterOnOrganizationToken}).
+ * entry working, so that re-arms it (see {@link noticeOrganizationToken}).
  */
 const AUTO_ENTER_STORAGE_KEY = "axonia.auto-enter-attempted";
 
@@ -124,6 +127,48 @@ export function clearStoredActiveOrganizationId(): void {
   }
 }
 
+/** The Organization this device was in last, which outlives a sign-out. */
+export function lastOrganizationId(): string | undefined {
+  try {
+    return window.localStorage.getItem(LAST_ORG_STORAGE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberLastOrganization(orgId: string): void {
+  try {
+    window.localStorage.setItem(LAST_ORG_STORAGE_KEY, orgId);
+  } catch {
+    // A blocked localStorage only costs the return to it after a sign-out.
+  }
+}
+
+export function forgetLastOrganization(): void {
+  try {
+    window.localStorage.removeItem(LAST_ORG_STORAGE_KEY);
+  } catch {
+    // A blocked localStorage never had the value persisted in the first place.
+  }
+}
+
+/**
+ * Forgets the organization a token names, for when the backend no longer knows it, and says whether
+ * the next sign-in will ask for another. False when the token names none, as in the Self-hosted
+ * edition, and when this tab forgot the same one before: a sign-in that brings it back regardless
+ * would go round forever.
+ */
+export function forgetGoneOrganization(accessToken: string): boolean {
+  const gone = activeOrganizationId(accessToken);
+  if (gone === undefined) return false;
+  if (storedActiveOrganizationId() === gone) clearStoredActiveOrganizationId();
+  if (lastOrganizationId() === gone) forgetLastOrganization();
+  const forgotten = sessionFlag(`axonia.gone-organization:${gone}`);
+  if (forgotten.isSet() || !sessionFlagsPersist()) return false;
+  forgotten.set();
+  return true;
+}
+
 /** The OIDC scope for acting within no organization at all (the fresh-sign-in state). */
 export function organizationlessScope(): string {
   return OIDC_BASE_SCOPE;
@@ -174,21 +219,20 @@ function linkedEntryFlag(organizationId: string) {
 let lastSeenToken: string | undefined;
 
 /**
- * Re-arms the one-shot entry when a new token names an organization: the entry worked, so a later
+ * Remembers the organization a new token names as the one used last on this device, and re-arms
+ * the one-shot entry: the entry worked, so a later
  * org-less spell in the same tab (after leaving or deleting a hub) may enter again. Only a new
  * token counts. A guard claimed while still holding an organization's token, as a member choosing
  * another organization does before signing in org-less, must survive the renders before the tab
  * leaves.
  */
-export function rearmAutoEnterOnOrganizationToken(
-  accessToken: string | undefined,
-): void {
+export function noticeOrganizationToken(accessToken: string | undefined): void {
   if (accessToken === lastSeenToken) return;
   lastSeenToken = accessToken;
-  if (accessToken === undefined) return;
-  if (typeof decodeJwtPayload(accessToken)?.["org"] === "string") {
-    autoEnterFlag.clear();
-  }
+  const organizationId = activeOrganizationId(accessToken);
+  if (organizationId === undefined) return;
+  autoEnterFlag.clear();
+  rememberLastOrganization(organizationId);
 }
 
 /**

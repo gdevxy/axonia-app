@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.community.api.Memberships;
 import dev.axonia.departure.application.port.out.DepartureStore;
-import dev.axonia.organization.api.OrganizationRegistry;
 import lombok.RequiredArgsConstructor;
 
 /** Ends at the identity provider what has ended here. */
@@ -18,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 public class IdentityRemoval implements IdentityCatchUp {
 
     private final DepartureStore departures;
-    private final OrganizationRegistry organizations;
+    private final IdentityStep step;
     private final IdentityOrganizations identityOrganizations;
     private final Memberships memberships;
 
@@ -29,13 +28,13 @@ public class IdentityRemoval implements IdentityCatchUp {
         return departures.pendingAtIdentityProvider(organizationId);
     }
 
-    /** Holds the membership lock throughout, so that nobody who is let back in meanwhile is removed afterwards. */
+    /** Whoever is let back in meanwhile is added again after it, because that waits for its turn. */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void catchUp(String organizationId, String subject) {
 
-        organizations.lockMembership(organizationId);
-        if (departures.pendingAtIdentityProvider(organizationId).contains(subject)) {
+        if (step.begin(organizationId, subject).isPresent()
+                && departures.pendingAtIdentityProvider(organizationId).contains(subject)) {
             identityOrganizations.removeMember(organizationId, subject);
             departures.identityProviderTold(organizationId, subject);
         }
@@ -45,8 +44,8 @@ public class IdentityRemoval implements IdentityCatchUp {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void erased(String organizationId, String subject) {
 
-        organizations.lockMembership(organizationId);
-        if (memberships.communityIdsOf(organizationId, subject).isEmpty()) {
+        if (step.begin(organizationId, subject).isPresent()
+                && memberships.communityIdsOf(organizationId, subject).isEmpty()) {
             identityOrganizations.removeMember(organizationId, subject);
         }
     }

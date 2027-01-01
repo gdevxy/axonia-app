@@ -126,7 +126,7 @@ class MemberErasureIntegrationTest {
         var votesBefore = voteTotal(hubId);
         var attendanceBefore = attendanceTotal(hubId);
         var feedbackBefore = feedbackTotal(hubId);
-        when(memberships.membershipsFor(TARGET)).thenReturn(List.of(new OrganizationMembership(hubId, "Erasure Hub")));
+        when(memberships.membershipsFor(TARGET)).thenReturn(List.of(new OrganizationMembership(hubId)));
 
         // when
         accountErasure.erase(TARGET);
@@ -170,8 +170,8 @@ class MemberErasureIntegrationTest {
         var memberHubId = createHubAs(NEIGHBOUR);
         joinHubAs(TARGET, memberHubId);
         seedFullMember(memberHubId, TARGET, 1);
-        when(memberships.membershipsFor(TARGET)).thenReturn(List.of(new OrganizationMembership(ownedHubId, "Owned Hub"),
-                new OrganizationMembership(memberHubId, "Member Hub")));
+        when(memberships.membershipsFor(TARGET))
+                .thenReturn(List.of(new OrganizationMembership(ownedHubId), new OrganizationMembership(memberHubId)));
         SecurityContextHolder.clearContext();
 
         // when / then - the refusal names the right blocker, not just any ConflictException
@@ -209,7 +209,7 @@ class MemberErasureIntegrationTest {
         membershipService.changeRole(hubId, NEIGHBOUR, CommunityRole.MEMBER);
         assertThat(organizerCount(hubId)).isEqualTo(1);
 
-        when(memberships.membershipsFor(TARGET)).thenReturn(List.of(new OrganizationMembership(hubId, "Erasure Hub")));
+        when(memberships.membershipsFor(TARGET)).thenReturn(List.of(new OrganizationMembership(hubId)));
 
         // when - target, the sole organizer but not an Owner, erases their account
         accountErasure.erase(TARGET);

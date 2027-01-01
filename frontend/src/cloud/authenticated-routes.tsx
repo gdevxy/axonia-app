@@ -12,12 +12,13 @@ import { DiscoverPage } from "@/cloud/features/hubs/ui/DiscoverPage";
 import { MembershipsLoadFailed } from "@/cloud/features/hubs/ui/MembershipsLoadFailed";
 import { START_PARAM } from "@/cloud/features/hubs/ui/start-param";
 import { useCurrentOrganization } from "@/features/admin/api/use-current-organization";
+import { useDataRights } from "@/features/privacy/api/use-data-rights";
+import { stillLoading } from "@/lib/failed-to-load";
 
-// Discover is the org-less / hub lobby. An ENTERPRISE-scoped session has no place
-// there, so it is bounced to /communities - the exact dual of EnterpriseShellGate in
-// routes/app-routes.tsx, which keeps HUB sessions out of the enterprise shell. Org-less and
-// HUB-scoped sessions are admitted (an org-less sign-in lands here; a hub reaches it through
-// the switcher). Fails closed: an unknown kind keeps the caller out of the lobby.
+// Discover is the lobby outside every company. Org-less and HUB-scoped sessions are admitted (an
+// org-less sign-in lands here; a hub reaches it through the switcher). Inside a company it opens
+// for people who own their account; an account of the company is bounced to /communities. Fails
+// closed: an unknown kind, or unknown rights, keep the caller out of the lobby.
 //
 // Every fresh sign-in arrives org-less (login never guesses an Organization scope), so the
 // lobby is also where a caller with exactly one Organization is forwarded into it - the
@@ -36,11 +37,21 @@ function DiscoverGate() {
   if (isError) return <Navigate to="/communities" replace />;
   if (organization === undefined) return null;
   if (organization.kind === "HUB") return <Outlet />;
-  return <Navigate to="/communities" replace />;
+  return <OwnAccountGate />;
+}
+
+function OwnAccountGate() {
+  const rights = useDataRights();
+  if (stillLoading(rights)) return null;
+  return rights.data?.ownsAccount === true ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/communities" replace />
+  );
 }
 
 export const cloudAuthenticatedRoutes: RouteObject[] = [
-  { path: "/home", element: <Navigate to="/discover" replace /> },
+  { path: "/home", element: <Navigate to="/" replace /> },
   {
     element: <DiscoverGate />,
     children: [{ path: "/discover", element: <DiscoverPage /> }],

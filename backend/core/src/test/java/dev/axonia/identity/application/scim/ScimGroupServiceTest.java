@@ -7,9 +7,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -24,14 +29,17 @@ import dev.axonia.identity.application.port.out.DirectoryGroupMemberStore;
 import dev.axonia.identity.application.port.out.DirectoryGroupStore;
 import dev.axonia.identity.domain.DirectoryGroup;
 import dev.axonia.identity.domain.DirectoryGroupMember;
+import dev.axonia.organization.api.OrganizationRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -58,6 +66,9 @@ class ScimGroupServiceTest {
     @Mock
     DirectoryGroupClaims directoryGroupClaims;
 
+    @Mock
+    OrganizationRegistry organizations;
+
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private ScimGroupService sut;
@@ -70,7 +81,41 @@ class ScimGroupServiceTest {
     void buildService() {
 
         sut = new ScimGroupService(groupStore, memberStore, mapper, resolver,
-                new DirectoryGroupHold(directoryGroupClaims, clock));
+                new DirectoryGroupHold(directoryGroupClaims, clock), organizations);
+    }
+
+    private static Stream<Arguments> everyWrite() {
+
+        var acme = new ScimPrincipal("acme");
+        var group = ScimGroup.builder().displayName("Engineering").build();
+        return Stream.of(argumentSet("create", write(sut -> sut.create(acme, group))),
+                argumentSet("replace", write(sut -> sut.replace(acme, "group-1", group))),
+                argumentSet("patch", write(sut -> sut.patch(acme, "group-1", ScimPatchRequest.of(List.of())))),
+                argumentSet("delete", write(sut -> sut.delete(acme, "group-1"))));
+    }
+
+    private static Consumer<ScimGroupService> write(Consumer<ScimGroupService> write) {
+        return write;
+    }
+
+    @ParameterizedTest
+    @MethodSource("everyWrite")
+    void everyWriteLocksTheMembershipBeforeItReads(Consumer<ScimGroupService> write) {
+
+        // given
+        lenient().when(groupStore.findByOrganizationIdAndScimId("acme", "group-1")).thenReturn(
+                Optional.of(DirectoryGroup.builder().id(1L).organizationId("acme").scimId("group-1").build()));
+        lenient().when(groupStore.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(organizations.lockMembership("acme")).thenAnswer(_ -> {
+            verifyNoInteractions(groupStore, memberStore);
+            return null;
+        });
+
+        // when
+        write.accept(sut);
+
+        // then
+        verify(organizations).lockMembership("acme");
     }
 
     // --- create: confirmation ---

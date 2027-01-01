@@ -28,7 +28,7 @@ export function MarketingTopBar({
         <Wordmark />
         <nav aria-label="axonia" className="flex items-center gap-1 sm:gap-2">
           <a href="#ways" className={LINK}>
-            On own servers
+            For companies
           </a>
           <Button
             variant={showStart ? "ghost" : "outline"}

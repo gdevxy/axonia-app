@@ -52,8 +52,8 @@ public class KeycloakOrganizationMembershipAdapter implements OrganizationMember
     /**
      * Maps one Keycloak organization element to an {@link OrganizationMembership}. The axonia organization id is the KC
      * org {@code alias}, which is the identity Keycloak enforces uniqueness on and the one
-     * {@code KeycloakIdentityBrokerAdapter} matches and sets. {@code displayName} is the KC org {@code name}, which is
-     * free to differ.
+     * {@code KeycloakIdentityBrokerAdapter} matches and sets. The KC org {@code name} is no name for people to read, so
+     * it is not passed on.
      *
      * <p>
      * There is no {@code name} fallback: Keycloak persists an alias for every organization, defaulting it to the name
@@ -73,6 +73,6 @@ public class KeycloakOrganizationMembershipAdapter implements OrganizationMember
             throw new IllegalStateException("Keycloak returned an organization without an alias (name='"
                     + element.get("name") + "') - the alias is the axonia organization id and the RLS key");
         }
-        return new OrganizationMembership(alias, (String) element.get("name"));
+        return new OrganizationMembership(alias);
     }
 }

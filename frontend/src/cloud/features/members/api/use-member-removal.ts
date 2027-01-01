@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { companyKeys } from "@/cloud/features/companies/api/query-keys";
 import { hubKeys } from "@/cloud/features/hubs/api/query-keys";
 import { adminKeys } from "@/features/admin/api/query-keys";
 import { communityKeys } from "@/features/community/api/query-keys";
@@ -24,6 +25,7 @@ const FOLLOWS_MEMBERSHIP: ReadonlyArray<QueryKey> = [
   identityKeys.anyUsers,
   communityKeys.all,
   hubKeys.all,
+  companyKeys.all,
   mentoringKeys.all,
 ];
 

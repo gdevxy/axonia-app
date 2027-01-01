@@ -40,8 +40,7 @@ abstract class DirectoryTestSupport extends DepartureTestSupport {
         member(company, ALICE);
         managed(ALICE);
         connectDirectory();
-        when(membershipSource.membershipsFor(ALICE))
-                .thenReturn(List.of(new OrganizationMembership(company, "Northwind")));
+        when(membershipSource.membershipsFor(ALICE)).thenReturn(List.of(new OrganizationMembership(company)));
     }
 
     protected void connectDirectory() throws SQLException {

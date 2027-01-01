@@ -140,6 +140,63 @@ class CloudRlsIsolationTest {
     }
 
     @Test
+    @IsolationProbe("company_space")
+    void aCompanySpaceIsTenantIsolated() throws Exception {
+        try (var c = asApp(); var s = c.createStatement()) {
+            // given
+            s.execute("SET app.current_org = 'rls-company'");
+            s.execute("INSERT INTO organization (id, name, kind, created_at, updated_at)"
+                    + " VALUES ('rls-company','Northwind','ENTERPRISE', now(), now())");
+            s.execute("INSERT INTO company_space (organization_id, opened_by_person, invite_links, created_at,"
+                    + " updated_at) VALUES ('rls-company', true, false, now(), now())");
+            s.execute("SET app.current_org = 'acme'");
+
+            // when
+            int switched = s
+                    .executeUpdate("UPDATE company_space SET invite_links = true WHERE organization_id='rls-company'");
+
+            // then
+            assertThat(switched).isZero();
+            try (var rs = s.executeQuery("SELECT count(*) FROM company_space WHERE organization_id='rls-company'")) {
+                rs.next();
+                assertThat(rs.getInt(1)).isZero();
+            }
+            assertThatThrownBy(() -> s.execute("INSERT INTO company_space (organization_id, opened_by_person,"
+                    + " invite_links, created_at, updated_at) VALUES ('rls-company', true, true, now(), now())"))
+                    .hasMessageContaining("row-level security");
+        }
+    }
+
+    @Test
+    @IsolationProbe("identity_organization_removal")
+    void anIdentityOrganizationRemovalIsTenantIsolated() throws Exception {
+        try (var c = asApp(); var s = c.createStatement()) {
+            // given
+            s.execute("SET app.current_org = 'rls-removal'");
+            s.execute("INSERT INTO identity_organization_removal (organization_id, due_at)"
+                    + " VALUES ('rls-removal', now())");
+            s.execute("SET app.current_org = 'acme'");
+
+            // when
+            int taken = s
+                    .executeUpdate("DELETE FROM identity_organization_removal WHERE organization_id = 'rls-removal'");
+
+            // then
+            assertThat(taken).isZero();
+            assertThatThrownBy(() -> s.execute("INSERT INTO identity_organization_removal (organization_id, due_at)"
+                    + " VALUES ('rls-other', now())")).hasMessageContaining("row-level security");
+        }
+    }
+
+    @Test
+    void whoOwnsWhatIsNotReadableByTheApplicationRole() throws Exception {
+        try (var c = asApp(); var s = c.createStatement()) {
+            assertThatThrownBy(() -> s.executeQuery("SELECT subject FROM owned_space"))
+                    .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
     void publicHubIsVisibleWithNoTenantSet() throws Exception {
         try (var c = asApp(); var s = c.createStatement()) {
             // given - a public hub and a private hub, each with its card, inserted under their own org scope

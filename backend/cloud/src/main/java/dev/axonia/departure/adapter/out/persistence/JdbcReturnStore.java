@@ -42,7 +42,10 @@ class JdbcReturnStore implements ReturnStore {
     @Transactional
     public void settled(String organizationId, String subject) {
 
-        jdbc.update("DELETE FROM organization_return WHERE organization_id = :org AND subject = :subject",
-                Map.of("org", organizationId, "subject", subject));
+        jdbc.update("""
+                DELETE FROM organization_return WHERE organization_id = :org AND subject IN (
+                    SELECT subject FROM organization_return WHERE organization_id = :org AND subject = :subject
+                    FOR UPDATE SKIP LOCKED)
+                """, Map.of("org", organizationId, "subject", subject));
     }
 }

@@ -19,7 +19,7 @@ import dev.axonia.shared.api.personaldata.TableFootprint;
  *
  * <p>
  * {@code hub_card} describes the hub itself, as the public directory shows it, and nobody's personal data: its member
- * count is a tally, not a list.
+ * count is a tally, not a list. {@code company_space} says how a company came into being, and not who opened it.
  */
 @Component
 public class HubPersonalDataFootprint implements PersonalDataFootprint {
@@ -40,6 +40,10 @@ public class HubPersonalDataFootprint implements PersonalDataFootprint {
                         .personal(List.of())
                         .notPersonal(Set.of("organization_id", "visibility", "tagline", "member_count", "badge_key",
                                 "accent_color", "public_address", "created_at", "updated_at"))
+                        .build(),
+                TableFootprint.builder().table("company_space").category(DataCategory.ACCESS_AND_SECURITY)
+                        .personal(List.of()).notPersonal(Set.of("organization_id", "opened_by_person", "invite_links",
+                                "created_at", "updated_at"))
                         .build());
     }
 }

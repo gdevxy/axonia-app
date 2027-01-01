@@ -33,7 +33,7 @@ It is decoration, and it says nothing about what the person did, holds or may do
 - **A ring is kept until its wearer changes it.** Nothing expires it.
 - **Everybody may see a ring, and only its wearer may change it.**
 - **A ring never stands between a reader and a name.** It is hidden from assistive technology, and when rings cannot be loaded the avatars show without them.
-- **A ring is personal data.** It is part of its wearer's own export and goes when their account is erased.
+- **A ring is personal data.** It is part of its wearer's own export and goes when their account is erased. That includes an account that goes with a deleted company.
 
 ## Boundaries
 

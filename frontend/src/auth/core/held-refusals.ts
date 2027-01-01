@@ -10,8 +10,14 @@ import type { AuthContextProps } from "./session";
  */
 export interface RefusalSeam {
   setUnauthorizedHandler: (
-    handler: ((sentToken: string | undefined) => void) | undefined,
+    handler:
+      ((sentToken: string | undefined, code?: string) => void) | undefined,
   ) => void;
+  /**
+   * Forgets what the app asked for at the last sign-in when that is what the server refused, and
+   * says whether it did: the next sign-in then asks for something else. Never twice for the same.
+   */
+  forgetRefused: (sentToken: string, code: string | undefined) => boolean;
   isRefusal: (error: unknown) => boolean;
 }
 
@@ -44,6 +50,8 @@ interface HeldRefusals {
  * A 401 for the token a sign-in brought back moments ago is the server refusing the session, as
  * when it is configured for another audience or issuer. Another sign-in would come straight back
  * with another token it refuses, round and round, so the token is kept and the refusal reported.
+ * Unless what was refused is something the app asked for and can do without: once forgotten, the
+ * next sign-in differs, so the token is dropped as for any older session.
  * A request that carried no token was refused nothing a sign-in brought back, so it never counts.
  */
 export function useHeldRefusals(
@@ -65,13 +73,15 @@ export function useHeldRefusals(
   // Asks the session rather than reading `holding`: a renewal that began after the last render
   // holds a 401 that lands before the next one.
   useEffect(() => {
-    seam.setUnauthorizedHandler((sentToken) => {
+    seam.setUnauthorizedHandler((sentToken, code) => {
       if (sentToken !== currentAccessToken()) {
         setStaleRefusals((count) => count + 1);
       } else if (holdsRefusals()) {
         setHeld(true);
         reloadOnRecovery.current = true;
-      } else if (sentToken !== undefined && signedInMomentsAgo()) {
+      } else if (sentToken === undefined) {
+        void removeUser();
+      } else if (!seam.forgetRefused(sentToken, code) && signedInMomentsAgo()) {
         setRefusedAfterSignIn(true);
       } else {
         void removeUser();

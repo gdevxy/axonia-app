@@ -100,17 +100,14 @@ describe("useAcceptInvite", () => {
     // given
     gateway.acceptInvite.mockResolvedValue({
       id: "rust-hub",
-      address: "rust-hub",
-      name: "Rust Hub",
-      visibility: "PRIVATE" as const,
-      tagline: null,
-      memberCount: 2,
+      kind: "HUB",
+      communitySlug: null,
     });
     const { wrapper } = makeWrapper();
 
     // when
     const { result } = renderHook(() => useAcceptInvite(), { wrapper });
-    result.current.mutate("aB3xK9pQ2fZ");
+    result.current.mutate({ code: "aB3xK9pQ2fZ", community: undefined });
 
     // then
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

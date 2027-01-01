@@ -2402,9 +2402,9 @@ class KeycloakIdentityBrokerAdapterTest {
         server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
         server.expect(requestTo(ORG_CREATE_URL)).andExpect(method(HttpMethod.POST))
-                .andExpect(jsonPath("$.alias").value("default")).andExpect(jsonPath("$.name").value("default"))
-                .andRespond(withStatus(HttpStatus.CREATED).header("Location",
-                        BASE_URL + "/admin/realms/" + REALM + "/organizations/org-1"));
+                .andExpect(jsonPath("$.alias").value("default"))
+                .andExpect(jsonPath("$.name").value("organization:default")).andRespond(withStatus(HttpStatus.CREATED)
+                        .header("Location", BASE_URL + "/admin/realms/" + REALM + "/organizations/org-1"));
         server.expect(requestTo(IDP_BASE_URL)).andExpect(method(HttpMethod.POST))
                 .andRespond(withStatus(HttpStatus.CREATED));
         server.expect(requestTo(MAPPERS_URL)).andExpect(method(HttpMethod.GET))
