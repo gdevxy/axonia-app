@@ -18,6 +18,7 @@ interface HeroProps {
 }
 
 function Hero({ name, hue, badgeUrl, memberCount }: Readonly<HeroProps>) {
+  const { OrganizationNaming } = useEdition();
   return (
     <div className="flex items-center gap-5">
       <Avatar
@@ -27,9 +28,12 @@ function Hero({ name, hue, badgeUrl, memberCount }: Readonly<HeroProps>) {
         className="size-16 text-lg"
       />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="font-display text-foreground truncate text-2xl font-semibold tracking-tight">
-          {name}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="font-display text-foreground truncate text-2xl font-semibold tracking-tight">
+            {name}
+          </p>
+          {OrganizationNaming !== null && <OrganizationNaming />}
+        </div>
         {memberCount !== undefined && (
           <p className="text-muted-foreground truncate">
             {plural(memberCount, "member")}

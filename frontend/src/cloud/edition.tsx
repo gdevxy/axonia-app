@@ -7,6 +7,7 @@ import { CompanyWaysOut } from "@/cloud/features/companies/ui/CompanyWaysOut";
 import { ConversionNotice } from "@/cloud/features/companies/ui/ConversionNotice";
 import { InviteBar } from "@/cloud/features/companies/ui/InviteBar";
 import { OwnerDecisions } from "@/cloud/features/companies/ui/OwnerDecisions";
+import { RenameCompany } from "@/cloud/features/companies/ui/RenameCompany";
 import { DeleteHubDialog } from "@/cloud/features/hubs/ui/DeleteHubDialog";
 import { InviteDialog } from "@/cloud/features/hubs/ui/InviteDialog";
 import { InviteOffer } from "@/cloud/features/hubs/ui/InviteOffer";
@@ -37,6 +38,7 @@ export const cloudEdition: Edition = {
   CommunityInvite: { Offer: InviteOffer, Dialog: InviteDialog },
   CommunityDeletion: DeleteHubDialog,
   MemberRemoval,
+  OrganizationNaming: RenameCompany,
   OrganizationControls: OwnerDecisions,
   OrganizationSettingsGate: CompanyLoginGate,
   OrganizationDeparture: CompanyWaysOut,

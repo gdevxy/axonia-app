@@ -4,6 +4,7 @@ import type { InviteLink } from "./invite-link";
 export interface CompaniesGateway {
   open(input: OpenCompanyInput): Promise<OpenedCompany>;
   current(): Promise<Company>;
+  rename(name: string): Promise<void>;
   switchInviteLinks(enabled: boolean): Promise<void>;
   inviteLink(): Promise<InviteLink | null>;
   /** The current link, made when there is none. */

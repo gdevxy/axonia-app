@@ -54,6 +54,7 @@ describe("the open core's slots", () => {
       CommunityDeletion: openSlots.CommunityDeletion,
       MemberRemoval: openSlots.MemberRemoval,
       CommunitiesOpening: openSlots.CommunitiesOpening,
+      OrganizationNaming: openSlots.OrganizationNaming,
       OrganizationControls: openSlots.OrganizationControls,
       OrganizationDeparture: openSlots.OrganizationDeparture,
       OrganizationNotice: openSlots.OrganizationNotice,
@@ -76,6 +77,7 @@ describe("the open core's slots", () => {
       CommunityDeletion: null,
       MemberRemoval: null,
       CommunitiesOpening: null,
+      OrganizationNaming: null,
       OrganizationControls: null,
       OrganizationDeparture: null,
       OrganizationNotice: null,
@@ -107,11 +109,12 @@ describe("the open core's slots", () => {
     ).toEqual([]);
   });
 
-  it("Self-hosted offers no invite and no switch, and withholds no settings", () => {
+  it("Self-hosted offers no invite, no renaming and no switch, and withholds no settings", () => {
     // when
     const {
       CommunityInvite,
       CommunitiesOpening,
+      OrganizationNaming,
       OrganizationControls,
       OrganizationSettingsGate,
     } = selfHostedEdition;
@@ -119,6 +122,7 @@ describe("the open core's slots", () => {
     // then
     expect(CommunityInvite).toBeNull();
     expect(CommunitiesOpening).toBeNull();
+    expect(OrganizationNaming).toBeNull();
     expect(OrganizationControls).toBeNull();
     expect(OrganizationSettingsGate).toBe(openSlots.OrganizationSettingsGate);
   });

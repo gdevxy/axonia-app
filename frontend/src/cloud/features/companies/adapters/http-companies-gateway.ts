@@ -25,6 +25,13 @@ export const httpCompaniesGateway: CompaniesGateway = {
     return companySchema.parse(await apiFetch<unknown>(CURRENT));
   },
 
+  async rename(name) {
+    await apiFetchVoid(`${CURRENT}/name`, {
+      method: "PUT",
+      body: JSON.stringify({ name }),
+    });
+  },
+
   async switchInviteLinks(enabled) {
     await apiFetchVoid(`${CURRENT}/invite-links`, {
       method: "PUT",

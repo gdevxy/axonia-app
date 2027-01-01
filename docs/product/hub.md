@@ -184,6 +184,8 @@ create" model) and the foundation the marketing landing page's call to action st
   The community keeps its name, its address inside the product, its sessions and its library.
   Its public card, its public address and every invite link are gone, and new links are on as in any company.
   The Owner holds every permission of a company from then on, and everybody else who stays is told once.
+- **Rename a company.** An Owner changes its name on the organization page, in a provisioned company as well.
+  Everything else stays, its invite link included, which shows the new name from then on.
 - **Delete a company.** An Owner deletes the company they opened by typing its name, once its company login is removed.
   All it holds goes. Its members keep their accounts, their rings and everything elsewhere.
 - **Leave, and be gone entirely.** A member leaves from the community page; that single act
@@ -267,6 +269,8 @@ create" model) and the foundation the marketing landing page's call to action st
   A removal that comes second removes from the company.
   Leaving the community that comes second leaves the community alone, as in any company.
 - **The company's name is its own.** Renaming the community changes the community, also when both happen at once.
+  Renaming the company leaves its communities and its company login as they are.
+  The identity provider is told afterwards, and a failure there undoes nothing.
 - **A converted community counts as opened by a person.** Its Owner can delete the company, and owns as many spaces as before.
 - **An old link and an old public address answer like ones that never existed.**
 - **The identity provider follows a conversion.** It is told the name and who is out once everything is saved.

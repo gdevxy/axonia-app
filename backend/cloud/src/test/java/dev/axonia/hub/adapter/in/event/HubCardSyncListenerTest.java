@@ -76,18 +76,17 @@ class HubCardSyncListenerTest {
     void aHubThatBecameACompanyMeanwhileHasItsOwnNamePassedOnAfterTheEdit() {
 
         // given
-        when(organizationService.organization("rust-hub")).thenReturn(Optional.of(hub()),
-                Optional.of(hub().toBuilder().name("Northwind").kind(OrganizationKind.ENTERPRISE).build()));
+        when(organizationService.organization("rust-hub")).thenReturn(Optional.of(hub()));
 
         // when
         sut.on(new CommunityDetailsChanged("rust-hub", 1L, "Rustaceans", "systems talk"));
 
         // then
-        var overtaken = new CompanyNameOvertaken("rust-hub", "Northwind");
+        var overtaken = new CompanyNameOvertaken("rust-hub");
         verify(events).publishEvent(overtaken);
         verifyNoInteractions(companyName);
         sut.on(overtaken);
-        verify(companyName).tell("rust-hub", "Northwind");
+        verify(companyName).tell("rust-hub");
     }
 
     @Test

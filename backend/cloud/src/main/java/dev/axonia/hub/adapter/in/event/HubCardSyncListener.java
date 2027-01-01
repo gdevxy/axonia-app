@@ -49,9 +49,7 @@ class HubCardSyncListener {
         }
         identityOrganizations.renameHubOrganization(event.organizationId(), event.name());
         if (!hubRegistry.updateCard(event.organizationId(), event.name(), tagline(event.description()))) {
-            organizationService.organization(event.organizationId())
-                    .map(company -> new CompanyNameOvertaken(company.id(), company.name()))
-                    .ifPresent(events::publishEvent);
+            events.publishEvent(new CompanyNameOvertaken(event.organizationId()));
         }
     }
 
@@ -59,7 +57,7 @@ class HubCardSyncListener {
     @TransactionalEventListener
     void on(CompanyNameOvertaken event) {
 
-        companyName.tell(event.organizationId(), event.companyName());
+        companyName.tell(event.organizationId());
     }
 
     /** The card tagline is a preview of the community's description, cut to the card's column limit. */

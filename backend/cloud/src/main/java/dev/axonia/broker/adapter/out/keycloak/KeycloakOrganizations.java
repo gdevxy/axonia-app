@@ -196,21 +196,31 @@ class KeycloakOrganizations {
     }
 
     private void rewriteDomains(String orgId, UnaryOperator<List<OrganizationDomain>> rewrite) {
-        var current = restClient.get().uri("/admin/realms/{realm}/organizations/{orgId}", props.realm(), orgId)
-                .retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() {
-                });
-        if (current == null) {
-            throw new RestClientException("GET organization " + orgId + " returned no body");
-        }
+        var current = wholeOf(restClient, props.realm(), orgId);
         var held = OrganizationDomain.of(current);
         var desired = rewrite.apply(held);
         if (Set.copyOf(desired).equals(Set.copyOf(held))) {
             return;
         }
-        var updated = new LinkedHashMap<>(current);
-        updated.put("domains", desired);
-        restClient.put().uri("/admin/realms/{realm}/organizations/{orgId}", props.realm(), orgId)
-                .contentType(MediaType.APPLICATION_JSON).body(updated).retrieve().toBodilessEntity();
+        current.put("domains", desired);
+        replace(restClient, props.realm(), orgId, current);
+    }
+
+    /** Everything Keycloak holds about an Organization. A search answers with the basic fields only. */
+    static Map<String, Object> wholeOf(RestClient restClient, String realm, String orgId) {
+        var whole = restClient.get().uri("/admin/realms/{realm}/organizations/{orgId}", realm, orgId).retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {
+                });
+        if (whole == null) {
+            throw new RestClientException("GET organization " + orgId + " returned no body");
+        }
+        return new LinkedHashMap<>(whole);
+    }
+
+    /** Keycloak drops what {@code whole} leaves out, so it starts from {@link #wholeOf}. */
+    static void replace(RestClient restClient, String realm, String orgId, Map<String, Object> whole) {
+        restClient.put().uri("/admin/realms/{realm}/organizations/{orgId}", realm, orgId)
+                .contentType(MediaType.APPLICATION_JSON).body(whole).retrieve().toBodilessEntity();
     }
 
     /**

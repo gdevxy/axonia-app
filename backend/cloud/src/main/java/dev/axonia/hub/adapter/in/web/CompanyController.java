@@ -16,11 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import dev.axonia.hub.application.CompanyDeletion;
 import dev.axonia.hub.application.CompanyInvites;
+import dev.axonia.hub.application.CompanyRenaming;
 import dev.axonia.hub.application.CompanyService;
 import dev.axonia.hub.application.CompanyState;
 import dev.axonia.hub.application.InviteLink;
 import dev.axonia.hub.application.OpenCompanyRequest;
 import dev.axonia.hub.application.OpenedCompany;
+import dev.axonia.hub.application.RenameCompanyRequest;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -35,6 +37,7 @@ public class CompanyController {
     private final CompanyService companies;
     private final CompanyInvites invites;
     private final CompanyDeletion deletion;
+    private final CompanyRenaming renaming;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -45,6 +48,12 @@ public class CompanyController {
     @GetMapping("/current")
     CompanyState current() {
         return companies.current();
+    }
+
+    @PutMapping("/current/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rename(@Valid @RequestBody RenameCompanyRequest request) {
+        renaming.rename(request);
     }
 
     @PutMapping("/current/invite-links")

@@ -257,8 +257,12 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(ORG_SEARCH_URL)).andExpect(method(HttpMethod.GET)).andRespond(withSuccess(
                 "[{\"id\":\"kc-1\",\"name\":\"Rust Hub\",\"alias\":\"rust-hub\"}]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_CREATE_URL + "/kc-1")).andExpect(method(HttpMethod.GET)).andRespond(withSuccess("""
+                {"id":"kc-1","name":"Rust Hub","alias":"rust-hub","attributes":{"tier":["gold"]}}""",
+                MediaType.APPLICATION_JSON));
 
         server.expect(requestTo(ORG_CREATE_URL + "/kc-1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(jsonPath("$.attributes.tier[0]").value("gold"))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.name").value("organization:rust-hub"))
                 .andExpect(jsonPath("$.description").value("Rustaceans"))

@@ -39,6 +39,7 @@ import org.testcontainers.containers.GenericContainer;
 
 import dev.axonia.SharedKeycloak;
 import dev.axonia.access.api.AuthorizationGate;
+import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.broker.application.CreateSsoConnectionRequest;
 import dev.axonia.broker.application.EmailDomainClaims;
 import dev.axonia.broker.application.EmailDomainRelease;
@@ -123,6 +124,9 @@ public class MultiDomainRoutingIntegrationTest {
 
     @Autowired
     private EmailDomainRelease release;
+
+    @Autowired
+    private IdentityOrganizations identityOrganizations;
 
     @Autowired
     private PlatformTransactionManager transactions;
@@ -210,6 +214,30 @@ public class MultiDomainRoutingIntegrationTest {
         assertThat(land("erin@" + first)).as("the first connection stopped routing when the second was added")
                 .isEqualTo(IDP_ONE);
         assertThat(land("sam@" + second)).isEqualTo(IDP_TWO);
+    }
+
+    @Test
+    void renamingTheCompanyLeavesItsLoginAsItIs() throws Exception {
+
+        createConnection("Acme SAML", IDP_ONE, List.of(first, second));
+        var before = organizationAtKeycloak();
+
+        identityOrganizations.renameHubOrganization(organizationId, "Southwind");
+
+        var after = organizationAtKeycloak();
+        assertThat(after.get("description").asString()).isEqualTo("Southwind");
+        assertThat(after.get("domains")).isEqualTo(before.get("domains"));
+        assertThat(after.get("attributes")).isEqualTo(before.get("attributes"));
+        assertThat(land("erin@" + first)).isEqualTo(IDP_ONE);
+        assertThat(land("sam@" + second)).isEqualTo(IDP_ONE);
+    }
+
+    private JsonNode organizationAtKeycloak() {
+
+        var organizations = "/admin/realms/" + REALM + "/organizations";
+        var id = keycloak.get().uri(organizations + "?q=alias:" + organizationId).retrieve().body(JsonNode.class).get(0)
+                .get("id").asString();
+        return keycloak.get().uri(organizations + "/" + id).retrieve().body(JsonNode.class);
     }
 
     /**

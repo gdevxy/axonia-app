@@ -25,6 +25,7 @@ export const openSlots: EditionSlots = {
   CommunityDeletion: null,
   MemberRemoval: null,
   CommunitiesOpening: null,
+  OrganizationNaming: null,
   OrganizationControls: null,
   OrganizationSettingsGate: PassThrough,
   OrganizationDeparture: null,

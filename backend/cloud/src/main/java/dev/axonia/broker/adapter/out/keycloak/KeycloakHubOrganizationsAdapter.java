@@ -1,6 +1,5 @@
 package dev.axonia.broker.adapter.out.keycloak;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,13 +46,12 @@ class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
 
     @Override
     public void renameHubOrganization(String alias, String displayName) {
-        var organization = findByAlias(alias).orElseThrow(
+        var id = (String) findByAlias(alias).map(org -> org.get("id")).orElseThrow(
                 () -> new IllegalStateException("No Keycloak organization with alias '" + alias + "' to rename"));
-        var body = new HashMap<>(organization);
+        var body = KeycloakOrganizations.wholeOf(restClient, props.realm(), id);
         body.put("name", KeycloakOrganizations.nameOf(alias));
         body.put("description", displayName);
-        restClient.put().uri("/admin/realms/{realm}/organizations/{orgId}", props.realm(), organization.get("id"))
-                .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
+        KeycloakOrganizations.replace(restClient, props.realm(), id, body);
     }
 
     /** Exact alias lookup; see {@link KeycloakOrganizations#findByAlias} for why {@code ?search=} cannot be used. */

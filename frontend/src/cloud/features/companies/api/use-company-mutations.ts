@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { enterOrganization } from "@/auth/enter-organization";
 import { exitOrganization } from "@/auth/exit-organization";
 import { useAuth } from "@/auth/session";
+import { adminKeys } from "@/features/admin/api/query-keys";
 
 import { httpCompaniesGateway } from "../adapters/http-companies-gateway";
 import type { OpenCompanyInput } from "../domain/company";
@@ -16,6 +17,20 @@ export function useOpenCompany() {
   return useMutation({
     mutationFn: (input: OpenCompanyInput) => gateway.open(input),
     onSuccess: ({ id }) => enterOrganization(auth, id),
+  });
+}
+
+/** Done once the new name has been read, so nothing shows the former one again. */
+export function useRenameCompany() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => gateway.rename(name),
+    onSuccess: () =>
+      Promise.all(
+        [adminKeys.currentOrganization(), adminKeys.myOrganizations()].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

@@ -58,6 +58,8 @@ export type Edition = {
   MemberRemoval: ComponentType<MemberRemovalProps> | null;
   /** The first thing on the communities page, above the front. It gates itself. */
   CommunitiesOpening: ComponentType | null;
+  /** Renames the organization, beside its name on the tenant page. It gates itself. */
+  OrganizationNaming: ComponentType | null;
   /** What an edition lets an Owner decide on the tenant page. It gates itself. */
   OrganizationControls: ComponentType | null;
   /** Wraps the organization settings, and may withhold sections through `WithheldSections`. */

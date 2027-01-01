@@ -48,7 +48,7 @@ public class CommunityConversion {
         var converted = transaction.convert(Conversion.builder().community(id).name(request.companyName().strip())
                 .caller(caller).seen(request.seen()).removed(request.removed())
                 .knownToIdentityProvider(knownToIdentityProvider(id)).build());
-        nameAtIdentityProvider.tell(id, converted.company().name());
+        nameAtIdentityProvider.tell(id);
         identityMembership.passOn(id, converted.out());
         return converted.company();
     }

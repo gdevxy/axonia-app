@@ -45,6 +45,9 @@ class RenamingAgainstDeletionTest extends ConversionTestSupport {
     private CompanyDeletion companyDeletion;
 
     @Autowired
+    private CompanyRenaming companyRenaming;
+
+    @Autowired
     private CommunityKindService kinds;
 
     @Autowired
@@ -108,6 +111,24 @@ class RenamingAgainstDeletionTest extends ConversionTestSupport {
         // then
         assertThat(deleting.join()).isCompletedWithValue(null);
         assertThat(rowsPerTable(id)).isEmpty();
+    }
+
+    @Test
+    void aNewCompanyNameThatWaitsForTheDeletionFindsNoCompany() throws SQLException {
+
+        // given
+        var id = openedCompany();
+        var late = whenTheLockIsFirstTaken(id, OLIVIA,
+                () -> companyRenaming.rename(new RenameCompanyRequest("Southwind")));
+
+        // when
+        companyDeletion.delete(id, NORTHWIND);
+        settled(late.join());
+
+        // then
+        assertThat(failureOf(late.join())).isInstanceOf(NotFoundException.class).hasMessage("Company not found");
+        assertThat(rowsPerTable(id)).isEmpty();
+        verify(identityOrganizations, never()).renameHubOrganization(any(), any());
     }
 
     /** It was asked for while the company was a community. */

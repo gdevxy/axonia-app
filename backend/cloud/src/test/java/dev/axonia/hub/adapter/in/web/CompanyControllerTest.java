@@ -14,11 +14,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import dev.axonia.ControllerTestSupport;
 import dev.axonia.hub.application.CompanyDeletion;
 import dev.axonia.hub.application.CompanyInvites;
+import dev.axonia.hub.application.CompanyRenaming;
 import dev.axonia.hub.application.CompanyService;
 import dev.axonia.hub.application.CompanyState;
 import dev.axonia.hub.application.InviteLink;
 import dev.axonia.hub.application.OpenCompanyRequest;
 import dev.axonia.hub.application.OpenedCompany;
+import dev.axonia.hub.application.RenameCompanyRequest;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ValidationException;
 
@@ -44,6 +46,9 @@ class CompanyControllerTest extends ControllerTestSupport {
 
     @MockitoBean
     private CompanyDeletion deletion;
+
+    @MockitoBean
+    private CompanyRenaming renaming;
 
     @Test
     void openingAnswersTheCompanyAndItsFirstCommunity() {
@@ -115,6 +120,32 @@ class CompanyControllerTest extends ControllerTestSupport {
         actual.assertThat().hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"openedByPerson":true,"inviteLinks":true,"companyLogin":true,"loginConnected":false}
                 """);
+    }
+
+    @Test
+    void theNameIsChanged() {
+
+        // when
+        var actual = mvc.put().uri("/axonia/companies/current/name").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Southwind\"}");
+
+        // then
+        actual.assertThat().hasStatus(HttpStatus.NO_CONTENT);
+        verify(renaming).rename(new RenameCompanyRequest("Southwind"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ",
+            "a name of more than eighty characters, which is longer than any company may have here"})
+    void aNameThatIsNoneIsRefused(String name) {
+
+        // when
+        var actual = mvc.put().uri("/axonia/companies/current/name").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"%s\"}".formatted(name));
+
+        // then
+        actual.assertThat().hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(renaming);
     }
 
     @Test

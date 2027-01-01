@@ -116,7 +116,7 @@ Confluent.
   **rejected outright**, never a reason to conjure one: a stale session scoped to a deleted
   hub, or a realm and database that have drifted apart, fails loudly rather than resurrecting
   or silently tolerating a phantom Organization. Who may act within one is the role bindings of [[docs/product/access]].
-  Opening, converting and deleting are owned by [[docs/product/hub]], for communities and for companies that a person opened, and deletion removes the registry entry with everything else.
+  Opening, converting, renaming and deleting are owned by [[docs/product/hub]], for communities and for companies that a person opened, and deletion removes the registry entry with everything else.
   A provisioned company has no in-app surface to delete it.
 - **Remove somebody, and let them back in.** An Owner removes a person from the users list, or in a community hub from its member list.
   Their access ends with their next request, whatever credential it carries: roles, community memberships and the profile end in one act, and what they contributed stays.
