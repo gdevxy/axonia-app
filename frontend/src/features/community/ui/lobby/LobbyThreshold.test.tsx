@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useJoin } from "@/features/community/api/use-membership";
 import type { LobbyItem } from "@/features/community/domain/lobby";
@@ -44,6 +44,8 @@ function dialog(name = "Backend Guild") {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-16T12:00:00Z"));
   vi.mocked(useUsers).mockImplementation(
     (ids: string[]) =>
       ({
@@ -55,6 +57,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   user = userEvent.setup({ delay: null });
   mockJoin();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("LobbyThreshold", () => {

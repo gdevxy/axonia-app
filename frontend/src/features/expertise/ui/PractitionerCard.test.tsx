@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Practitioner } from "@/features/expertise/domain/expertise";
 import { PractitionerCard } from "@/features/expertise/ui/PractitionerCard";
@@ -9,7 +9,13 @@ import { PractitionerCard } from "@/features/expertise/ui/PractitionerCard";
 let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-16T12:00:00Z"));
   user = userEvent.setup({ delay: null });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const base: Practitioner = {

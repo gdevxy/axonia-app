@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSettledActionItems } from "@/features/events/api/use-action-items";
 import { usePastTopics } from "@/features/events/api/use-topics";
@@ -23,6 +23,8 @@ const mockUsePastTopics = vi.mocked(usePastTopics);
 const mockUseSettled = vi.mocked(useSettledActionItems);
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-16T12:00:00Z"));
   vi.clearAllMocks();
   mockUseSettled.mockReturnValue({
     items: [],
@@ -30,6 +32,10 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function pastTopic(id: number, title: string) {
