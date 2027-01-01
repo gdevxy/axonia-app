@@ -422,6 +422,7 @@ class RoleBindingServiceTest {
         // when / then
         assertThat(sut.isLastOwner("default", "u-owner")).isTrue();
         assertThat(sut.isLastOwner("default", "u-member")).isFalse();
+        assertThat(sut.ownersOf("default")).containsExactly("u-owner");
     }
 
     /**

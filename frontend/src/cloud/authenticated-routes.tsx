@@ -7,6 +7,7 @@ import {
 
 import { SigningIn } from "@/auth/SigningIn";
 import { useIsOrgless } from "@/auth/use-is-orgless";
+import { ConvertPage } from "@/cloud/features/companies/ui/ConvertPage";
 import { useAutoEnterOrganization } from "@/cloud/features/hubs/ui/auto-enter-organization";
 import { DiscoverPage } from "@/cloud/features/hubs/ui/DiscoverPage";
 import { MembershipsLoadFailed } from "@/cloud/features/hubs/ui/MembershipsLoadFailed";
@@ -56,4 +57,5 @@ export const cloudAuthenticatedRoutes: RouteObject[] = [
     element: <DiscoverGate />,
     children: [{ path: "/discover", element: <DiscoverPage /> }],
   },
+  { path: "/communities/:slug/company-space", element: <ConvertPage /> },
 ];

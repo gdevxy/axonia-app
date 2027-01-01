@@ -40,6 +40,7 @@ export default defineConfig({
             companyLogin: true,
             loginConnected: true,
           },
+          "/axonia/companies/current/notice": { notice: null },
         },
       },
     },

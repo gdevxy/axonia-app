@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -221,7 +222,9 @@ class CommunityKindServiceTest {
         sut.delete(1L, 2L);
 
         // then
-        verify(communityStore).reassignKind("default", 1L, 2L);
+        var inOrder = inOrder(communityStore);
+        inOrder.verify(communityStore).hold("default");
+        inOrder.verify(communityStore).reassignKind("default", 1L, 2L);
         verify(communityKindStore).delete(kind);
     }
 

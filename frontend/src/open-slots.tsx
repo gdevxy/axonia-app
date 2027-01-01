@@ -28,6 +28,7 @@ export const openSlots: EditionSlots = {
   OrganizationControls: null,
   OrganizationSettingsGate: PassThrough,
   OrganizationDeparture: null,
+  OrganizationNotice: null,
   CommunitiesClosing: null,
   PrivacyNotice: null,
   notificationsCard: null,

@@ -16,6 +16,13 @@ interface HubCardRepository extends CrudRepository<HubCardEntity, String> {
     @Query("UPDATE hub_card SET member_count = member_count + 1, updated_at = :updatedAt WHERE organization_id = :id")
     void incrementMemberCount(@Param("id") String id, @Param("updatedAt") Instant updatedAt);
 
+    /** Same by-hand {@code updated_at} stamp as {@link #incrementMemberCount}. */
+    @Modifying
+    @Query("UPDATE hub_card SET badge_key = :badgeKey, accent_color = :accentColor, updated_at = :updatedAt "
+            + "WHERE organization_id = :id")
+    void updateLook(@Param("id") String id, @Param("badgeKey") String badgeKey,
+            @Param("accentColor") String accentColor, @Param("updatedAt") Instant updatedAt);
+
     /** Floored at zero; same by-hand {@code updated_at} stamp as {@link #incrementMemberCount}. */
     @Modifying
     @Query("UPDATE hub_card SET member_count = GREATEST(member_count - 1, 0), updated_at = :updatedAt "

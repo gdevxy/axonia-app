@@ -3,6 +3,7 @@ package dev.axonia.community.domain;
 import java.time.Instant;
 
 import dev.axonia.community.api.CommunityRole;
+import dev.axonia.community.api.Membership;
 import lombok.Builder;
 import lombok.Value;
 
@@ -21,4 +22,10 @@ public class MembershipRecord {
     Instant createdAt;
     Instant updatedAt;
     Long version;
+
+    public Membership toMembership() {
+
+        return Membership.builder().id(id).communityId(communityId).userId(userId).role(role).joinedAt(createdAt)
+                .updatedAt(updatedAt).build();
+    }
 }

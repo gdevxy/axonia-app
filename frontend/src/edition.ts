@@ -58,12 +58,15 @@ export type Edition = {
   MemberRemoval: ComponentType<MemberRemovalProps> | null;
   /** The first thing on the communities page, above the front. It gates itself. */
   CommunitiesOpening: ComponentType | null;
-  /** What an edition lets an Owner switch on the tenant page. It gates itself. */
+  /** What an edition lets an Owner decide on the tenant page. It gates itself. */
   OrganizationControls: ComponentType | null;
   /** Wraps the organization settings, and may withhold sections through `WithheldSections`. */
   OrganizationSettingsGate: ComponentType<PropsWithChildren>;
   /** The ways out of the organization, at the foot of the tenant page. */
   OrganizationDeparture: ComponentType | null;
+  /** What a member is told once about the organization, over whichever page they open first. It
+   *  gates itself. */
+  OrganizationNotice: ComponentType | null;
   /** The last thing on the communities page, below every shelf. */
   CommunitiesClosing: ComponentType | null;
   sessionlessPaths: ReadonlyArray<string>;

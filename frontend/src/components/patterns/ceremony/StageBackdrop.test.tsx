@@ -51,6 +51,28 @@ describe("StageBackdrop", () => {
     expect(entrances()).toHaveLength(0);
   });
 
+  it("says when the page is covered: once it has faded in, or at once under a curtain", () => {
+    // given
+    const animation = {} as Animation;
+    animate.mockReturnValueOnce(animation);
+    const onCovered = vi.fn();
+    render(<StageBackdrop onCovered={onCovered}>stage</StageBackdrop>);
+    expect(onCovered).not.toHaveBeenCalled();
+
+    // when
+    animation.onfinish?.({} as AnimationPlaybackEvent);
+
+    // then
+    expect(onCovered).toHaveBeenCalledOnce();
+
+    // when
+    raiseCurtain();
+    render(<StageBackdrop onCovered={onCovered}>stage</StageBackdrop>);
+
+    // then
+    expect(onCovered).toHaveBeenCalledTimes(2);
+  });
+
   it("fades in from where a lifting curtain had reached", () => {
     // given
     raiseCurtain();

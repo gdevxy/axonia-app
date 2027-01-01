@@ -9,6 +9,7 @@ import dev.axonia.access.api.OrganizationOwners;
 import dev.axonia.community.api.Memberships;
 import dev.axonia.departure.api.Departures;
 import dev.axonia.departure.api.MemberRemoved;
+import dev.axonia.departure.api.MembershipEnded;
 import dev.axonia.departure.api.Removal;
 import dev.axonia.departure.application.port.out.DepartureStore;
 import dev.axonia.departure.application.port.out.ReturnStore;
@@ -41,6 +42,14 @@ public class DepartureService implements Departures {
     @Transactional
     public void remove(Removal removal) {
 
+        removeUntold(removal);
+        eventPublisher.publishEvent(new IdentityMembershipOutdated(removal.organizationId(), removal.subject()));
+    }
+
+    @Override
+    @Transactional
+    public void removeUntold(Removal removal) {
+
         var organizationId = removal.organizationId();
         var subject = removal.subject();
         if (subject.equals(removal.removedBy())) {
@@ -59,12 +68,28 @@ public class DepartureService implements Departures {
     @Transactional
     public void leave(String organizationId, String subject) {
 
+        if (leaves(organizationId, subject)) {
+            eventPublisher.publishEvent(new IdentityMembershipOutdated(organizationId, subject));
+        }
+    }
+
+    @Override
+    @Transactional
+    public void leaveUntold(String organizationId, String subject) {
+
+        leaves(organizationId, subject);
+    }
+
+    /** False when the person is out already. */
+    private boolean leaves(String organizationId, String subject) {
+
         organizations.lockMembership(organizationId);
         if (departures.reasonOf(organizationId, subject).isPresent()) {
-            return;
+            return false;
         }
         requireRemovable(organizationId, subject);
         end(organizationId, subject, DepartureReason.LEFT);
+        return true;
     }
 
     @Override
@@ -74,6 +99,7 @@ public class DepartureService implements Departures {
         organizations.lockMembership(organizationId);
         if (departures.reasonOf(organizationId, subject).isEmpty()) {
             end(organizationId, subject, DepartureReason.LEFT);
+            eventPublisher.publishEvent(new IdentityMembershipOutdated(organizationId, subject));
         }
     }
 
@@ -128,6 +154,13 @@ public class DepartureService implements Departures {
         return wasOut;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isOut(String organizationId, String subject) {
+
+        return current.reasonOf(organizationId, subject).isPresent();
+    }
+
     private void requireRemovable(String organizationId, String subject) {
 
         if (current.areUpToTheDirectory(organizationId, subject)) {
@@ -148,6 +181,6 @@ public class DepartureService implements Departures {
         memberships.communityIdsOf(organizationId, subject)
                 .forEach(communityId -> memberships.leaveForErasure(organizationId, communityId, subject));
         activation.deactivate(organizationId, subject);
-        eventPublisher.publishEvent(new IdentityMembershipOutdated(organizationId, subject));
+        eventPublisher.publishEvent(new MembershipEnded(organizationId, subject));
     }
 }

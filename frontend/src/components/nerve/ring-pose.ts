@@ -1,4 +1,4 @@
-import type { Pose, Viewport } from "@/components/nerve/camera";
+import type { Pose, Room, Viewport } from "@/components/nerve/camera";
 import { FOCAL } from "@/components/nerve/focal";
 
 /** Half the ring's width in the world, its loosest hairs included. */
@@ -27,5 +27,18 @@ export function ringBeside({
   return {
     eyeZ: Math.max(CLOSEST, (RING_REACH * FOCAL * height) / free),
     shiftX: (start + width) / width - 1,
+  };
+}
+
+/** The ring fills the room a page keeps for it, and no more of the window than that. */
+export function ringInRoom(
+  { width, height }: Viewport,
+  { top, bottom }: Room,
+): Pick<Pose, "eyeZ" | "shiftX" | "shiftY"> {
+  const across = Math.max(1, Math.min(bottom - top, width));
+  return {
+    eyeZ: (RING_REACH * FOCAL * height) / across,
+    shiftX: 0,
+    shiftY: 1 - (top + bottom) / height,
   };
 }

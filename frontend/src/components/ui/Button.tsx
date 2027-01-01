@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   Button as AriaButton,
   type ButtonProps as AriaButtonProps,
@@ -12,6 +12,7 @@ type Variant =
 type Size = "sm" | "md" | "lg";
 
 export interface ButtonProps extends Omit<AriaButtonProps, "className"> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: Variant;
   size?: Size;
   className?: string;

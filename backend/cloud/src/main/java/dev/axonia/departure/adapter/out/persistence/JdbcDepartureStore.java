@@ -102,6 +102,17 @@ class JdbcDepartureStore implements DepartureStore {
 
     @Override
     @Transactional
+    public void forget(String organizationId, String subject) {
+
+        jdbc.update("""
+                DELETE FROM organization_departure WHERE organization_id = :org AND subject IN (
+                    SELECT subject FROM organization_departure WHERE organization_id = :org AND subject = :subject
+                        AND reason <> 'DIRECTORY' FOR UPDATE SKIP LOCKED)
+                """, Map.of("org", organizationId, "subject", subject));
+    }
+
+    @Override
+    @Transactional
     public void record(String organizationId, String subject, DepartureReason reason) {
 
         jdbc.update("""

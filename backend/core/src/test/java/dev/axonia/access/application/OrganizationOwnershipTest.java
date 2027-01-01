@@ -226,4 +226,14 @@ class OrganizationOwnershipTest {
 
         return new DirectoryUser(subject, subject, null, null, null, status);
     }
+
+    @Test
+    void theOwnersAreThePeopleBoundDirectly() {
+
+        // given
+        when(bindingStore.boundTo(7L)).thenReturn(List.of(owner("bob"), owner("alice"), ownerGroup()));
+
+        // when / then
+        assertThat(sut.ownersOf("acme")).containsExactlyInAnyOrder("alice", "bob");
+    }
 }

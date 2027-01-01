@@ -4,7 +4,7 @@
 - **Context:** `dev.axonia.privacy` (backend) · `src/features/privacy` (frontend)
 - **Roadmap:** [[docs/roadmap/0041-gdpr-right-to-be-forgotten-member-data-export-and-erasure]] · [[docs/roadmap/0046-the-public-trust-surface]] · [[docs/roadmap/0092-what-i-want-to-learn]]
 - **Decision:** [[docs/adr/0017-personal-data-footprint-is-a-hard-gate]] · [[docs/adr/0020-rate-limit-state-is-shared-across-instances]] · [[docs/adr/0026-personal-data-categories-are-a-second-axis-on-the-footprint]] · [[docs/adr/0070-an-account-belongs-to-whoever-holds-a-way-in]]
-- **Updated:** 2026-12-31
+- **Updated:** 2027-01-01
 
 ## Purpose
 
@@ -100,6 +100,14 @@ It is deliberately thin: the actual personal data lives in the modules that hold
 - **Deleting a company erases what it held.**
   An account goes with it only when the company's login was its one way in and it belongs nowhere else, and then everything rooted at that person goes too.
   What is still to be removed at the identity provider is remembered by the Organization's identifier alone.
+- **A departure is not kept for an account that is gone.**
+  When the identity provider is told that somebody was removed or left, and answers that their account no longer exists, the record of it goes, because nobody is left to keep out.
+  What a customer's directory decided about somebody stays for as long as the directory keeps them.
+- **Images go once the deletion is saved.**
+  A deletion of a community or a company that does not complete leaves every image where it was.
+- **A conversion notice is the person's own and short-lived.**
+  It names the person and the community that became part of a company, until they have seen it, leave, are removed, are switched off by the directory or are erased.
+  Their export contains it while it is there.
 - **Old payment records are kept, and stay within reach of these rights.**
   axonia online charges nobody, and the records of past payments are read by nothing else in the product; a small module, `dev.axonia.retired`, exists only to answer for them.
   A person's own export contains theirs, and erasure deletes their stored card details and leaves each past charge without a name.

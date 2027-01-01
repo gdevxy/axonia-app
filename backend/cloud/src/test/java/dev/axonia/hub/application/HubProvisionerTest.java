@@ -194,12 +194,16 @@ class HubProvisionerTest {
                 artifactTypeDefaults, sectionTypeDefaults, communityProvisioning, inviteStore, List.of(first, second),
                 usageCounters, organizations, departures);
 
+        when(organizations.lockMembershipIfPresent("rust-practitioners")).thenReturn(
+                Optional.of(Organization.builder().id("rust-practitioners").kind(OrganizationKind.HUB).build()));
+
         // when
         provisioner.purgeHub("rust-practitioners");
 
         // then — all purgers in list order, then the registry row last
-        InOrder inOrder = Mockito.inOrder(organizations, first, second, hubRegistry);
-        inOrder.verify(organizations).lockMembership("rust-practitioners");
+        InOrder inOrder = Mockito.inOrder(communityProvisioning, organizations, first, second, hubRegistry);
+        inOrder.verify(communityProvisioning).hold("rust-practitioners");
+        inOrder.verify(organizations).lockMembershipIfPresent("rust-practitioners");
         inOrder.verify(first).purge("rust-practitioners");
         inOrder.verify(second).purge("rust-practitioners");
         inOrder.verify(hubRegistry).delete("rust-practitioners");

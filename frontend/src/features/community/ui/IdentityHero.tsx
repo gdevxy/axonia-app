@@ -3,12 +3,12 @@ import {
   type ReactNode,
   type RefObject,
   Suspense,
-  useDeferredValue,
   useEffect,
   useRef,
   useState,
 } from "react";
 
+import { Announcement } from "@/components/patterns/Announcement";
 import type { StagePlacement } from "@/components/patterns/ceremony/CeremonyStage";
 import { StageBackdrop } from "@/components/patterns/ceremony/StageBackdrop";
 import { MemberFacepile } from "@/components/patterns/MemberFacepile";
@@ -96,16 +96,6 @@ function useMembershipStanding(slug: string): {
 } {
   const { data, isError } = useMyMembership(slug);
   return { member: data != null, visiting: isError || data === null };
-}
-
-/** A polite live region, filled one pass after it mounts so a screen reader hears it; a new `key` announces the same words again. */
-function Announcement({ text }: Readonly<{ text: string }>) {
-  const shown = useDeferredValue(text, "");
-  return (
-    <p role="status" className="sr-only">
-      {shown}
-    </p>
-  );
 }
 
 /** An in-place welcome stands on the page; any other ceremony on a full-screen backdrop. */

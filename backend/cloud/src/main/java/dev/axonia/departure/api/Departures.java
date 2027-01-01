@@ -21,6 +21,15 @@ public interface Departures {
     void leave(String organizationId, String subject);
 
     /**
+     * {@link #remove} for a caller that ends several memberships at once: the identity provider hears nothing until the
+     * caller passes them on through {@link IdentityMembership#passOn}.
+     */
+    void removeUntold(Removal removal);
+
+    /** {@link #leave} under the same condition. */
+    void leaveUntold(String organizationId, String subject);
+
+    /**
      * The same for an erasure, which no guard may refuse: it goes through one Organization after another, and stopping
      * halfway would leave it half done.
      */
@@ -44,4 +53,7 @@ public interface Departures {
      * departure of whoever left before. Returns whether they were out.
      */
     boolean returned(String organizationId, String subject);
+
+    /** Whether this person's membership has ended, whoever ended it. False for somebody who never had one. */
+    boolean isOut(String organizationId, String subject);
 }

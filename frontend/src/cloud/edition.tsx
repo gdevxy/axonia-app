@@ -4,8 +4,9 @@ import { CommunitiesCoffee } from "@/cloud/features/coffee/ui/CommunitiesCoffee"
 import { companiesSettingsSection } from "@/cloud/features/companies/settings-section";
 import { CompanyLoginGate } from "@/cloud/features/companies/ui/CompanyLoginGate";
 import { CompanyWaysOut } from "@/cloud/features/companies/ui/CompanyWaysOut";
+import { ConversionNotice } from "@/cloud/features/companies/ui/ConversionNotice";
 import { InviteBar } from "@/cloud/features/companies/ui/InviteBar";
-import { InviteLinksSwitch } from "@/cloud/features/companies/ui/InviteLinksSwitch";
+import { OwnerDecisions } from "@/cloud/features/companies/ui/OwnerDecisions";
 import { DeleteHubDialog } from "@/cloud/features/hubs/ui/DeleteHubDialog";
 import { InviteDialog } from "@/cloud/features/hubs/ui/InviteDialog";
 import { InviteOffer } from "@/cloud/features/hubs/ui/InviteOffer";
@@ -36,9 +37,10 @@ export const cloudEdition: Edition = {
   CommunityInvite: { Offer: InviteOffer, Dialog: InviteDialog },
   CommunityDeletion: DeleteHubDialog,
   MemberRemoval,
-  OrganizationControls: InviteLinksSwitch,
+  OrganizationControls: OwnerDecisions,
   OrganizationSettingsGate: CompanyLoginGate,
   OrganizationDeparture: CompanyWaysOut,
+  OrganizationNotice: ConversionNotice,
   CommunitiesOpening: InviteBar,
   CommunitiesClosing: CommunitiesCoffee,
   PrivacyNotice: PrivacyNoticeLink,

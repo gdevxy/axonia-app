@@ -8,6 +8,9 @@ import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
+import dev.axonia.organization.api.OrganizationKind;
+import dev.axonia.organization.domain.KindChange;
+
 public interface OrganizationRepository extends CrudRepository<OrganizationEntity, String> {
 
     @Query("SELECT * FROM organization WHERE id = :id FOR NO KEY UPDATE")
@@ -20,6 +23,19 @@ public interface OrganizationRepository extends CrudRepository<OrganizationEntit
     @Modifying
     @Query("UPDATE organization SET name = :name, updated_at = :updatedAt WHERE id = :id")
     int rename(@Param("id") String id, @Param("name") String name, @Param("updatedAt") Instant updatedAt);
+
+    @Modifying
+    @Query("UPDATE organization SET name = :name, updated_at = :updatedAt WHERE id = :id AND kind = :kind")
+    int renameWhile(@Param("kind") OrganizationKind kind, @Param("id") String id, @Param("name") String name,
+            @Param("updatedAt") Instant updatedAt);
+
+    @Modifying
+    @Query("""
+            UPDATE organization
+            SET kind = :#{#change.to().name()}, name = :#{#change.name()}, updated_at = :updatedAt
+            WHERE id = :id AND kind = :#{#change.from().name()}
+            """)
+    int convert(@Param("id") String id, @Param("change") KindChange change, @Param("updatedAt") Instant updatedAt);
 
     /**
      * Toggles the organization-wide kill switch for outbound member messaging. Stamps {@code updated_at} itself (from

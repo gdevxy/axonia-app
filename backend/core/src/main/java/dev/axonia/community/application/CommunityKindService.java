@@ -82,6 +82,7 @@ public class CommunityKindService {
                 throw new ConflictException("INVALID_REASSIGNMENT", "Cannot reassign communities to the deleted kind");
             }
             requireKind(organizationId, reassignToId);
+            communityStore.hold(organizationId);
             communityStore.reassignKind(organizationId, kindId, reassignToId);
         }
 

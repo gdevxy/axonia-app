@@ -28,7 +28,10 @@ public class IdentityRemoval implements IdentityCatchUp {
         return departures.pendingAtIdentityProvider(organizationId);
     }
 
-    /** Whoever is let back in meanwhile is added again after it, because that waits for its turn. */
+    /**
+     * Whoever is let back in meanwhile is added again after it, because that waits for its turn. Somebody whose account
+     * is gone has nothing left to be kept out of.
+     */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void catchUp(String organizationId, String subject) {
@@ -36,6 +39,9 @@ public class IdentityRemoval implements IdentityCatchUp {
         if (step.begin(organizationId, subject).isPresent()
                 && departures.pendingAtIdentityProvider(organizationId).contains(subject)) {
             identityOrganizations.removeMember(organizationId, subject);
+            if (identityOrganizations.isAccountGone(subject)) {
+                departures.forget(organizationId, subject);
+            }
             departures.identityProviderTold(organizationId, subject);
         }
     }

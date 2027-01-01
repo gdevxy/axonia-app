@@ -17,6 +17,7 @@ import dev.axonia.knowledge.adapter.out.privacy.KnowledgeDataPurger;
 import dev.axonia.learning.adapter.out.privacy.LearningDataPurger;
 import dev.axonia.media.adapter.out.privacy.HeroThumbnailPurger;
 import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.mentoring.adapter.out.privacy.MentoringDataPurger;
 import dev.axonia.recognition.adapter.out.privacy.RecognitionDataPurger;
 import dev.axonia.recognition.application.ReactionImages;
@@ -43,7 +44,7 @@ import static org.mockito.Mockito.mock;
 @Import({EventsDataPurger.class, CommunityDataPurger.class, KnowledgeDataPurger.class, RecognitionDataPurger.class,
         BookmarksDataPurger.class, ExpertiseDataPurger.class, AccessDataPurger.class, IdentityDataPurger.class,
         AgentDataPurger.class, CommunicationDataPurger.class, RoundupDataPurger.class, LearningDataPurger.class,
-        MentoringDataPurger.class, HeroThumbnailPurger.class, ReactionImages.class,
+        MentoringDataPurger.class, HeroThumbnailPurger.class, ReactionImages.class, StoredMediaRemoval.class,
         PurgerTestSupport.MediaStorageTestConfig.class})
 public abstract class PurgerTestSupport extends CoreJdbcTestSupport {
 

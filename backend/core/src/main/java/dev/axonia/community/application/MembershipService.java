@@ -68,7 +68,7 @@ public class MembershipService implements Memberships {
         var saved = membershipLedger.save(MembershipRecord.builder().organizationId(organizationId)
                 .communityId(community.getId()).userId(userId).role(CommunityRole.MEMBER).build());
 
-        return toMembership(saved);
+        return saved.toMembership();
     }
 
     @Transactional
@@ -149,7 +149,7 @@ public class MembershipService implements Memberships {
 
         var organizationId = organizationContext.organizationId();
         var community = community(organizationId, slug);
-        return toMembership(membership(organizationId, community.getId(), currentUser.userId()));
+        return membership(organizationId, community.getId(), currentUser.userId()).toMembership();
     }
 
     @Transactional
@@ -192,7 +192,7 @@ public class MembershipService implements Memberships {
         }
 
         var saved = membershipLedger.save(membership.toBuilder().role(role).build());
-        return toMembership(saved);
+        return saved.toMembership();
     }
 
     @Transactional(readOnly = true)
@@ -203,7 +203,7 @@ public class MembershipService implements Memberships {
         if (NameOrderedRoster.isRequested(pageable)) {
             return byDisplayName(organizationId, community.getId(), pageable);
         }
-        return membershipLedger.page(organizationId, community.getId(), pageable).map(this::toMembership);
+        return membershipLedger.page(organizationId, community.getId(), pageable).map(MembershipRecord::toMembership);
     }
 
     /**
@@ -222,7 +222,7 @@ public class MembershipService implements Memberships {
             return new PageImpl<>(List.of(), pageable, ordered.size());
         }
         var rows = membershipLedger.findMembers(organizationId, communityId, pageIds).stream()
-                .collect(Collectors.toMap(MembershipRecord::getUserId, this::toMembership));
+                .collect(Collectors.toMap(MembershipRecord::getUserId, MembershipRecord::toMembership));
         var content = pageIds.stream().map(rows::get).filter(Objects::nonNull).toList();
         return new PageImpl<>(content, pageable, ordered.size());
     }
@@ -284,6 +284,14 @@ public class MembershipService implements Memberships {
         return membershipLedger.memberUserIds(organizationId, communityId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Membership> membersOf(String organizationId, Long communityId) {
+
+        return membershipLedger.newestFirst(organizationId, communityId).stream().map(MembershipRecord::toMembership)
+                .toList();
+    }
+
     /**
      * The community's organizers, as bare user ids - org-explicit, same caller as {@link #memberUserIds}. Part of the
      * audience for the awaiting-close nudge alongside the session's facilitator.
@@ -315,11 +323,5 @@ public class MembershipService implements Memberships {
     private long organizerCount(String organizationId, Long communityId) {
 
         return membershipLedger.countWithRole(organizationId, communityId, CommunityRole.ORGANIZER);
-    }
-
-    private Membership toMembership(MembershipRecord e) {
-
-        return Membership.builder().id(e.getId()).communityId(e.getCommunityId()).userId(e.getUserId())
-                .role(e.getRole()).joinedAt(e.getCreatedAt()).updatedAt(e.getUpdatedAt()).build();
     }
 }

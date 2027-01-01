@@ -35,5 +35,11 @@ public interface CommunityStore {
 
     List<KindCommunityCount> countByKind(String organizationId);
 
+    /** Nobody else changes or deletes one of them until the transaction ends; what refers to one is still added. */
+    void hold(String organizationId);
+
+    /**
+     * Refuses when somebody else changed the community since it was read, and finds none when it was deleted since.
+     */
     CommunityRecord save(CommunityRecord community);
 }

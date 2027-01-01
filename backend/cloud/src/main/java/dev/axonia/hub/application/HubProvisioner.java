@@ -139,11 +139,14 @@ public class HubProvisioner {
     /**
      * Empties the hub's tenant in one transaction: every module's {@link OrganizationDataPurger} (events before
      * community, per {@code @Order}), then the organization registry row last. Runs under the caller's own org-scoped
-     * authentication — the connection's RLS scope is the hub being deleted.
+     * authentication: the connection's RLS scope is the hub being deleted. A hub that became a company before the lock
+     * was granted is not found: a company is deleted in its own way.
      */
     @Transactional
     public void purgeHub(String organizationId) {
-        organizations.lockMembership(organizationId);
+        communityProvisioning.hold(organizationId);
+        organizations.lockMembershipIfPresent(organizationId).filter(held -> held.kind() == OrganizationKind.HUB)
+                .orElseThrow(() -> new NotFoundException("Hub not found: " + organizationId));
         purgers.forEach(purger -> purger.purge(organizationId));
         hubRegistry.delete(organizationId);
     }

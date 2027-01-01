@@ -7,7 +7,9 @@ import {
   DAY_MS,
   renderInCompany,
 } from "@/cloud/features/companies/company.test-helpers";
+import { GUILD } from "@/cloud/features/companies/conversion.test-helpers";
 import { EditionProvider } from "@/edition-context";
+import type { CurrentOrganization } from "@/features/admin/domain/current-organization";
 import { TenantSettingsPage } from "@/features/admin/ui/TenantSettingsPage";
 import { CommunitiesPage } from "@/pages/CommunitiesPage";
 import { signOutOfTest } from "@/test/access-token";
@@ -32,14 +34,14 @@ const ROUTES = {
   "/axonia/me/data-rights": { ownsAccount: true, canExport: true },
 };
 
-function open(page: "lobby" | "general") {
+function open(page: "lobby" | "general", organization?: CurrentOrganization) {
   return renderInCompany(
     <EditionProvider edition={cloudEdition}>
       <MemoryRouter>
         {page === "lobby" ? <CommunitiesPage /> : <TenantSettingsPage />}
       </MemoryRouter>
     </EditionProvider>,
-    { routes: ROUTES },
+    { routes: ROUTES, ...(organization && { organization }) },
   );
 }
 
@@ -75,5 +77,16 @@ describe("a company in the Cloud", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Create" })).toBeVisible(),
     );
+  });
+
+  it("offers a community under General to become one", async () => {
+    // when
+    open("general", GUILD);
+
+    // then
+    expect(
+      await screen.findByRole("link", { name: "Make this a company space" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("switch", { name: "Invite links" })).toBeNull();
   });
 });

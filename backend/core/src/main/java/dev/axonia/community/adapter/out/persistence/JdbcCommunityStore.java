@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +23,8 @@ import dev.axonia.community.application.port.out.CommunitySearch;
 import dev.axonia.community.application.port.out.CommunityStore;
 import dev.axonia.community.domain.CommunityRecord;
 import dev.axonia.community.domain.KindCommunityCount;
+import dev.axonia.shared.api.error.ConflictException;
+import dev.axonia.shared.api.error.NotFoundException;
 import lombok.RequiredArgsConstructor;
 
 @Component
@@ -122,6 +125,12 @@ public class JdbcCommunityStore implements CommunityStore {
     }
 
     @Override
+    public void hold(String organizationId) {
+
+        communityRepository.hold(organizationId);
+    }
+
+    @Override
     public void reassignKind(String organizationId, Long source, Long target) {
 
         communityRepository.reassignKind(organizationId, source, target);
@@ -139,7 +148,14 @@ public class JdbcCommunityStore implements CommunityStore {
     @Transactional
     public CommunityRecord save(CommunityRecord community) {
 
-        return toRecord(communityRepository.save(toEntity(community)));
+        try {
+            return toRecord(communityRepository.save(toEntity(community)));
+        } catch (OptimisticLockingFailureException lostRace) {
+            throw communityRepository.existsById(community.getId())
+                    ? new ConflictException("CONCURRENT_UPDATE",
+                            "Someone else changed this at the same time. Reload and try again.")
+                    : new NotFoundException("Community not found: " + community.getSlug());
+        }
     }
 
     static CommunityRecord toRecord(CommunityEntity e) {

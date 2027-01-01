@@ -74,4 +74,29 @@ class HubPersonalDataExporterTest extends CloudFootprintTestSupport {
                         + "updated_at, version) VALUES (:org, :code, :createdBy, 0, now(), now(), 0)",
                 Map.of("org", ORG, "code", code, "createdBy", createdBy));
     }
+
+    @Test
+    void aNoticeIsExportedForWhomItIsMeant() {
+
+        // given
+        seedNotice(TARGET);
+        seedNotice(NEIGHBOUR);
+
+        // when
+        var own = exporter.export(new ExportScope.OneMember(ORG, TARGET));
+        var everybodys = exporter.export(new ExportScope.WholeOrganization(ORG));
+
+        // then
+        assertThat(rowsOf(own, "company_space_notice")).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("subject", TARGET).containsOnlyKeys("subject", "community_name", "created_at"));
+        assertThat(rowsOf(everybodys, "company_space_notice")).hasSize(2);
+    }
+
+    private void seedNotice(String subject) {
+
+        jdbc.update("INSERT INTO organization (id, name, kind, created_at, updated_at) VALUES (:org, 'Northwind', "
+                + "'ENTERPRISE', now(), now()) ON CONFLICT (id) DO NOTHING", Map.of("org", ORG));
+        jdbc.update("INSERT INTO company_space_notice (organization_id, subject, community_name, created_at) "
+                + "VALUES (:org, :subject, 'Platform Guild', now())", Map.of("org", ORG, "subject", subject));
+    }
 }

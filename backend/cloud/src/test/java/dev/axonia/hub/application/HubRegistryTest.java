@@ -19,6 +19,7 @@ import dev.axonia.organization.api.OrganizationRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @MockitoSettings
@@ -84,23 +85,27 @@ class HubRegistryTest {
     @Test
     void updateCardRenamesTheOrganizationAndReplacesTheTagline() {
 
-        // when
-        sut.updateCard("rust-hub", "Rustaceans", "systems talk");
+        // given
+        when(organizationService.renameWhile(OrganizationKind.HUB, "rust-hub", "Rustaceans")).thenReturn(true);
 
-        // then
+        // when / then
+        assertThat(sut.updateCard("rust-hub", "Rustaceans", "systems talk")).isTrue();
         InOrder inOrder = Mockito.inOrder(organizationService, hubCards);
-        inOrder.verify(organizationService).rename("rust-hub", "Rustaceans");
+        inOrder.verify(organizationService).renameWhile(OrganizationKind.HUB, "rust-hub", "Rustaceans");
         inOrder.verify(hubCards).updateTagline("rust-hub", "systems talk");
     }
 
     @Test
     void updateLookReplacesTheBadgeAndAccent() {
 
+        // given
+        when(clock.instant()).thenReturn(NOW);
+
         // when
         sut.updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0");
 
         // then
-        verify(hubCards).updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0");
+        verify(hubCards).updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0", NOW);
     }
 
     @Test
@@ -121,5 +126,24 @@ class HubRegistryTest {
         sut.delete("rust-hub");
 
         verify(organizationService).delete("rust-hub", OrganizationKind.HUB);
+    }
+
+    @Test
+    void aCompanyKeepsItsNameWhenItsCommunityIsRenamed() {
+
+        // when / then
+        assertThat(sut.updateCard("rust-hub", "Rustaceans", "systems talk")).isFalse();
+        verifyNoInteractions(hubCards);
+    }
+
+    @Test
+    void becomingACompanyTakesTheCardAndChangesTheKind() {
+
+        // when
+        sut.becomeCompany("rust-hub", "Northwind");
+
+        // then
+        verify(hubCards).remove("rust-hub");
+        verify(organizationService).convert("rust-hub", OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Northwind");
     }
 }

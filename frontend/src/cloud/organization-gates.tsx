@@ -8,6 +8,7 @@ import {
 
 import { SigningIn } from "@/auth/SigningIn";
 import { useIsOrgless } from "@/auth/use-is-orgless";
+import { useFollowConversion } from "@/cloud/features/companies/api/use-follow-conversion";
 import { useAutoEnterOrganization } from "@/cloud/features/hubs/ui/auto-enter-organization";
 import { MembershipsLoadFailed } from "@/cloud/features/hubs/ui/MembershipsLoadFailed";
 import {
@@ -66,10 +67,12 @@ export function CloudShellGate({ children }: Readonly<PropsWithChildren>) {
   return entering ? <SigningIn /> : <>{children}</>;
 }
 
-/** Holds every signed-in page while a session scoped to one organization enters the one a link names. */
+/** Holds every signed-in page while a session scoped to one organization enters the one a link names,
+ *  and keeps what they read in step with a community that becomes a company. */
 export function CloudLinkedOrganizationGate({
   children,
 }: Readonly<PropsWithChildren>) {
+  useFollowConversion();
   const { pathname, search, hash } = useLocation();
   const [searchParams] = useSearchParams();
   const { switching } = useLinkedOrganization(

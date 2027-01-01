@@ -260,6 +260,12 @@ public class RoleBindingService implements OrganizationOwners {
         ownership.requireAnotherOwner(organizationId, subject);
     }
 
+    @Override
+    public List<String> ownersOf(String organizationId) {
+
+        return ownership.ownersOf(organizationId);
+    }
+
     /**
      * Whether the caller holds this Organization's seeded Owner role through any binding the gate matches: their own,
      * or one of their groups'. {@code MembershipService.changeRole} lets an Owner grant {@code ORGANIZER} in a

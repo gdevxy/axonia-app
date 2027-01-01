@@ -23,6 +23,8 @@ export class ApiError extends Error {
   /** The request value a 400 names, from the problem's own `field` property, such as
    *  `values.fromAddress`; undefined when the problem names none. */
   readonly field?: string;
+  /** The problem body as the server sent it, for a refusal that carries more than its code. */
+  readonly problem?: unknown;
 
   constructor(status: number, message: string, code?: string, detail?: string) {
     super(message);
@@ -44,9 +46,10 @@ export class ApiError extends Error {
     problem: Problem,
   ): ApiError {
     const error = new ApiError(status, message, problem.code, problem.detail);
-    return problem.field === undefined
-      ? error
-      : Object.assign(error, { field: problem.field });
+    return Object.assign(error, {
+      ...(problem.field === undefined ? {} : { field: problem.field }),
+      ...(problem.body === undefined ? {} : { problem: problem.body }),
+    });
   }
 }
 
@@ -54,6 +57,7 @@ interface Problem {
   code?: string;
   detail?: string;
   field?: string;
+  body?: unknown;
 }
 
 async function readProblem(response: Response): Promise<Problem> {
@@ -66,6 +70,7 @@ async function readProblem(response: Response): Promise<Problem> {
       field?: unknown;
     };
     return {
+      body,
       ...(typeof problem.code === "string" ? { code: problem.code } : {}),
       ...(typeof problem.detail === "string" ? { detail: problem.detail } : {}),
       ...(typeof problem.field === "string" ? { field: problem.field } : {}),

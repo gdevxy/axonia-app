@@ -81,15 +81,11 @@ class JdbcHubCardsWriteTest {
     @Test
     void updateLookReplacesTheBadgeAndAccent() {
 
-        // given
-        when(repository.findById("rust-hub")).thenReturn(Optional.of(existing()));
-
         // when
-        sut.updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0");
+        sut.updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0", NOW);
 
         // then
-        verify(repository).save(argThat(card -> !card.isNew() && "communities/1/badge/x.png".equals(card.getBadgeKey())
-                && "#1AA6A0".equals(card.getAccentColor()) && "old tagline".equals(card.getTagline())));
+        verify(repository).updateLook("rust-hub", "communities/1/badge/x.png", "#1AA6A0", NOW);
     }
 
     @Test
@@ -99,8 +95,6 @@ class JdbcHubCardsWriteTest {
         when(repository.findById("ghost")).thenReturn(Optional.empty());
 
         // then
-        assertThatThrownBy(() -> sut.updateLook("ghost", null, null)).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ghost");
         assertThatThrownBy(() -> sut.updateTagline("ghost", null)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ghost");
         verify(repository, never()).save(any());
@@ -119,5 +113,13 @@ class JdbcHubCardsWriteTest {
     private static HubCardEntity existing() {
         return HubCardEntity.builder().organizationId("rust-hub").visibility(HubVisibility.PUBLIC)
                 .tagline("old tagline").memberCount(3L).publicAddress("rust").build();
+    }
+
+    @Test
+    void removingTakesTheCard() {
+
+        sut.remove("rust-hub");
+
+        verify(repository).deleteById("rust-hub");
     }
 }

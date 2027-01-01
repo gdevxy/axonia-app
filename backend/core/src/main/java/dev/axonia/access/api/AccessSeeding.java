@@ -12,6 +12,12 @@ public interface AccessSeeding {
     /** Seeds a fresh enterprise Organization's role catalogue and binds its Owner. */
     void seedEnterpriseAccess(String organizationId, OwnerBinding owner);
 
+    /**
+     * Completes the access of an Organization that was founded as another kind: its Owner role gains every permission
+     * that applies to it now, and both system roles are described as an Organization's. Who holds them stays.
+     */
+    void completeEnterpriseAccess(String organizationId);
+
     /** Seeds a fresh Organization's two system roles as {@code roles} describes them, and binds its Owner. */
     void seedAccess(String organizationId, FoundingRoles roles);
 

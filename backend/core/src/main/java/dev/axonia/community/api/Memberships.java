@@ -29,6 +29,9 @@ public interface Memberships {
     /** Every member of the community, as bare user ids; org-explicit. */
     List<String> memberUserIds(String organizationId, Long communityId);
 
+    /** Every membership of the community, the newest first; org-explicit. */
+    List<Membership> membersOf(String organizationId, Long communityId);
+
     /** The community's organizers, as bare user ids; org-explicit. */
     List<String> organizerUserIds(String organizationId, Long communityId);
 }

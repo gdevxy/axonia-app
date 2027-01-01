@@ -6,9 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoSettings;
+import org.springframework.context.ApplicationEventPublisher;
 
 import dev.axonia.broker.api.IdentityOrganizations;
 import dev.axonia.community.api.CommunityDetailsChanged;
+import dev.axonia.hub.application.CompanyNameAtIdentityProvider;
 import dev.axonia.hub.application.CreateHubRequest;
 import dev.axonia.hub.application.HubRegistry;
 import dev.axonia.organization.api.Organization;
@@ -36,6 +38,12 @@ class HubCardSyncListenerTest {
     @Mock
     private IdentityOrganizations identityOrganizations;
 
+    @Mock
+    private CompanyNameAtIdentityProvider companyName;
+
+    @Mock
+    private ApplicationEventPublisher events;
+
     @InjectMocks
     private HubCardSyncListener sut;
 
@@ -52,6 +60,7 @@ class HubCardSyncListenerTest {
 
         // given
         when(organizationService.organization("rust-hub")).thenReturn(Optional.of(hub()));
+        when(hubRegistry.updateCard("rust-hub", "Rustaceans", "systems talk")).thenReturn(true);
 
         // when
         sut.on(new CommunityDetailsChanged("rust-hub", 1L, "Rustaceans", "systems talk"));
@@ -60,6 +69,25 @@ class HubCardSyncListenerTest {
         var order = inOrder(identityOrganizations, hubRegistry);
         order.verify(identityOrganizations).renameHubOrganization("rust-hub", "Rustaceans");
         order.verify(hubRegistry).updateCard("rust-hub", "Rustaceans", "systems talk");
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void aHubThatBecameACompanyMeanwhileHasItsOwnNamePassedOnAfterTheEdit() {
+
+        // given
+        when(organizationService.organization("rust-hub")).thenReturn(Optional.of(hub()),
+                Optional.of(hub().toBuilder().name("Northwind").kind(OrganizationKind.ENTERPRISE).build()));
+
+        // when
+        sut.on(new CommunityDetailsChanged("rust-hub", 1L, "Rustaceans", "systems talk"));
+
+        // then
+        var overtaken = new CompanyNameOvertaken("rust-hub", "Northwind");
+        verify(events).publishEvent(overtaken);
+        verifyNoInteractions(companyName);
+        sut.on(overtaken);
+        verify(companyName).tell("rust-hub", "Northwind");
     }
 
     @Test

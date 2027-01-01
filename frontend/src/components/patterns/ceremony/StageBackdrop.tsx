@@ -29,20 +29,30 @@ export function useStageBackdrop(): RefObject<HTMLElement | null> | null {
  * chunk has loaded; the stage inside only fades it out as it settles. An arrival curtain still
  * down is taken over where it stands, so the dark never dips.
  */
-export function StageBackdrop({ children }: Readonly<{ children: ReactNode }>) {
+export function StageBackdrop({
+  onCovered,
+  children,
+}: Readonly<{
+  /** The dark hides the whole page from now on. Keep it stable. */
+  onCovered?: () => void;
+  children: ReactNode;
+}>) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const backdrop = useRef<HTMLDivElement>(null);
   const covered = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     covered.current ??= takeCurtain();
-    if (covered.current < 1) {
-      backdrop.current?.animate?.(
-        [{ opacity: covered.current }, { opacity: 1 }],
-        ENTRANCE,
-      );
-    }
-  }, [reduced]);
+    const entrance =
+      covered.current < 1
+        ? backdrop.current?.animate?.(
+            [{ opacity: covered.current }, { opacity: 1 }],
+            ENTRANCE,
+          )
+        : undefined;
+    if (entrance === undefined) onCovered?.();
+    else entrance.onfinish = () => onCovered?.();
+  }, [reduced, onCovered]);
 
   if (reduced) {
     return <>{children}</>;

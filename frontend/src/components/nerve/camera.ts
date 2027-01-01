@@ -1,16 +1,16 @@
 import { FOCAL } from "@/components/nerve/focal";
 import type { Weave } from "@/components/nerve/nerve-data";
-import { ringBeside } from "@/components/nerve/ring-pose";
+import { ringBeside, ringInRoom } from "@/components/nerve/ring-pose";
 import { COLUMN_STEP } from "@/components/nerve/shaders";
 
-/** The band of the window the strands have to themselves, in CSS pixels from its top. */
+/** The band of the window the picture has to itself, in CSS pixels from its top. */
 export interface Room {
   readonly top: number;
   readonly bottom: number;
 }
 
 export type NerveView =
-  | { readonly kind: "ring" }
+  | { readonly kind: "ring"; readonly room?: Room }
   | { readonly kind: "near"; readonly column: number }
   | { readonly kind: "whole"; readonly room?: Room }
   | { readonly kind: "strand"; readonly strand: number }
@@ -140,6 +140,11 @@ function poseInRoom(weave: Weave, viewport: Viewport, room: Room): Pose {
   };
 }
 
+function ringPose(viewport: Viewport, room: Room | undefined): Partial<Pose> {
+  if (room !== undefined) return ringInRoom(viewport, room);
+  return isNarrow(viewport) ? {} : ringBeside(viewport);
+}
+
 function strandPose(weave: Weave, viewport: Viewport, strand: number): Pose {
   const narrow = isNarrow(viewport);
   const whole = wholePose(weave, viewport);
@@ -207,7 +212,7 @@ export function poseFor(
         ...nearPose(weave.now, narrow),
         ...resting.both,
         ...(narrow ? resting.narrow : resting.wide),
-        ...(view.kind === "ring" && !narrow ? ringBeside(viewport) : {}),
+        ...(view.kind === "ring" ? ringPose(viewport, view.room) : {}),
       };
     }
   }

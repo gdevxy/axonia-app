@@ -20,13 +20,13 @@ function useMostNames(): number | undefined {
   return usual ? MOST.usual : undefined;
 }
 
-const WHOLE = { kind: "whole" as const };
-
 export interface OrganizationNerve {
   /** One per community that has met; empty before the first session anywhere, undefined until known. */
   readonly strands: readonly WovenStrand[] | undefined;
+  /** The picture is the ring of before the first session. */
+  readonly isRing: boolean;
   readonly pointAt: (strand: number | null) => void;
-  /** Where the strands may spread, null until the page has measured it. */
+  /** Where the picture may spread, null until the page has measured it. */
   readonly room: Room | null;
   readonly makeRoom: (room: Room | null) => void;
 }
@@ -36,17 +36,17 @@ export function useOrganizationNerve(shown: boolean): OrganizationNerve {
   const { strands, nerve } = useOrganizationNerveData(useMostNames());
   const [room, makeRoom] = useState<Room | null>(null);
   const [highlight, pointAt] = useState<number | null>(null);
+  const isRing = shown && nerve === UNBORN;
   useNerve(
     useMemo(() => {
       if (!shown || nerve === null) return null;
-      return nerve === UNBORN
-        ? { data: nerve, view: { kind: "ring" as const }, highlight: null }
-        : {
-            data: nerve,
-            view: room === null ? WHOLE : { ...WHOLE, room },
-            highlight,
-          };
-    }, [shown, nerve, highlight, room]),
+      const view = { kind: isRing ? ("ring" as const) : ("whole" as const) };
+      return {
+        data: nerve,
+        view: room === null ? view : { ...view, room },
+        highlight: isRing ? null : highlight,
+      };
+    }, [shown, nerve, isRing, highlight, room]),
   );
-  return { strands, pointAt, room, makeRoom };
+  return { strands, isRing, pointAt, room, makeRoom };
 }

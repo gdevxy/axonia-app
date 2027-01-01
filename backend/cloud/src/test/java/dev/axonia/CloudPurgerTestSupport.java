@@ -5,6 +5,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import dev.axonia.broker.adapter.out.privacy.BrokerDataPurger;
 import dev.axonia.departure.adapter.out.privacy.DepartureDataPurger;
+import dev.axonia.hub.adapter.out.privacy.CompanyNoticeDataPurger;
 import dev.axonia.hub.adapter.out.privacy.HubInviteDataPurger;
 import dev.axonia.retired.adapter.out.privacy.RetiredPaymentDataPurger;
 import dev.axonia.support.adapter.out.privacy.SupportDataPurger;
@@ -18,7 +19,7 @@ import dev.axonia.support.adapter.out.privacy.SupportDataPurger;
  * design review caught it, leaving hub's purger out of every {@code @DataJdbcTest}-backed purger test.
  */
 @ContextConfiguration(classes = AxoniaApplication.class, inheritLocations = false)
-@Import({BrokerDataPurger.class, DepartureDataPurger.class, HubInviteDataPurger.class, RetiredPaymentDataPurger.class,
-        SupportDataPurger.class})
+@Import({BrokerDataPurger.class, CompanyNoticeDataPurger.class, DepartureDataPurger.class, HubInviteDataPurger.class,
+        RetiredPaymentDataPurger.class, SupportDataPurger.class})
 public abstract class CloudPurgerTestSupport extends PurgerTestSupport {
 }

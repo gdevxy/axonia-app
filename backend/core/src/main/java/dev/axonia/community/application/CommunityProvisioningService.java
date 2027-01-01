@@ -1,6 +1,7 @@
 package dev.axonia.community.application;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.axonia.community.api.Community;
@@ -30,6 +31,13 @@ public class CommunityProvisioningService implements dev.axonia.community.api.Co
     private final CommunityStore communityStore;
     private final CommunityKindStore communityKindStore;
     private final MembershipLedger membershipLedger;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void hold(String organizationId) {
+
+        communityStore.hold(organizationId);
+    }
 
     @Override
     @Transactional

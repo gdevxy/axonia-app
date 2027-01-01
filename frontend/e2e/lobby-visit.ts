@@ -6,16 +6,30 @@ import { lobbyItem, lobbyItems, stubLobby } from "./lobby-support";
 
 const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString();
 
+const upNext = {
+  title: "Exactly once, really",
+  scheduledAt: inTwoDays,
+  hasTime: true,
+  zone: "Europe/Zurich",
+};
+
 const kafka = lobbyItem({
   id: 31,
   slug: "kafka-circle",
   name: "Kafka Circle",
   nextSessionThisWeek: true,
+  nextSession: upNext,
+});
+
+/** A community and a session whose names take every line they are given. */
+export const atLength = lobbyItem({
+  id: 31,
+  slug: "kafka-circle",
+  nextSessionThisWeek: true,
+  name: "Developer Experience and Platform Reliability Engineering Guild",
   nextSession: {
-    title: "Exactly once, really",
-    scheduledAt: inTwoDays,
-    hasTime: true,
-    zone: "Europe/Zurich",
+    ...upNext,
+    title: "Zuverlaessigkeitsengineeringarbeitsgruppenabschlussveranstaltung",
   },
 });
 
@@ -62,17 +76,27 @@ export const rhythm = [
 export async function visitLobby(
   page: Page,
   met = rhythm,
-  title = "12 sessions held, 2 communities",
+  title = "12 sessions held, 2 communities, one memory",
+  {
+    permissions = [],
+    next = kafka,
+  }: { permissions?: string[]; next?: unknown } = {},
 ): Promise<void> {
   await stubReads(page, {
     ...shellOfCommunity,
     [`/axonia/communities/${SLUG}/members`]: { ...member, role: "MEMBER" },
     "/axonia/lobby/rhythm": met,
   });
-  await stubLobby(page, lobby, [kafka]);
+  await page.route("**/axonia/access/me", (route) =>
+    route.fulfill({ json: { permissions } }),
+  );
+  const shelves = lobby.shelves.map((shelf) =>
+    shelf.key === "THIS_WEEK" ? { ...shelf, items: [next] } : shelf,
+  );
+  await stubLobby(page, { ...lobby, shelves }, [kafka]);
   await page.goto("/communities");
   await expect(
-    page.getByRole("heading", { level: 1, name: `${title}, one memory` }),
+    page.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible();
 }
 

@@ -147,6 +147,8 @@ class CloudPersonalDataFootprintTest extends CloudFootprintTestSupport {
                 + "(:org, 'layer3-user', 'LEFT', now())", Map.of("org", ORG));
         jdbc.update("INSERT INTO organization_return (organization_id, subject, returned_at) VALUES "
                 + "(:org, 'layer3-user', now())", Map.of("org", ORG));
+        jdbc.update("INSERT INTO company_space_notice (organization_id, subject, community_name, created_at) VALUES "
+                + "(:org, 'layer3-user', 'Layer 3 Guild', now())", Map.of("org", ORG));
         jdbc.update("INSERT INTO person_ring (subject, ring, created_at, updated_at) VALUES ('layer3-user', 'GOLD', "
                 + "now(), now())", Map.of());
         seedStanding();

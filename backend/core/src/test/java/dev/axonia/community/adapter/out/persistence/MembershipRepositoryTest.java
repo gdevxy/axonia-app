@@ -289,4 +289,22 @@ class MembershipRepositoryTest extends CoreJdbcTestSupport {
         assertThat(second.getContent()).extracting(Membership::userId).containsExactly("u-carl", "u-dina");
         assertThat(second.getTotalElements()).isEqualTo(5);
     }
+
+    @Test
+    void theRosterNewestFirst() {
+
+        // given
+        var id = communityId();
+        for (var userId : List.of("alice", "bob", "carol")) {
+            membershipRepository.save(MembershipEntityMother.any().communityId(id).userId(userId).build());
+        }
+
+        // when
+        var actual = membershipRepository.findByOrganizationIdAndCommunityIdOrderByCreatedAtDescIdDesc("default", id);
+
+        // then
+        assertThat(actual).extracting(MembershipEntity::getUserId).containsExactly("carol", "bob", "alice");
+        assertThat(membershipRepository.findByOrganizationIdAndCommunityIdOrderByCreatedAtDescIdDesc("other", id))
+                .isEmpty();
+    }
 }

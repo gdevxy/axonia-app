@@ -1,21 +1,29 @@
 package dev.axonia.broker.adapter.out.keycloak;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import dev.axonia.broker.configuration.KeycloakAdminClients;
 import dev.axonia.broker.configuration.KeycloakGroupsProperties;
 import dev.axonia.shared.api.error.ConflictException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -673,5 +681,114 @@ class KeycloakHubOrganizationsAdapterTest {
 
         server.expect(requestTo(MEMBERS_URL + "/sub-123")).andExpect(method(HttpMethod.GET))
                 .andRespond(withStatus(answer));
+    }
+
+    @Test
+    void memberSubjects_readsEveryPage() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL))
+                .andRespond(withSuccess("[{\"id\":\"kc-1\",\"alias\":\"rust-hub\"}]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_CREATE_URL + "/kc-1/members?first=0&max=100"))
+                .andRespond(withSuccess(members(0, 100), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_CREATE_URL + "/kc-1/members?first=90&max=100"))
+                .andRespond(withSuccess(members(90, 11), MediaType.APPLICATION_JSON));
+
+        // when
+        var actual = adapter.memberSubjects("rust-hub");
+
+        // then
+        assertThat(actual).hasSize(101).doesNotHaveDuplicates().contains("member-0", "member-100");
+        server.verify();
+    }
+
+    /** Everybody after somebody who leaves between two readings moves up by one. */
+    @Test
+    void memberSubjects_missesNobodyWhenSomebodyLeavesBetweenTwoPages() {
+
+        // given
+        var everybody = IntStream.range(0, 101).boxed().toList();
+        var afterOneLeft = IntStream.range(1, 101).boxed().toList();
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL))
+                .andRespond(withSuccess("[{\"id\":\"kc-1\",\"alias\":\"rust-hub\"}]", MediaType.APPLICATION_JSON));
+        var readings = new AtomicInteger();
+        server.expect(ExpectedCount.manyTimes(), requestTo(startsWith(ORG_CREATE_URL + "/kc-1/members?first=")))
+                .andRespond(request -> {
+                    var list = readings.getAndIncrement() == 0 ? everybody : afterOneLeft;
+                    var first = Integer.parseInt(
+                            UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams().getFirst("first"));
+                    return withSuccess(
+                            list.stream().skip(first).limit(100).map(number -> "{\"id\":\"member-" + number + "\"}")
+                                    .collect(Collectors.joining(",", "[", "]")),
+                            MediaType.APPLICATION_JSON).createResponse(request);
+                });
+
+        // when / then
+        assertThat(adapter.memberSubjects("rust-hub")).contains("member-100");
+    }
+
+    @Test
+    void isAccountGone_saysSoOnlyWhenTheAccountIsNotFound() {
+
+        // when / then
+        assertThat(accountAnswering(HttpStatus.NOT_FOUND).isAccountGone("sub-123")).isTrue();
+        assertThat(accountAnswering(HttpStatus.OK).isAccountGone("sub-123")).isFalse();
+        assertThatThrownBy(() -> accountAnswering(HttpStatus.BAD_GATEWAY).isAccountGone("sub-123"))
+                .isInstanceOf(RestClientException.class);
+    }
+
+    private KeycloakHubOrganizationsAdapter accountAnswering(HttpStatus answer) {
+
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/admin/realms/" + REALM + "/users/sub-123"))
+                .andExpect(method(HttpMethod.GET)).andRespond(withStatus(answer));
+        return adapterOn(builder);
+    }
+
+    @Test
+    void memberSubjects_failsWhenAPageCannotBeRead() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL))
+                .andRespond(withSuccess("[{\"id\":\"kc-1\",\"alias\":\"rust-hub\"}]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_CREATE_URL + "/kc-1/members?first=0&max=100"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        // when / then
+        assertThatThrownBy(() -> adapter.memberSubjects("rust-hub")).isInstanceOf(RestClientException.class);
+    }
+
+    @Test
+    void memberSubjects_isNobodyForAnUnknownOrganization() {
+
+        // given
+        var builder = RestClient.builder().baseUrl(BASE_URL);
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var adapter = adapterOn(builder);
+        server.expect(requestTo(TOKEN_ENDPOINT)).andRespond(withSuccess(TOKEN_JSON, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ORG_SEARCH_URL)).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        // when / then
+        assertThat(adapter.memberSubjects("rust-hub")).isEmpty();
+    }
+
+    private static String members(int from, int count) {
+
+        return IntStream.range(from, from + count).mapToObj(number -> "{\"id\":\"member-" + number + "\"}")
+                .collect(Collectors.joining(",", "[", "]"));
     }
 }

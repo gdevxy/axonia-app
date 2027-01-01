@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
 import dev.axonia.PurgerTestSupport;
 import dev.axonia.media.api.MediaStorage;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class IdentityDataPurgerTest extends PurgerTestSupport {
 
@@ -36,6 +38,24 @@ class IdentityDataPurgerTest extends PurgerTestSupport {
         reset(mediaStorage);
     }
 
+    /** Object storage has no rollback, so nothing is deleted there for a purge that does not commit. */
+    @Test
+    void storedImagesStayUntilThePurgeIsCommitted() {
+
+        // given
+        jdbc.update(
+                "INSERT INTO identity_user (organization_id, user_id, display_name, avatar_media_key, scim_id, "
+                        + "arrival, created_at, updated_at, version) VALUES (:org, 'avatar-user', 'Avatar User', "
+                        + "'avatars/default/doomed.jpg', 'scim-avatar-user', 'SYNCED', now(), now(), 0)",
+                Map.of("org", ORG));
+
+        // when
+        purger.purge(ORG);
+
+        // then
+        verifyNoInteractions(mediaStorage);
+    }
+
     @Test
     void purgeEmptiesEveryIdentityTableForTheOrganization() {
 
@@ -44,6 +64,7 @@ class IdentityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count("identity_user")).isZero();
@@ -71,6 +92,7 @@ class IdentityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         verify(mediaStorage).delete("avatars/default/doomed.jpg");
@@ -93,6 +115,7 @@ class IdentityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         verify(mediaStorage).delete("avatars/default/own.png");
@@ -112,6 +135,7 @@ class IdentityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then - orphaned blob accepted, missing rows not
         assertThat(count("identity_user")).isZero();

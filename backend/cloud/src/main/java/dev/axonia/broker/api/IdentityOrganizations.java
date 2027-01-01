@@ -1,5 +1,7 @@
 package dev.axonia.broker.api;
 
+import java.util.List;
+
 /**
  * Outbound port for provisioning self-serve hub Organizations in the identity broker.
  *
@@ -28,6 +30,17 @@ public interface IdentityOrganizations {
      * holds. The person's account always survives, also when a company login created it.
      */
     void removeMember(String alias, String userSubject);
+
+    /**
+     * Whether the identity provider says that it holds no account of this person any more. Fails when it cannot say.
+     */
+    boolean isAccountGone(String userSubject);
+
+    /**
+     * Everybody the identity provider counts as a member, by subject; nobody when it holds no such organization. Fails
+     * when they cannot all be read.
+     */
+    List<String> memberSubjects(String alias);
 
     /**
      * Passes on the hub's new name. Another hub may have the same one. The organization must already exist - a missing

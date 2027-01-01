@@ -17,12 +17,6 @@ export function LeaveCompany() {
 
 function Leave({ name }: Readonly<{ name: string }>) {
   const [confirming, setConfirming] = useState(false);
-  const leave = useLeaveCompany();
-
-  function cancel() {
-    leave.reset();
-    setConfirming(false);
-  }
 
   return (
     <div>
@@ -30,16 +24,34 @@ function Leave({ name }: Readonly<{ name: string }>) {
         <LogOut size={16} aria-hidden />
         Leave this company
       </Button>
-      <ConfirmActionDialog
+      <LeaveCompanyDialog
+        name={name}
         isOpen={confirming}
-        title={`Leave ${name}?`}
-        body="Access ends at once. Contributions stay. Only an Owner can let this account back in."
-        error={leave.isError ? leavingErrorMessage(leave.error) : null}
-        confirmLabel="Leave"
-        isPending={leave.isPending || leave.isSuccess}
-        onCancel={cancel}
-        onConfirm={() => leave.mutate()}
+        onCancel={() => setConfirming(false)}
       />
     </div>
+  );
+}
+
+export function LeaveCompanyDialog({
+  name,
+  isOpen,
+  onCancel,
+}: Readonly<{ name: string; isOpen: boolean; onCancel: () => void }>) {
+  const leave = useLeaveCompany();
+  return (
+    <ConfirmActionDialog
+      isOpen={isOpen}
+      title={`Leave ${name}?`}
+      body="Access ends at once. Contributions stay. An invite link or an Owner can bring this account back."
+      error={leave.isError ? leavingErrorMessage(leave.error) : null}
+      confirmLabel="Leave"
+      isPending={leave.isPending || leave.isSuccess}
+      onCancel={() => {
+        leave.reset();
+        onCancel();
+      }}
+      onConfirm={() => leave.mutate()}
+    />
   );
 }

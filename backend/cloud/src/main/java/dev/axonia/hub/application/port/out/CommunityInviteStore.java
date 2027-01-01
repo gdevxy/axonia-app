@@ -24,6 +24,9 @@ public interface CommunityInviteStore {
     /** Revokes every link of the hub that has not been revoked yet. */
     void revokeAll(String organizationId, Instant at);
 
+    /** Every link of the hub is gone afterwards, as if there had never been one. */
+    void deleteAll(String organizationId);
+
     /**
      * Atomically consumes one use, re-checking the whole validity predicate, so a racing last-use accept resolves in
      * the database. False when the invite was no longer usable.

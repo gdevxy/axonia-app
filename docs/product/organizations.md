@@ -4,7 +4,7 @@
 - **Context:** `dev.axonia.organization` + `dev.axonia.identity` (backend) · `src/features/identity` + `src/features/admin` (frontend) · `src/cloud/features/sso` (login methods and domain claims)
 - **Roadmap:** [[docs/roadmap/0006-enterprise-foundation]] · [[docs/roadmap/0021-self-serve-social-signup-and-community-hubs]] · [[docs/roadmap/0040-soft-disable-suspend-or-archive-an-organization]]
 - **Decision:** [[docs/adr/0011-organization-as-the-single-tenancy-boundary]] · [[docs/adr/0012-enterprise-organizations-are-provisioned]] · [[docs/adr/0016-the-off-switch-is-enforced-at-axonias-request-edge]] · [[docs/adr/0067-axonia-online-has-no-back-office]] · [[docs/adr/0072-anybody-can-open-a-company]] · [[backend/docs/adr/0002-cross-organization-identity-and-token-scoped-switching]]
-- **Updated:** 2026-12-31
+- **Updated:** 2027-01-01
 
 ## Purpose
 
@@ -37,6 +37,7 @@ Confluent.
   complete, always private, never mixed with the public hub space) or **Community Hub**
   (self-serve, created by whoever makes one, who becomes its Owner). One entity, two
   governance modes; the hub side is described in [[docs/product/hub]].
+  A hub can become an enterprise Organization, and never the other way round.
 - **Founding** - bringing an enterprise Organization into existence, **complete or not at
   all**: registry identity, role catalogue, an Owner binding, and its three starting
   vocabularies, in one stroke. The Self-hosted edition founds its Organization at the first
@@ -115,7 +116,7 @@ Confluent.
   **rejected outright**, never a reason to conjure one: a stale session scoped to a deleted
   hub, or a realm and database that have drifted apart, fails loudly rather than resurrecting
   or silently tolerating a phantom Organization. Who may act within one is the role bindings of [[docs/product/access]].
-  Opening and deleting are owned by [[docs/product/hub]], for communities and for companies that a person opened, and deletion removes the registry entry with everything else.
+  Opening, converting and deleting are owned by [[docs/product/hub]], for communities and for companies that a person opened, and deletion removes the registry entry with everything else.
   A provisioned company has no in-app surface to delete it.
 - **Remove somebody, and let them back in.** An Owner removes a person from the users list, or in a community hub from its member list.
   Their access ends with their next request, whatever credential it carries: roles, community memberships and the profile end in one act, and what they contributed stays.
@@ -153,6 +154,8 @@ through `backend/cloud/src/main/resources/db/devseed/R__dev_seed.sql` for local 
   least one Owner, and its three starting vocabularies are created together, in one stroke,
   never a bare registry row with nothing behind it. A half-built Organization is worse than
   none, because it looks reachable and is not.
+- **Changing its kind leaves an Organization the same one.** Its identifier stays, so sessions, links and everything that refers to it go on.
+  It takes a name of its own, its Owner role gains every permission that applies now, and who holds which role stays.
 - **The departure is a record of its own.** It names the Organization, the person, whether they were removed, left or were switched off by the directory, and when.
   It is not a flag on the profile, and it does not say who did the removing.
   A removal by an Owner stands whatever the directory says, and only an Owner lifts it.

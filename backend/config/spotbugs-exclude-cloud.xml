@@ -139,4 +139,12 @@
 		<Class name="~dev\.axonia\.broker\.(adapter\.out\.identity\.KeycloakOrganizationMembershipAdapter|application\.SuccessionRetentionUnit)"/>
 		<Bug pattern="EI_EXPOSE_REP2"/>
 	</Match>
+	<!--
+		What a conversion answers and what it is asked: built once by Jackson or by the service, read and
+		never mutated. Convention is exclusion, not copyOf. Narrowly scoped.
+	-->
+	<Match>
+		<Class name="~dev\.axonia\.hub\.application\.Conversion(Preview|Request)"/>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
 </FindBugsFilter>

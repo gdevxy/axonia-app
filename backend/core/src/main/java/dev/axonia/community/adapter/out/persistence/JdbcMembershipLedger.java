@@ -80,6 +80,15 @@ public class JdbcMembershipLedger implements MembershipLedger {
 
     @Override
     @Transactional(readOnly = true)
+    public List<MembershipRecord> newestFirst(String organizationId, Long communityId) {
+
+        return membershipRepository
+                .findByOrganizationIdAndCommunityIdOrderByCreatedAtDescIdDesc(organizationId, communityId).stream()
+                .map(JdbcMembershipLedger::toRecord).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<String> memberUserIds(String organizationId, Long communityId) {
 
         return membershipRepository.findUserIdsByOrganizationIdAndCommunityId(organizationId, communityId);

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
 import dev.axonia.PurgerTestSupport;
 import dev.axonia.media.api.MediaStorage;
@@ -17,6 +18,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class CommunityDataPurgerTest extends PurgerTestSupport {
 
@@ -36,6 +38,20 @@ class CommunityDataPurgerTest extends PurgerTestSupport {
         reset(mediaStorage);
     }
 
+    /** Object storage has no rollback, so nothing is deleted there for a purge that does not commit. */
+    @Test
+    void storedImagesStayUntilThePurgeIsCommitted() {
+
+        // given
+        seedCommunityGraph();
+
+        // when
+        purger.purge(ORG);
+
+        // then
+        verifyNoInteractions(mediaStorage);
+    }
+
     @Test
     void purgeEmptiesCommunityTablesAndDeletesStoredMedia() {
 
@@ -44,6 +60,7 @@ class CommunityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count("memberships")).isZero();
@@ -62,6 +79,7 @@ class CommunityDataPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count("communities")).isZero();

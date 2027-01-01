@@ -49,7 +49,7 @@ class KeycloakClosingOrganizationsTest {
         // given
         found();
         answers(MEMBERS + "&first=0&max=100", members(0, 100, "MANAGED"));
-        answers(MEMBERS + "&first=100&max=100", members(100, 1, "MANAGED"));
+        answers(MEMBERS + "&first=90&max=100", members(90, 11, "MANAGED"));
 
         // when
         var members = sut.managedMembersOf("northwind");

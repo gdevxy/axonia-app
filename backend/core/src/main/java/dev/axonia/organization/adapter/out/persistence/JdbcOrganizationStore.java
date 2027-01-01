@@ -6,8 +6,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.OrganizationRegistration;
 import dev.axonia.organization.application.port.out.OrganizationStore;
+import dev.axonia.organization.domain.KindChange;
 import dev.axonia.organization.domain.RegistryEntry;
 import lombok.RequiredArgsConstructor;
 
@@ -52,6 +54,18 @@ public class JdbcOrganizationStore implements OrganizationStore {
     @Transactional
     public int rename(String id, String name, Instant updatedAt) {
         return repository.rename(id, name, updatedAt);
+    }
+
+    @Override
+    @Transactional
+    public int renameWhile(OrganizationKind kind, String id, String name, Instant updatedAt) {
+        return repository.renameWhile(kind, id, name, updatedAt);
+    }
+
+    @Override
+    @Transactional
+    public int convert(String id, KindChange change, Instant updatedAt) {
+        return repository.convert(id, change, updatedAt);
     }
 
     @Override

@@ -13,6 +13,7 @@ TRUNCATE TABLE
     billing_webhook_event,
     community_invite,
     company_space,
+    company_space_notice,
     email_domain_settlement,
     hub_card,
     identity_organization_removal,

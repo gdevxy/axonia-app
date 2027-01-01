@@ -46,6 +46,9 @@ public interface CommunityRepository
 
     long countByOrganizationIdAndKindId(String organizationId, Long kindId);
 
+    @Query("SELECT id FROM communities WHERE organization_id = :organizationId ORDER BY id FOR NO KEY UPDATE")
+    List<Long> hold(@Param("organizationId") String organizationId);
+
     @Modifying
     @Query("UPDATE communities SET kind_id = :target WHERE organization_id = :organizationId AND kind_id = :source")
     void reassignKind(@Param("organizationId") String organizationId, @Param("source") Long source,

@@ -2,6 +2,7 @@ package dev.axonia.community.adapter.out.persistence;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,8 +19,11 @@ import dev.axonia.community.api.CommunityStatus;
 import dev.axonia.community.api.MembershipFilter;
 import dev.axonia.community.application.port.out.CommunitySearch;
 import dev.axonia.community.domain.CommunityRecord;
+import dev.axonia.shared.api.error.ConflictException;
+import dev.axonia.shared.api.error.NotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JdbcCommunityStoreIntegrationTest extends CoreJdbcTestSupport {
 
@@ -61,6 +65,44 @@ class JdbcCommunityStoreIntegrationTest extends CoreJdbcTestSupport {
         otherOpenGuild = save(kindId, "default", "second-guild", "Second Guild", CommunityStatus.ACTIVE);
         save(kindId, "default", "archived-guild", "Archived Guild", CommunityStatus.ARCHIVED);
         save(kindId, "elsewhere", "foreign-guild", "Foreign Guild", CommunityStatus.ACTIVE);
+    }
+
+    @Test
+    void save_says_so_when_somebody_else_changed_the_community() {
+
+        // given
+        var read = sut.findBySlug("default", "open-guild").orElseThrow();
+        sut.save(read.toBuilder().name("Theirs").build());
+
+        // when / then
+        assertThatThrownBy(() -> sut.save(read.toBuilder().name("Mine").build())).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "CONCURRENT_UPDATE");
+        assertThat(sut.findBySlug("default", "open-guild")).map(CommunityRecord::getName).contains("Theirs");
+    }
+
+    @Test
+    void save_finds_no_community_once_it_is_deleted() {
+
+        // given
+        var read = sut.findBySlug("default", "open-guild").orElseThrow();
+        communityRepository.deleteById(read.getId());
+
+        // when / then
+        assertThatThrownBy(() -> sut.save(read.toBuilder().name("Mine").build())).isInstanceOf(NotFoundException.class)
+                .hasMessage("Community not found: open-guild");
+    }
+
+    /** Postgres writes whoever locks a row into its xmax. */
+    @Test
+    void hold_locks_every_community_of_the_organization_and_no_other() {
+
+        // when
+        sut.hold("default");
+
+        // then
+        assertThat(jdbc.queryForList("SELECT slug FROM communities WHERE xmax::text <> '0' AND slug IN (:slugs)",
+                Map.of("slugs", List.of("open-guild", "archived-guild", "foreign-guild")), String.class))
+                .containsExactlyInAnyOrder("open-guild", "archived-guild");
     }
 
     @Test

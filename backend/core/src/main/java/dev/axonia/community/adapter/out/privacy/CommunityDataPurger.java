@@ -1,16 +1,14 @@
 package dev.axonia.community.adapter.out.privacy;
 
 import java.util.Map;
-import java.util.Objects;
 
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.personaldata.OrganizationDataPurger;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Removes every community row for one organization — hub tenant deletion's community slice. Runs after the events
@@ -18,7 +16,6 @@ import lombok.extern.slf4j.Slf4j;
  * hero) is deleted best-effort: a storage failure is logged, never fatal — orphaned blobs are acceptable residue,
  * missing tenant rows are not.
  */
-@Slf4j
 @Component
 @Order(CommunityDataPurger.PURGE_ORDER)
 @RequiredArgsConstructor
@@ -27,7 +24,7 @@ public class CommunityDataPurger implements OrganizationDataPurger {
     public static final int PURGE_ORDER = 20;
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final MediaStorage mediaStorage;
+    private final StoredMediaRemoval storedMedia;
 
     @Override
     public void purge(String organizationId) {
@@ -42,22 +39,10 @@ public class CommunityDataPurger implements OrganizationDataPurger {
 
     private void deleteStoredMedia(Map<String, String> params) {
 
-        var badgeKeys = jdbc.queryForList(
-                "SELECT badge_key FROM communities WHERE organization_id = :org AND badge_key IS NOT NULL", params,
-                String.class);
-        var heroKeys = jdbc.queryForList(
-                "SELECT hero_key FROM communities WHERE organization_id = :org AND hero_key IS NOT NULL", params,
-                String.class);
-        badgeKeys.stream().filter(Objects::nonNull).forEach(this::deleteQuietly);
-        heroKeys.stream().filter(Objects::nonNull).forEach(this::deleteQuietly);
-    }
-
-    private void deleteQuietly(String key) {
-
-        try {
-            mediaStorage.delete(key);
-        } catch (RuntimeException ex) {
-            log.warn("Orphaned media blob '{}' — storage delete failed during tenant purge", key, ex);
-        }
+        storedMedia.afterCommit(jdbc.queryForList("""
+                SELECT badge_key FROM communities WHERE organization_id = :org AND badge_key IS NOT NULL
+                UNION ALL
+                SELECT hero_key FROM communities WHERE organization_id = :org AND hero_key IS NOT NULL
+                """, params, String.class));
     }
 }

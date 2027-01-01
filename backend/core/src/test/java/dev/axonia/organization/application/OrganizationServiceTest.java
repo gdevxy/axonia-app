@@ -17,6 +17,7 @@ import dev.axonia.organization.api.OrganizationRegistration;
 import dev.axonia.organization.api.spi.OrganizationWriteGate;
 import dev.axonia.organization.application.port.out.OrganizationContext;
 import dev.axonia.organization.application.port.out.OrganizationStore;
+import dev.axonia.organization.domain.KindChange;
 import dev.axonia.organization.domain.RegistryEntry;
 import dev.axonia.organization.domain.RegistryEntryMother;
 import dev.axonia.shared.api.error.ForbiddenException;
@@ -276,5 +277,38 @@ class OrganizationServiceTest {
 
     private RegistryEntry enterpriseEntry(String id) {
         return RegistryEntryMother.any().id(id).name(id).kind(OrganizationKind.ENTERPRISE).build();
+    }
+
+    @Test
+    void renameWhileWritesTheNameOnlyWhileTheKindHolds() {
+
+        // given
+        when(store.renameWhile(OrganizationKind.HUB, "rust-hub", "Rustaceans", FIXED_CLOCK.instant())).thenReturn(1);
+
+        // when / then
+        assertThat(sut.renameWhile(OrganizationKind.HUB, "rust-hub", "Rustaceans")).isTrue();
+        assertThat(sut.renameWhile(OrganizationKind.ENTERPRISE, "rust-hub", "Rustaceans")).isFalse();
+    }
+
+    @Test
+    void convertWritesTheKindAndTheNameTogether() {
+
+        // given
+        when(store.convert("rust-hub", new KindChange(OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Northwind"),
+                FIXED_CLOCK.instant())).thenReturn(1);
+
+        // when
+        sut.convert("rust-hub", OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Northwind");
+
+        // then
+        verifyNoMoreInteractions(store);
+    }
+
+    @Test
+    void convertingAnotherKindThanSaidIsABrokenInvariant() {
+
+        // when / then
+        assertThatThrownBy(() -> sut.convert("acme", OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Acme"))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -90,6 +90,9 @@ public interface MembershipRepository
     Page<MembershipEntity> findByOrganizationIdAndCommunityId(String organizationId, Long communityId,
             Pageable pageable);
 
+    List<MembershipEntity> findByOrganizationIdAndCommunityIdOrderByCreatedAtDescIdDesc(String organizationId,
+            Long communityId);
+
     /**
      * The roster as bare user ids, to narrow a directory name search to the community's members before its limit
      * applies.

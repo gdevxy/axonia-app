@@ -5,10 +5,9 @@ import java.util.Map;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import dev.axonia.media.api.MediaStorage;
+import dev.axonia.media.api.StoredMediaRemoval;
 import dev.axonia.shared.api.personaldata.OrganizationDataPurger;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Removes every identity row for one organization - hub tenant deletion's identity slice.
@@ -21,13 +20,12 @@ import lombok.extern.slf4j.Slf4j;
  * A table another module owns is deleted by that module's own {@link OrganizationDataPurger}; none carries a foreign
  * key to or from any identity table, so the purgers have no ordering dependency on each other.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class IdentityDataPurger implements OrganizationDataPurger {
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final MediaStorage mediaStorage;
+    private final StoredMediaRemoval storedMedia;
 
     @Override
     public void purge(String organizationId) {
@@ -54,15 +52,6 @@ public class IdentityDataPurger implements OrganizationDataPurger {
                 + "WHERE organization_id = :org AND avatar_media_key IS NOT NULL " + "UNION ALL "
                 + "SELECT avatar_override_key AS key FROM identity_user "
                 + "WHERE organization_id = :org AND avatar_override_key IS NOT NULL", params, String.class);
-        keys.forEach(this::deleteQuietly);
-    }
-
-    private void deleteQuietly(String key) {
-
-        try {
-            mediaStorage.delete(key);
-        } catch (RuntimeException ex) {
-            log.warn("Orphaned media blob '{}' - storage delete failed during tenant purge", key, ex);
-        }
+        storedMedia.afterCommit(keys);
     }
 }

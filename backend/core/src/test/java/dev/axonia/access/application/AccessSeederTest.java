@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -312,5 +313,32 @@ class AccessSeederTest {
         // when / then
         assertThat(sut.labelOf("acme", "sub-1")).contains("Ada Lovelace");
         assertThat(sut.labelOf("acme", "sub-2")).isEmpty();
+    }
+
+    @Test
+    void completeEnterpriseAccess_addsWhatAppliesNowAndKeepsWhatWasGranted() {
+
+        // given
+        when(roleStore.findByName("acme", "Owner")).thenReturn(Optional.of(RoleDefinition.builder().id(41L)
+                .name("Owner").system(true).permissions(List.of("role:write", "custom:write")).build()));
+        when(roleStore.findByName("acme", "Member")).thenReturn(Optional.of(RoleDefinition.builder().id(42L)
+                .name("Member").system(true).permissions(List.of("custom:read")).build()));
+
+        // when
+        sut.completeEnterpriseAccess("acme");
+
+        // then
+        var roles = ArgumentCaptor.forClass(RoleDefinition.class);
+        verify(roleStore, times(2)).save(roles.capture());
+        var owner = roles.getAllValues().getFirst();
+        var member = roles.getAllValues().getLast();
+        assertThat(owner.id()).isEqualTo(41L);
+        assertThat(owner.description()).isEqualTo(FoundingRoles.OWNER_OF_AN_ORGANIZATION);
+        assertThat(owner.permissions()).doesNotHaveDuplicates().contains("custom:write")
+                .containsAll(Permission.OPEN.stream().map(Permission::code).toList());
+        assertThat(member.id()).isEqualTo(42L);
+        assertThat(member.description()).isEqualTo(FoundingRoles.MEMBER_OF_AN_ORGANIZATION);
+        assertThat(member.permissions()).containsExactly("custom:read");
+        verifyNoInteractions(bindingStore);
     }
 }

@@ -3,6 +3,8 @@ package dev.axonia.departure.application;
 import java.sql.SQLException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -16,6 +18,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** What becomes of a removal the identity provider did not take. */
 class IdentityRemovalTest extends DepartureTestSupport {
@@ -100,6 +103,42 @@ class IdentityRemovalTest extends DepartureTestSupport {
 
         // then
         verify(identityOrganizations, never()).removeMember(company, ALICE);
+    }
+
+    /** Nothing is kept of somebody who is gone altogether. What a directory said of them stays the directory's. */
+    @ParameterizedTest
+    @CsvSource({"LEFT, 0", "REMOVED, 0", "DIRECTORY, 1"})
+    void aDepartureGoesWithTheAccount(String reason, long kept) throws SQLException {
+
+        // given
+        var company = company();
+        asOwner("INSERT INTO organization_departure (organization_id, subject, reason, departed_at) "
+                + "VALUES ('%s', '%s', '%s', now())".formatted(company, ALICE, reason));
+        when(identityOrganizations.isAccountGone(ALICE)).thenReturn(true);
+
+        // when
+        sut.tick();
+
+        // then
+        assertThat(rows("organization_departure", "subject", company, ALICE)).isEqualTo(kept);
+        assertThat(pending(company)).isZero();
+    }
+
+    @Test
+    void aDepartureStaysWhileTheIdentityProviderCannotSayWhetherTheAccountIsThere() throws SQLException {
+
+        // given
+        var company = company();
+        asOwner("INSERT INTO organization_departure (organization_id, subject, reason, departed_at) "
+                + "VALUES ('%s', '%s', 'REMOVED', now())".formatted(company, ALICE));
+        when(identityOrganizations.isAccountGone(ALICE)).thenThrow(new IllegalStateException("kc down"));
+
+        // when
+        sut.tick();
+
+        // then
+        assertThat(departures(company, ALICE, "REMOVED")).isOne();
+        assertThat(pending(company)).isOne();
     }
 
     private String companyWithoutAliceWhileTheIdentityProviderIsDown() throws SQLException {

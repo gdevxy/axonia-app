@@ -3,11 +3,15 @@ package dev.axonia.hub.application;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -86,5 +90,28 @@ abstract class CompanyTestSupport extends DepartureTestSupport {
             }
         }
         return results;
+    }
+
+    /** How many rows every table holds for an Organization; a table with none is absent. */
+    protected Map<String, Long> rowsPerTable(String organizationId) throws SQLException {
+
+        var held = new TreeMap<String, Long>();
+        for (var table : organizationTables()) {
+            var column = "organization".equals(table) ? "id" : "organization_id";
+            var rows = countAsOwner("SELECT count(*) FROM %s WHERE %s = '%s'".formatted(table, column, organizationId));
+            if (rows > 0) {
+                held.put(table, rows);
+            }
+        }
+        return held;
+    }
+
+    private Set<String> organizationTables() {
+        return jdbc.queryForList("""
+                SELECT c.table_name FROM information_schema.columns c
+                JOIN information_schema.tables t USING (table_schema, table_name)
+                WHERE c.column_name = 'organization_id' AND c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+                UNION SELECT 'organization'
+                """, Map.of(), String.class).stream().collect(Collectors.toSet());
     }
 }

@@ -29,6 +29,7 @@ import dev.axonia.media.api.MediaLinks;
 import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.OrganizationLifecycleState;
+import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
@@ -37,6 +38,7 @@ import dev.axonia.shared.api.error.NotFoundException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -51,6 +53,8 @@ class InviteServiceTest {
     private CommunityInviteAccess inviteAccess;
     @Mock
     private Organizations organizations;
+    @Mock
+    private OrganizationRegistry registry;
     @Mock
     private ClaimsReader claimsReader;
     @Mock
@@ -69,6 +73,8 @@ class InviteServiceTest {
 
     private void stubHub() {
         when(organizations.current())
+                .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build());
+        lenient().when(registry.lockMembership("rust-hub"))
                 .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.HUB).build());
     }
 
@@ -404,5 +410,23 @@ class InviteServiceTest {
         // when / then
         assertThat(sut.preview("aB3xK9pQ2fZ", null).inviterName()).isNull();
         assertThat(sut.preview("aB3xK9pQ2fZ", null).badgeUrl()).isNull();
+    }
+
+    @Test
+    void aHubThatBecameACompanyMeanwhileTakesNoLinkAndLosesNone() {
+
+        // given
+        stubHub();
+        stubAda();
+        when(inviteAccess.canInviteMembers("rust-hub", "sub-1")).thenReturn(true);
+        when(registry.lockMembership("rust-hub"))
+                .thenReturn(Organization.builder().id("rust-hub").kind(OrganizationKind.ENTERPRISE).build());
+
+        // when / then
+        assertThatThrownBy(() -> sut.create("rust-hub", new CreateInviteRequest(null, null)))
+                .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "INVITES_HUB_ONLY");
+        assertThatThrownBy(() -> sut.revoke("rust-hub", 11L)).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "INVITES_HUB_ONLY");
+        verifyNoInteractions(inviteStore);
     }
 }

@@ -826,4 +826,17 @@ class MembershipServiceTest {
         assertThatThrownBy(() -> sut.join("backend-guild")).isInstanceOf(ForbiddenException.class);
         verify(membershipLedger, never()).save(any());
     }
+
+    @Test
+    void membersOf_keepsTheOrderOfTheLedger() {
+
+        // given
+        when(membershipLedger.newestFirst("acme", 1L))
+                .thenReturn(List.of(MembershipRecord.builder().userId("user-2").build(),
+                        MembershipRecord.builder().userId("user-1").build()));
+
+        // when / then
+        assertThat(sut.membersOf("acme", 1L)).extracting(Membership::userId).containsExactly("user-2", "user-1");
+        verifyNoInteractions(organizationContext);
+    }
 }

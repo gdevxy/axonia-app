@@ -1,6 +1,5 @@
 package dev.axonia.broker.adapter.out.keycloak;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,8 +18,6 @@ import dev.axonia.broker.configuration.KeycloakGroupsProperties;
  */
 @Component
 class KeycloakClosingOrganizations implements ClosingOrganizationAdmin {
-
-    static final int PAGE = 100;
 
     private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST = new ParameterizedTypeReference<>() {
     };
@@ -52,18 +49,9 @@ class KeycloakClosingOrganizations implements ClosingOrganizationAdmin {
 
     private List<String> managedMembers(String id) {
 
-        var members = new ArrayList<String>();
-        List<Map<String, Object>> page;
-        var first = 0;
-        do {
-            page = restClient.get().uri(
-                    "/admin/realms/{realm}/organizations/{id}/members?membershipType=MANAGED&first={first}&max={max}",
-                    props.realm(), id, first, PAGE).retrieve().requiredBody(LIST);
-            page.stream().filter(member -> !"UNMANAGED".equals(member.get("membershipType")))
-                    .forEach(member -> members.add((String) member.get("id")));
-            first += PAGE;
-        } while (page.size() == PAGE);
-        return List.copyOf(members);
+        return new KeycloakOrganizationMembers(restClient, props.realm()).managed(id).stream()
+                .filter(member -> !"UNMANAGED".equals(member.get("membershipType")))
+                .map(member -> (String) member.get("id")).toList();
     }
 
     private static boolean isConnectionOf(String id, Map<String, Object> provider) {

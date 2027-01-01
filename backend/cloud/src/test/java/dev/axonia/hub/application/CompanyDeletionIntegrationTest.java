@@ -2,10 +2,6 @@ package dev.axonia.hub.application;
 
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
@@ -377,27 +373,5 @@ class CompanyDeletionIntegrationTest extends CompanyTestSupport {
     private static long accountsAndRings(String subject) throws SQLException {
         return countAsOwner("SELECT (SELECT count(*) FROM platform_account WHERE subject = '" + subject
                 + "') + (SELECT count(*) FROM person_ring WHERE subject = '" + subject + "')");
-    }
-
-    private Map<String, Long> rowsPerTable(String organizationId) throws SQLException {
-
-        var held = new TreeMap<String, Long>();
-        for (var table : organizationTables()) {
-            var column = "organization".equals(table) ? "id" : "organization_id";
-            var rows = countAsOwner("SELECT count(*) FROM %s WHERE %s = '%s'".formatted(table, column, organizationId));
-            if (rows > 0) {
-                held.put(table, rows);
-            }
-        }
-        return held;
-    }
-
-    private Set<String> organizationTables() {
-        return jdbc.queryForList("""
-                SELECT c.table_name FROM information_schema.columns c
-                JOIN information_schema.tables t USING (table_schema, table_name)
-                WHERE c.column_name = 'organization_id' AND c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
-                UNION SELECT 'organization'
-                """, Map.of(), String.class).stream().collect(Collectors.toSet());
     }
 }

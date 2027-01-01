@@ -9,9 +9,12 @@ import dev.axonia.access.api.spi.PermissionCatalogue;
  */
 public record FoundingRoles(OwnerBinding owner, String ownerDescription, String memberDescription) {
 
+    public static final String OWNER_OF_AN_ORGANIZATION = "Full control of the organization, including deletion and "
+            + "ownership transfer.";
+    public static final String MEMBER_OF_AN_ORGANIZATION = "Baseline membership: browse and participate in communities";
+
     public static FoundingRoles ofAnOrganization(OwnerBinding owner) {
 
-        return new FoundingRoles(owner, "Full control of the organization, including deletion and ownership transfer.",
-                "Baseline membership: browse and participate in communities");
+        return new FoundingRoles(owner, OWNER_OF_AN_ORGANIZATION, MEMBER_OF_AN_ORGANIZATION);
     }
 }

@@ -60,10 +60,16 @@ public class OrganizationOwnership implements OwnerStandDown {
      */
     private boolean isSoleUserOwner(String organizationId, String subject) {
 
-        var owners = ownerBindings(organizationId).stream().filter(b -> USER.equals(b.subjectType()))
-                .map(SubjectBinding::subjectId).toList();
+        var owners = ownersOf(organizationId);
         return owners.contains(subject)
                 && noneCanAct(organizationId, owners.stream().filter(owner -> !owner.equals(subject)).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> ownersOf(String organizationId) {
+
+        return ownerBindings(organizationId).stream().filter(b -> USER.equals(b.subjectType()))
+                .map(SubjectBinding::subjectId).toList();
     }
 
     /** Somebody without a profile counts as able to act: they have only not visited yet. */

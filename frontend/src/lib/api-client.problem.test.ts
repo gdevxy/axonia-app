@@ -82,4 +82,18 @@ describe("a refused request value", () => {
     );
     expect(actual.field).toBeUndefined();
   });
+
+  it("hands on the whole problem, for a refusal that carries more than its code", async () => {
+    // given
+    const problem = { code: "members_changed", members: [{ userId: "amara" }] };
+    refuse(problem);
+
+    // when
+    const actual = await apiFetch("/axonia/hubs/1/conversion").catch(
+      (e: unknown) => e,
+    );
+
+    // then
+    expect((actual as ApiError).problem).toEqual(problem);
+  });
 });

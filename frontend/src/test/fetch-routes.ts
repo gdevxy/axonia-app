@@ -3,7 +3,7 @@ import { type MockInstance, vi } from "vitest";
 import { jsonResponse, urlOf } from "@/test/fetch";
 
 /**
- * Answers `fetch` by method and pathname: a body to send, or a function for one that changes. A
+ * Answers `fetch` by method and pathname: a body to send, a promise of one, or a function for one that changes. A
  * bare path answers a GET; anything not listed is a 404, as an unread endpoint would be.
  */
 export function stubFetchRoutes(
@@ -19,8 +19,8 @@ export function stubFetchRoutes(
     const answer = answers.get(key);
     const body: unknown =
       typeof answer === "function" ? (answer as () => unknown)() : answer;
-    return Promise.resolve(
-      body instanceof Response ? body : jsonResponse(body),
+    return Promise.resolve(body).then((settled) =>
+      settled instanceof Response ? settled : jsonResponse(settled),
     );
   });
   return spy;

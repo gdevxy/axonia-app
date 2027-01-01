@@ -48,14 +48,17 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe("LeaveCompany", () => {
-  it("asks first", async () => {
+  it("asks first, and says what ends, what stays and what leads back", async () => {
     // given
     renderInQueryClient(<LeaveCompany />);
 
     // when
-    await openConfirmation();
+    const confirmation = await openConfirmation();
 
     // then
+    expect(confirmation).toHaveTextContent(
+      "Access ends at once. Contributions stay. An invite link or an Owner can bring this account back.",
+    );
     expect(leave).not.toHaveBeenCalled();
   });
 

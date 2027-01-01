@@ -1,5 +1,6 @@
 package dev.axonia.hub.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -144,5 +145,27 @@ class JdbcHubCardsTest extends JdbcTestSupport {
                 new MapSqlParameterSource().addValue("id", id).addValue("visibility", visibility)
                         .addValue("tagline", "About " + name).addValue("memberCount", memberCount)
                         .addValue("badgeKey", "badges/" + id + ".png").addValue("address", address));
+    }
+
+    @Test
+    void updateLook_replacesBadgeAndAccentOfACardThatIsThere() {
+
+        sut.updateLook("hub-a", null, "#000000", Instant.parse("2026-07-28T00:00:00Z"));
+        sut.updateLook("acme", "badges/acme.png", "#000000", Instant.parse("2026-07-28T00:00:00Z"));
+
+        var card = sut.card("hub-a").orElseThrow();
+        assertThat(card.badgeKey()).isNull();
+        assertThat(card.accentColor()).isEqualTo("#000000");
+        assertThat(card.tagline()).isEqualTo("About Alpha");
+        assertThat(sut.card("acme")).isEmpty();
+    }
+
+    @Test
+    void remove_takesTheAddressWithTheCard() {
+
+        sut.remove("hub-a");
+
+        assertThat(sut.card("hub-a")).isEmpty();
+        assertThat(sut.publicCardByAddress("alpha")).isEmpty();
     }
 }

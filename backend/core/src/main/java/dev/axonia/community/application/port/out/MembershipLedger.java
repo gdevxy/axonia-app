@@ -33,6 +33,9 @@ public interface MembershipLedger {
 
     Page<MembershipRecord> page(String organizationId, Long communityId, Pageable pageable);
 
+    /** The whole roster, the newest membership first. */
+    List<MembershipRecord> newestFirst(String organizationId, Long communityId);
+
     /** The roster as bare user ids. */
     List<String> memberUserIds(String organizationId, Long communityId);
 

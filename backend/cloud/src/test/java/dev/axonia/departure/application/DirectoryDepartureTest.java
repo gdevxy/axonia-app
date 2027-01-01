@@ -57,6 +57,20 @@ class DirectoryDepartureTest extends DirectoryTestSupport {
     }
 
     @Test
+    void switchingOffLeavesNothingToBeTold() throws SQLException {
+
+        // given
+        asOwner("INSERT INTO company_space_notice (organization_id, subject, community_name, created_at) "
+                + "VALUES ('%s', '%s', 'Backend Guild', now())".formatted(company, ALICE));
+
+        // when
+        switched(ALICE, false);
+
+        // then
+        assertThat(rows("company_space_notice", "subject", company, ALICE)).isZero();
+    }
+
+    @Test
     void deletingSomebodyInTheDirectorySwitchesThemOff() throws SQLException {
 
         // when

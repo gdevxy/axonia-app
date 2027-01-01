@@ -56,6 +56,7 @@ describe("the open core's slots", () => {
       CommunitiesOpening: openSlots.CommunitiesOpening,
       OrganizationControls: openSlots.OrganizationControls,
       OrganizationDeparture: openSlots.OrganizationDeparture,
+      OrganizationNotice: openSlots.OrganizationNotice,
       CommunitiesClosing: openSlots.CommunitiesClosing,
       notificationsCard: openSlots.notificationsCard,
       InstallationVersion: openSlots.InstallationVersion,
@@ -77,6 +78,7 @@ describe("the open core's slots", () => {
       CommunitiesOpening: null,
       OrganizationControls: null,
       OrganizationDeparture: null,
+      OrganizationNotice: null,
       CommunitiesClosing: null,
       notificationsCard: null,
       InstallationVersion: null,
@@ -90,6 +92,19 @@ describe("the open core's slots", () => {
     // then
     expect(MemberRemoval).toBeNull();
     expect(OrganizationDeparture).toBeNull();
+  });
+
+  it("Self-hosted never offers to make a community a company", () => {
+    // when
+    const { OrganizationControls, OrganizationNotice, authenticatedRoutes } =
+      selfHostedEdition;
+
+    // then
+    expect(OrganizationControls).toBeNull();
+    expect(OrganizationNotice).toBeNull();
+    expect(
+      authenticatedRoutes.filter(({ path }) => path?.includes("company")),
+    ).toEqual([]);
   });
 
   it("Self-hosted offers no invite and no switch, and withholds no settings", () => {

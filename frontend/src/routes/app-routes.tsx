@@ -173,12 +173,17 @@ function AuthenticatedRouteTable({
   routes,
 }: Readonly<{ routes: RouteObject[] }>) {
   const edition = useEdition();
-  const { LinkedOrganizationGate } = edition;
+  const { LinkedOrganizationGate, OrganizationNotice } = edition;
   const table = useRoutes([
     ...createRoutesFromChildren(openRoutes(edition)),
     ...routes,
   ]);
-  return <LinkedOrganizationGate>{table}</LinkedOrganizationGate>;
+  return (
+    <LinkedOrganizationGate>
+      {table}
+      {OrganizationNotice !== null && <OrganizationNotice />}
+    </LinkedOrganizationGate>
+  );
 }
 
 function openRoutes(edition: EditionSlots): ReactNode {

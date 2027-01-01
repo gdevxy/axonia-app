@@ -4,6 +4,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.axonia.departure.api.MembershipEnded;
 import dev.axonia.departure.application.port.out.DepartureStore;
 import dev.axonia.departure.application.port.out.ReturnStore;
 import dev.axonia.departure.domain.DepartureReason;
@@ -31,6 +32,7 @@ public class DirectoryDepartures {
             case REMOVED -> departures.noteDirectory(organizationId, subject, true);
             case LEFT -> {
                 departures.record(organizationId, subject, DepartureReason.DIRECTORY);
+                eventPublisher.publishEvent(new MembershipEnded(organizationId, subject));
                 eventPublisher.publishEvent(new IdentityMembershipOutdated(organizationId, subject));
             }
             case DIRECTORY -> {

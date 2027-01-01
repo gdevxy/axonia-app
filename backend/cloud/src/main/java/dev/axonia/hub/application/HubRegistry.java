@@ -57,18 +57,29 @@ public class HubRegistry {
 
     /**
      * Updates a hub's public card facts - display name and tagline. Joins the caller's transaction so the card can
-     * never diverge from the community rename that triggered it.
+     * never diverge from the community rename that triggered it. False, with nothing written, when the Organization is
+     * a company by now: its name is its own.
      */
     @Transactional
-    public void updateCard(String id, String name, String tagline) {
-        organizationService.rename(id, name);
+    public boolean updateCard(String id, String name, String tagline) {
+        if (!organizationService.renameWhile(OrganizationKind.HUB, id, name)) {
+            return false;
+        }
         hubCards.updateTagline(id, tagline);
+        return true;
     }
 
-    /** Syncs a hub's card look and feel - badge storage key and accent color. Same contract as {@link #updateCard}. */
+    /** Syncs a hub's card look and feel - badge storage key and accent color. A company has no card to sync. */
     @Transactional
     public void updateLook(String id, String badgeKey, String accentColor) {
-        hubCards.updateLook(id, badgeKey, accentColor);
+        hubCards.updateLook(id, badgeKey, accentColor, clock.instant());
+    }
+
+    /** Takes the hub's card, and the address with it, and makes its Organization a company of this name. */
+    @Transactional
+    public void becomeCompany(String id, String name) {
+        hubCards.remove(id);
+        organizationService.convert(id, OrganizationKind.HUB, OrganizationKind.ENTERPRISE, name);
     }
 
     @Transactional

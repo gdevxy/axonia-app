@@ -12,7 +12,7 @@
 - **Roadmap:** [[docs/roadmap/0021-self-serve-social-signup-and-community-hubs]] ·
   [[docs/roadmap/0022-hub-tenant-deletion]] ·
   [[docs/roadmap/0026-shareable-community-invites]]
-- **Updated:** 2026-12-31
+- **Updated:** 2027-01-01
 
 ## Purpose
 
@@ -103,6 +103,9 @@ create" model) and the foundation the marketing landing page's call to action st
   inside.
 - **Company** - an enterprise Organization that a person opened, or that an operator provisioned. It holds as many communities as it likes and is always private.
 - **Company link** - the one invite link of a company. It works like a community's, except that a reset replaces it at once and that it can name one of the company's communities.
+- **Converting** - turning a community into a company, by its Owner.
+  It stays the same Organization, and whoever is not marked comes along.
+- **Conversion notice** - what everybody who came along is told once: the community belongs to this company now.
 - **Space** - a community or a company. A person owns at most ten, provisioned companies included.
 - **Joining** — becoming a member in one step: hub standing and community membership are
   granted together in the same act — there is no half-joined state — and the person is
@@ -177,6 +180,10 @@ create" model) and the foundation the marketing landing page's call to action st
   An Owner can switch links off altogether, which also stops the one in circulation. In a provisioned company they are off until its Owner switches them on.
 - **Follow a company link.** The page names the company, whoever invited, and the community when the link names one.
   Accepting makes the person a Member of the company and of that community. Somebody already in the company joins the community alone.
+- **Turn a community into a company.** The Owner sees everybody who would come along, newest first, names the company and marks whoever does not come along.
+  The community keeps its name, its address inside the product, its sessions and its library.
+  Its public card, its public address and every invite link are gone, and new links are on as in any company.
+  The Owner holds every permission of a company from then on, and everybody else who stays is told once.
 - **Delete a company.** An Owner deletes the company they opened by typing its name, once its company login is removed.
   All it holds goes. Its members keep their accounts, their rings and everything elsewhere.
 - **Leave, and be gone entirely.** A member leaves from the community page; that single act
@@ -252,6 +259,19 @@ create" model) and the foundation the marketing landing page's call to action st
 - **The limit on owned spaces is exact.** Opening two at the same moment never ends in eleven. Communities and companies count, provisioned ones too, wherever the person holds the Owner role directly.
 - **Names may repeat.** Two companies, or two private communities, can carry the same name, and neither opening nor renaming one tells that another has it.
 - **A failed opening leaves nothing.** The identity provider is told first, and what it already made is removed again when the rest fails, at once or within minutes.
+- **A conversion happens as a whole or not at all.** When the identity provider cannot say who belongs, or anything fails on the way, the community is as it was.
+- **Nobody comes along unseen.** When somebody belongs to the community whom the Owner had not been shown, nothing changes and the Owner gets the new list.
+  Somebody who left in the meantime is no reason to stop.
+- **Nobody gets in by a trace.** Whoever only the identity provider still lists has left, and becomes no member of the company.
+- **A conversion and everything else that changes the community wait for each other.** A join, an invite, a new link or a deletion that comes second finds a company, and is answered as if the community had never been there.
+  A removal that comes second removes from the company.
+  Leaving the community that comes second leaves the community alone, as in any company.
+- **The company's name is its own.** Renaming the community changes the community, also when both happen at once.
+- **A converted community counts as opened by a person.** Its Owner can delete the company, and owns as many spaces as before.
+- **An old link and an old public address answer like ones that never existed.**
+- **The identity provider follows a conversion.** It is told the name and who is out once everything is saved.
+  What it misses undoes nothing, and whoever is out is taken off there by the sweep that runs every 15 minutes.
+- **A conversion notice is there until it is seen.** Leaving, being removed, being switched off by the directory and being erased take it away, and somebody who joins later has none.
 - **A company is deleted here first.** It is gone for everybody when the deletion is committed, and from the list of whoever belonged to it. The identity provider follows, and is asked again until it has.
   Only the current company, only by an Owner, only one that somebody opened, and only without a connection of any status. What a directory pushed goes with the company.
 - **An account goes along only when nothing else is left of it.** Somebody who exists only through the login of that company loses their account and ring with it. A login of their own, a password or another membership keeps it, and when that cannot be read nothing is deleted.
@@ -323,7 +343,7 @@ create" model) and the foundation the marketing landing page's call to action st
 This context owns **hub lifecycle (create, join, accept-an-invite), discovery, the public
 preview, the hub's own public card, and the invite links themselves** - the self-serve doors
 into the product, including its first own aggregate, the invite link.
-It also owns **opening and deleting a company, and the company's link**, which share those doors.
+It also owns **opening and deleting a company, turning a community into one, and the company's link**, which share those doors.
 It deliberately does **not** own:
 
 - **What an Organization *is*** - the registry, the isolation boundary, and kind as facts:

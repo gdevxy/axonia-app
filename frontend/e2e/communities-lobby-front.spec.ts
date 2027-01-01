@@ -205,7 +205,11 @@ for (const viewport of [
   }) => {
     // given
     await page.setViewportSize(viewport);
-    await visitLobby(page, crowd, "210 sessions held, 20 communities");
+    await visitLobby(
+      page,
+      crowd,
+      "210 sessions held, 20 communities, one memory",
+    );
     await expect(strandNames(page).getByRole("list")).toHaveCSS("opacity", "1");
 
     // when

@@ -91,4 +91,30 @@ class HubMemberDataEraserTest extends CloudFootprintTestSupport {
         return jdbc.queryForObject("SELECT revoked_at IS NOT NULL FROM community_invite WHERE code = :code",
                 Map.of("code", code), Boolean.class);
     }
+
+    @Test
+    void aNoticeGoesWithThePersonItIsMeantForAndInThisOrganizationAlone() {
+
+        // given
+        seedNotice(ORG, TARGET);
+        seedNotice(ORG, NEIGHBOUR);
+        seedNotice(OTHER_ORG, TARGET);
+
+        // when
+        var counts = eraser.erase(MemberErasure.builder().organizationId(ORG).userId(TARGET).surrogateId(SURROGATE)
+                .erasedAt(ERASED_AT).build());
+
+        // then
+        assertThat(counts.deleted()).isOne();
+        assertThat(jdbc.queryForList("SELECT organization_id || '/' || subject FROM company_space_notice", Map.of(),
+                String.class)).containsExactlyInAnyOrder(ORG + "/" + NEIGHBOUR, OTHER_ORG + "/" + TARGET);
+    }
+
+    private void seedNotice(String org, String subject) {
+
+        jdbc.update("INSERT INTO organization (id, name, kind, created_at, updated_at) VALUES (:org, 'Northwind', "
+                + "'ENTERPRISE', now(), now()) ON CONFLICT (id) DO NOTHING", Map.of("org", org));
+        jdbc.update("INSERT INTO company_space_notice (organization_id, subject, community_name, created_at) "
+                + "VALUES (:org, :subject, 'Platform Guild', now())", Map.of("org", org, "subject", subject));
+    }
 }

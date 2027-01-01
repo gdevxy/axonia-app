@@ -94,16 +94,24 @@ class KeycloakHubOrganizationsAdapter implements IdentityOrganizations {
         } catch (HttpClientErrorException.Conflict alreadyMember) {
             // Join is idempotent: the user is already a member - the desired end state holds.
         } catch (HttpClientErrorException.BadRequest | HttpClientErrorException.NotFound refused) {
-            if (accountExists(userSubject)) {
-                throw refused;
+            if (isAccountGone(userSubject)) {
+                throw new ConflictException("account_gone", "This account no longer exists.");
             }
-            throw new ConflictException("account_gone", "This account no longer exists.");
+            throw refused;
         }
     }
 
-    private boolean accountExists(String userSubject) {
-        return isThere(restClient.get().uri("/admin/realms/{realm}/users/{userId}", props.realm(), userSubject),
+    @Override
+    public boolean isAccountGone(String userSubject) {
+        return !isThere(restClient.get().uri("/admin/realms/{realm}/users/{userId}", props.realm(), userSubject),
                 "GET user");
+    }
+
+    @Override
+    public List<String> memberSubjects(String alias) {
+        return findByAlias(alias).map(org -> (String) org.get("id"))
+                .map(new KeycloakOrganizationMembers(restClient, props.realm())::all).orElse(List.of()).stream()
+                .map(member -> (String) member.get("id")).toList();
     }
 
     @Override

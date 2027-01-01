@@ -85,12 +85,19 @@ class JdbcHubCards implements HubCards {
 
     @Override
     public void updateTagline(String organizationId, String tagline) {
-        repository.save(entity(organizationId).toBuilder().tagline(tagline).build());
+        var card = repository.findById(organizationId)
+                .orElseThrow(() -> new IllegalStateException("Hub card vanished from the registry: " + organizationId));
+        repository.save(card.toBuilder().tagline(tagline).build());
     }
 
     @Override
-    public void updateLook(String organizationId, String badgeKey, String accentColor) {
-        repository.save(entity(organizationId).toBuilder().badgeKey(badgeKey).accentColor(accentColor).build());
+    public void updateLook(String organizationId, String badgeKey, String accentColor, Instant at) {
+        repository.updateLook(organizationId, badgeKey, accentColor, at);
+    }
+
+    @Override
+    public void remove(String organizationId) {
+        repository.deleteById(organizationId);
     }
 
     @Override
@@ -101,11 +108,6 @@ class JdbcHubCards implements HubCards {
     @Override
     public void decrementMemberCount(String organizationId, Instant at) {
         repository.decrementMemberCount(organizationId, at);
-    }
-
-    private HubCardEntity entity(String id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Hub card vanished from the registry: " + id));
     }
 
     private Optional<HubCard> one(String sql, Map<String, ?> params) {

@@ -30,6 +30,12 @@ public interface DepartureStore {
     /** Never waits: a record somebody else is changing stays due, and telling twice is harmless. */
     void identityProviderTold(String organizationId, String subject);
 
+    /**
+     * For somebody whose account is gone: no departure of theirs is kept, except one a directory decided, which goes
+     * when the directory's own record of them does. Never waits either, and what it leaves stays due.
+     */
+    void forget(String organizationId, String subject);
+
     /** Replaces whatever was recorded before, a return included, and leaves the identity provider to be told. */
     void record(String organizationId, String subject, DepartureReason reason);
 

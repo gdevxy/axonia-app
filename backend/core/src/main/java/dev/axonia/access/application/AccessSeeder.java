@@ -3,6 +3,7 @@ package dev.axonia.access.application;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,18 @@ public class AccessSeeder implements AccessSeeding {
         seedAccess(organizationId, FoundingRoles.ofAnOrganization(owner));
     }
 
+    /** What an Owner was granted beside the catalogue stays: a permission is only ever added here. */
+    @Override
+    @Transactional
+    public void completeEnterpriseAccess(String organizationId) {
+        var owner = systemRole(organizationId, OWNER_ROLE_NAME);
+        roleStore.save(owner.toBuilder().description(FoundingRoles.OWNER_OF_AN_ORGANIZATION).permissions(Stream
+                .concat(owner.permissions().stream(), permissionsFor(organizationId).stream()).distinct().toList())
+                .build());
+        roleStore.save(systemRole(organizationId, MEMBER_ROLE_NAME).toBuilder()
+                .description(FoundingRoles.MEMBER_OF_AN_ORGANIZATION).build());
+    }
+
     /**
      * Seed a fresh Organization's two system roles as {@code roles} describes them, and bind its Owner. The Owner role
      * carries every permission that applies in the Organization, so its registry row must already exist.
@@ -73,8 +86,7 @@ public class AccessSeeder implements AccessSeeding {
     @Override
     @Transactional
     public boolean ensureGroupOwner(String organizationId, OwnerBinding.Group group) {
-        var owner = roleStore.findByName(organizationId, OWNER_ROLE_NAME)
-                .orElseThrow(() -> new NotFoundException("Owner role missing for organization: " + organizationId));
+        var owner = systemRole(organizationId, OWNER_ROLE_NAME);
         if (bindingStore.exists(organizationId, group.subjectType(), group.subjectId(), owner.id())) {
             return false;
         }
@@ -95,8 +107,7 @@ public class AccessSeeder implements AccessSeeding {
         if (alreadyBound) {
             return false;
         }
-        var member = roleStore.findByName(organizationId, MEMBER_ROLE_NAME)
-                .orElseThrow(() -> new NotFoundException("Member role missing for hub: " + organizationId));
+        var member = systemRole(organizationId, MEMBER_ROLE_NAME);
         bindingStore.save(SubjectBinding.builder().organizationId(organizationId).subjectType("USER").subjectId(subject)
                 .subjectLabel(subjectLabel).roleId(member.id()).build());
         return true;
@@ -121,6 +132,11 @@ public class AccessSeeder implements AccessSeeding {
                 .filter(b -> "USER".equals(b.subjectType()) && subject.equals(b.subjectId())).toList();
         bindings.forEach(bindingStore::delete);
         return !bindings.isEmpty();
+    }
+
+    private RoleDefinition systemRole(String organizationId, String name) {
+        return roleStore.findByName(organizationId, name)
+                .orElseThrow(() -> new NotFoundException(name + " role missing for organization: " + organizationId));
     }
 
     private List<String> permissionsFor(String organizationId) {

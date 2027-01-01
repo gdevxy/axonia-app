@@ -184,4 +184,15 @@ class JdbcMembershipLedgerTest {
         assertThat(actual).isEmpty();
         verifyNoInteractions(membershipRepository);
     }
+
+    @Test
+    void newestFirst_keepsTheOrderOfTheRepository() {
+
+        // given
+        when(membershipRepository.findByOrganizationIdAndCommunityIdOrderByCreatedAtDescIdDesc("default", 1L))
+                .thenReturn(List.of(JdbcMembershipLedger.toEntity(STORED)));
+
+        // when / then
+        assertThat(sut.newestFirst("default", 1L)).containsExactly(STORED);
+    }
 }

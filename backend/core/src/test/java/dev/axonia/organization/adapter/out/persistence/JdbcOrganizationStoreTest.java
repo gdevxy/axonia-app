@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.OrganizationLifecycleState;
 import dev.axonia.organization.api.OrganizationRegistration;
+import dev.axonia.organization.domain.KindChange;
 import dev.axonia.organization.domain.RegistryEntry;
 import dev.axonia.organization.domain.RegistryEntryMother;
 
@@ -170,5 +171,19 @@ class JdbcOrganizationStoreTest {
                 .lifecycleState(STORED.lifecycleState()).closedAt(STORED.closedAt()).closedBy(STORED.closedBy())
                 .communicationsEnabled(STORED.communicationsEnabled()).createdAt(STORED.createdAt())
                 .updatedAt(STORED.updatedAt()).build();
+    }
+
+    @Test
+    void writingTheKindOrANameForOneKindAnswersTheAffectedRowCount() {
+
+        // given
+        var at = Instant.parse("2026-07-25T10:00:00Z");
+        when(repository.renameWhile(OrganizationKind.HUB, "acme", "Acme", at)).thenReturn(1);
+        var change = new KindChange(OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Acme");
+        when(repository.convert("acme", change, at)).thenReturn(1);
+
+        // when / then
+        assertThat(sut.renameWhile(OrganizationKind.HUB, "acme", "Acme", at)).isEqualTo(1);
+        assertThat(sut.convert("acme", change, at)).isEqualTo(1);
     }
 }

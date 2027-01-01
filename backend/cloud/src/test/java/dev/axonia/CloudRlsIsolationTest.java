@@ -490,4 +490,32 @@ class CloudRlsIsolationTest {
             }
         }
     }
+
+    @Test
+    @IsolationProbe("company_space_notice")
+    void aCompanyNoticeIsTenantIsolated() throws Exception {
+        try (var c = asApp(); var s = c.createStatement()) {
+            // given
+            s.execute("SET app.current_org = 'rls-notice'");
+            s.execute("INSERT INTO organization (id, name, kind, created_at, updated_at)"
+                    + " VALUES ('rls-notice','Northwind','ENTERPRISE', now(), now())");
+            s.execute("INSERT INTO company_space_notice (organization_id, subject, community_name, created_at)"
+                    + " VALUES ('rls-notice', 'alice', 'Platform Guild', now())");
+            s.execute("SET app.current_org = 'acme'");
+
+            // when
+            int deleted = s.executeUpdate("DELETE FROM company_space_notice WHERE organization_id='rls-notice'");
+
+            // then
+            assertThat(deleted).isZero();
+            try (var rs = s
+                    .executeQuery("SELECT count(*) FROM company_space_notice WHERE organization_id='rls-notice'")) {
+                rs.next();
+                assertThat(rs.getInt(1)).isZero();
+            }
+            assertThatThrownBy(() -> s.execute("INSERT INTO company_space_notice (organization_id, subject,"
+                    + " community_name, created_at) VALUES ('rls-notice', 'bob', 'Platform Guild', now())"))
+                    .hasMessageContaining("row-level security");
+        }
+    }
 }

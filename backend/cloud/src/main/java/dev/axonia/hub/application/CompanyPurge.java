@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.axonia.access.api.OrganizationOwners;
 import dev.axonia.broker.api.CompanyLogins;
 import dev.axonia.broker.api.IdentityOrganizationRemovals;
+import dev.axonia.community.api.CommunityProvisioning;
 import dev.axonia.hub.application.port.out.CompanySpaces;
 import dev.axonia.organization.api.OrganizationKind;
 import dev.axonia.organization.api.OrganizationRegistry;
@@ -26,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class CompanyPurge {
 
+    private final CommunityProvisioning communities;
     private final OrganizationRegistry organizations;
     private final OrganizationOwners owners;
     private final CompanySpaces companySpaces;
@@ -36,6 +38,7 @@ class CompanyPurge {
     @Transactional
     public void purge(String company, String typedName) {
 
+        communities.hold(company);
         companyLogins.hold(company);
         var organization = organizations.lockMembership(company);
         if (!owners.callerHoldsOwnerRole(company)) {

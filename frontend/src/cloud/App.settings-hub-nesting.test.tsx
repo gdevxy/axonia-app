@@ -104,6 +104,10 @@ vi.mock("@/cloud/features/companies/api/use-company", () => ({
   useIsOwner: () => false,
   useMayInviteColleagues: () => false,
 }));
+vi.mock("@/cloud/features/companies/api/use-company-notice", () => ({
+  useCompanyNotice: () => ({ data: null }),
+  useCloseCompanyNotice: () => ({ mutate: vi.fn() }),
+}));
 
 // Everything the two trees below reach that is not already stubbed above. A real App render
 // pulls the whole shell in with the page, and every unstubbed query in it goes to the

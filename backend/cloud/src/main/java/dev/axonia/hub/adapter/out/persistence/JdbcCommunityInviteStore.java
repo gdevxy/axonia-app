@@ -62,6 +62,12 @@ class JdbcCommunityInviteStore implements CommunityInviteStore {
 
     @Override
     @Transactional
+    public void deleteAll(String organizationId) {
+        repository.deleteByOrganizationId(organizationId);
+    }
+
+    @Override
+    @Transactional
     public boolean consumeUse(Long inviteId) {
         return repository.consumeUse(inviteId) != 0;
     }

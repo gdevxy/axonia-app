@@ -25,7 +25,9 @@ import org.testcontainers.containers.GenericContainer;
 
 import dev.axonia.SharedKeycloak;
 import dev.axonia.broker.api.IdentityOrganizations;
+import dev.axonia.hub.application.CommunityConversion;
 import dev.axonia.hub.application.CompanyService;
+import dev.axonia.hub.application.ConversionRequest;
 import dev.axonia.hub.application.CreateHubRequest;
 import dev.axonia.hub.application.HubService;
 import dev.axonia.hub.application.OpenCompanyRequest;
@@ -57,6 +59,9 @@ class HubKeycloakIntegrationTest {
 
     @Autowired
     private HubService hubs;
+
+    @Autowired
+    private CommunityConversion conversion;
 
     @Autowired
     private JsonMapper jsonMapper;
@@ -186,6 +191,27 @@ class HubKeycloakIntegrationTest {
     }
 
     @Test
+    void aConvertedCommunityKeepsItsSessionsAndTakesNobodyAlongUnseen() throws Exception {
+        // given - bob is a member at Keycloak alone
+        signIn("alice");
+        var id = hubs.create(new CreateHubRequest("Platform Guild", null, HubVisibility.PRIVATE)).id();
+        identityOrganizations.addMember(identityOrganizations.ensureHubOrganization(id, "Platform Guild"),
+                userId("bob"));
+        assertThat(identityOrganizations.memberSubjects(id)).containsExactlyInAnyOrder(userId("alice"), userId("bob"));
+        signIn("alice", id);
+
+        // when
+        conversion.convert(id, new ConversionRequest("Northwind", Set.of(userId("alice")), Set.of()));
+
+        // then
+        assertThat(identityOrganizations.memberSubjects(id)).containsExactly(userId("alice"));
+        assertThat(orgClaim(passwordGrantToken("alice", "openid organization:" + id))).isEqualTo(id);
+        assertThat(orgClaim(passwordGrantToken("bob", "openid organization:" + id))).isNull();
+        assertThat(jsonMapper.readTree(admin("GET", "/organizations?q=alias:" + id, null).body()).get(0)
+                .get("description").asString()).isEqualTo("Northwind");
+    }
+
+    @Test
     void anOrganizationMayTakeANameAnotherHas() throws Exception {
         // given
         identityOrganizations.createFreshHubOrganization("it-first", "Southwind");
@@ -231,7 +257,16 @@ class HubKeycloakIntegrationTest {
     }
 
     private void signIn(String username) throws Exception {
-        var jwt = Jwt.withTokenValue("token-" + username).header("alg", "none").subject(userId(username)).build();
+        signIn(username, null);
+    }
+
+    private void signIn(String username, String organizationId) throws Exception {
+        var jwt = Jwt.withTokenValue("token-" + username).header("alg", "none").subject(userId(username))
+                .claims(claims -> {
+                    if (organizationId != null) {
+                        claims.put("org", organizationId);
+                    }
+                }).build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
     }
 

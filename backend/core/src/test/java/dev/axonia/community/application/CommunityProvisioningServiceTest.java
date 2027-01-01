@@ -48,6 +48,16 @@ class CommunityProvisioningServiceTest {
     private static final Instant UPDATED_AT = Instant.parse("2026-07-05T10:00:01Z");
 
     @Test
+    void hold_holdsTheCommunitiesOfThatOrganization() {
+
+        // when
+        sut.hold("acme");
+
+        // then
+        verify(communityStore).hold("acme");
+    }
+
+    @Test
     void enroll_joinsAnActiveCommunityAsAMember() {
 
         // given

@@ -39,6 +39,19 @@ public interface OrganizationRegistry {
     /** Renames an Organization, joining the caller's transaction. The row must exist. */
     void rename(String id, String name);
 
+    /**
+     * The same for a caller whose name counts only while the Organization is of {@code kind}: false, and nothing
+     * written, when it is of another kind by now.
+     */
+    boolean renameWhile(OrganizationKind kind, String id, String name);
+
+    /**
+     * Turns an Organization of kind {@code from} into one of kind {@code to} under a name of its own. Its id, and so
+     * everything that refers to it, stays. The caller holds {@link #lockMembership} and knows that it is of kind
+     * {@code from}.
+     */
+    void convert(String id, OrganizationKind from, OrganizationKind to, String name);
+
     /** Removes an Organization's registry row, refusing one of another kind than {@code kind}. */
     void delete(String id, OrganizationKind kind);
 }

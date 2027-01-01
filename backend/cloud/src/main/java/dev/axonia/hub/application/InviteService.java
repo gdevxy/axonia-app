@@ -21,7 +21,9 @@ import dev.axonia.hub.domain.InviteCodes;
 import dev.axonia.identity.api.ClaimsReader;
 import dev.axonia.identity.api.UserDirectory;
 import dev.axonia.media.api.MediaLinks;
+import dev.axonia.organization.api.Organization;
 import dev.axonia.organization.api.OrganizationKind;
+import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.organization.api.Organizations;
 import dev.axonia.shared.api.error.ConflictException;
 import dev.axonia.shared.api.error.ForbiddenException;
@@ -41,6 +43,7 @@ public class InviteService {
     private final CommunityInviteStore inviteStore;
     private final CommunityInviteAccess inviteAccess;
     private final Organizations organizations;
+    private final OrganizationRegistry registry;
     private final ClaimsReader claimsReader;
     private final UserDirectory userDirectory;
     private final HubCards hubCards;
@@ -55,6 +58,7 @@ public class InviteService {
         if (!inviteAccess.canInviteMembers(slug, claims.userId())) {
             throw new ForbiddenException("Invite capability required");
         }
+        holdHub(slug);
         var expiresAt = request.expiresInDays() == null
                 ? null
                 : Instant.now().plus(Duration.ofDays(request.expiresInDays()));
@@ -82,6 +86,7 @@ public class InviteService {
     @Transactional
     public void revoke(String slug, Long id) {
         requireOwnHub(slug);
+        holdHub(slug);
         var claims = claimsReader.read();
         var invite = inviteStore.find(slug, id).orElseThrow(() -> new NotFoundException("Invite not found: " + id));
         if (!invite.createdBy().equals(claims.userId()) && !inviteAccess.isOrganizer(slug, claims.userId())) {
@@ -131,7 +136,16 @@ public class InviteService {
         if (!current.id().equals(slug)) {
             throw new NotFoundException("Hub not found: " + slug);
         }
-        if (current.kind() != OrganizationKind.HUB) {
+        requireHub(current);
+    }
+
+    /** Asked again under the lock: no link is written or changed once the hub has become a company. */
+    private void holdHub(String slug) {
+        requireHub(registry.lockMembership(slug));
+    }
+
+    private static void requireHub(Organization organization) {
+        if (organization.kind() != OrganizationKind.HUB) {
             throw new ConflictException("INVITES_HUB_ONLY", "Invite links exist only in self-serve communities");
         }
     }

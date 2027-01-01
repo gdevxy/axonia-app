@@ -36,7 +36,10 @@ public interface HubCards {
 
     void updateTagline(String organizationId, String tagline);
 
-    void updateLook(String organizationId, String badgeKey, String accentColor);
+    /** Nothing to do where there is no card any more. */
+    void updateLook(String organizationId, String badgeKey, String accentColor, Instant at);
+
+    void remove(String organizationId);
 
     void incrementMemberCount(String organizationId, Instant at);
 

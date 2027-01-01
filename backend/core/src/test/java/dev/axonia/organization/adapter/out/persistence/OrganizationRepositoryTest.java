@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import dev.axonia.CoreJdbcTestSupport;
 import dev.axonia.organization.api.OrganizationKind;
+import dev.axonia.organization.domain.KindChange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -114,5 +115,30 @@ class OrganizationRepositoryTest extends CoreJdbcTestSupport {
 
         // then: no row exists to update; the caller uses this to fail loudly rather than silently no-op
         assertThat(affected).isZero();
+    }
+
+    @Test
+    void convert_writesKindAndNameAndANameForTheFormerKindNoLongerApplies() {
+
+        // given
+        repository.save(OrganizationEntityMother.any().id("hub-k").kind(OrganizationKind.HUB).isNew(true).build());
+        var stampedAt = Instant.parse("2026-08-01T09:30:00Z");
+
+        // when
+        var renamed = repository.renameWhile(OrganizationKind.HUB, "hub-k", "Rustaceans", stampedAt);
+        var change = new KindChange(OrganizationKind.HUB, OrganizationKind.ENTERPRISE, "Northwind");
+        var changed = repository.convert("hub-k", change, stampedAt);
+        var changedAgain = repository.convert("hub-k", change, stampedAt);
+        var renamedAgain = repository.renameWhile(OrganizationKind.HUB, "hub-k", "Rustaceans", stampedAt);
+
+        // then
+        assertThat(renamed).isEqualTo(1);
+        assertThat(changed).isEqualTo(1);
+        assertThat(changedAgain).isZero();
+        assertThat(renamedAgain).isZero();
+        var reloaded = repository.findById("hub-k").orElseThrow();
+        assertThat(reloaded.getName()).isEqualTo("Northwind");
+        assertThat(reloaded.getKind()).isEqualTo(OrganizationKind.ENTERPRISE);
+        assertThat(reloaded.getUpdatedAt()).isEqualTo(stampedAt);
     }
 }

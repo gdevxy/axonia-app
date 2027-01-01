@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 
 import dev.axonia.PurgerTestSupport;
 import dev.axonia.media.api.MediaStorage;
@@ -15,6 +16,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 class HeroThumbnailPurgerTest extends PurgerTestSupport {
@@ -36,6 +38,20 @@ class HeroThumbnailPurgerTest extends PurgerTestSupport {
         reset(mediaStorage);
     }
 
+    /** Object storage has no rollback, so nothing is deleted there for a purge that does not commit. */
+    @Test
+    void storedImagesStayUntilThePurgeIsCommitted() {
+
+        // given
+        seedThumbnail(ORG, 0, "communities/7/roundup/a.jpg");
+
+        // when
+        purger.purge(ORG);
+
+        // then
+        verifyNoInteractions(mediaStorage);
+    }
+
     @Test
     void purgeRemovesEveryThumbnailAndItsStoredImage() {
 
@@ -45,6 +61,7 @@ class HeroThumbnailPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count(ORG)).isZero();
@@ -61,6 +78,7 @@ class HeroThumbnailPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count(ORG)).isZero();
@@ -78,6 +96,7 @@ class HeroThumbnailPurgerTest extends PurgerTestSupport {
 
         // when
         purger.purge(ORG);
+        TransactionSynchronizationUtils.triggerAfterCommit();
 
         // then
         assertThat(count(ORG)).isZero();

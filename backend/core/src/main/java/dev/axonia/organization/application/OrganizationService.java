@@ -14,6 +14,7 @@ import dev.axonia.organization.api.OrganizationRegistry;
 import dev.axonia.organization.api.spi.OrganizationWriteGate;
 import dev.axonia.organization.application.port.out.OrganizationContext;
 import dev.axonia.organization.application.port.out.OrganizationStore;
+import dev.axonia.organization.domain.KindChange;
 import dev.axonia.organization.domain.RegistryEntry;
 import dev.axonia.shared.api.error.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -90,6 +91,20 @@ public class OrganizationService implements OrganizationRegistry {
     public void rename(String id, String name) {
         if (store.rename(id, name, clock.instant()) == 0) {
             throw new IllegalStateException("Organization vanished from the registry: " + id);
+        }
+    }
+
+    @Override
+    @Transactional
+    public boolean renameWhile(OrganizationKind kind, String id, String name) {
+        return store.renameWhile(kind, id, name, clock.instant()) > 0;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void convert(String id, OrganizationKind from, OrganizationKind to, String name) {
+        if (store.convert(id, new KindChange(from, to, name), clock.instant()) == 0) {
+            throw new IllegalStateException("Organization is not of kind " + from + ": " + id);
         }
     }
 
