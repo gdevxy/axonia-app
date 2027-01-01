@@ -181,6 +181,31 @@ class RenamingAgainstDeletionTest extends ConversionTestSupport {
         assertThat(rowsPerTable(id)).isEmpty();
     }
 
+    /** The kind is read while the company is still there, and goes once the company's deletion is committed. */
+    @Test
+    void deletingAKindThatMeetsTheCompanysDeletionFindsNoKind() throws SQLException {
+
+        // given
+        var id = openedCompany();
+        var unused = kinds.create(new CreateKindRequest("Chapter")).id();
+        var late = new CompletableFuture<CompletableFuture<Void>>();
+
+        // when
+        transactions.executeWithoutResult(_ -> {
+            jdbc.queryForList("SELECT id FROM community_kind WHERE id = :id FOR UPDATE", Map.of("id", unused),
+                    Long.class);
+            late.complete(elsewhere(OLIVIA, id, () -> kinds.delete(unused, null)));
+            awaitWaiting(1);
+            companyDeletion.delete(id, NORTHWIND);
+        });
+        settled(late.join());
+
+        // then
+        assertThat(failureOf(late.join())).isInstanceOf(NotFoundException.class)
+                .hasMessage("Kind not found: " + unused);
+        assertThat(rowsPerTable(id)).isEmpty();
+    }
+
     /** Starts {@code other} once the membership lock is held, and goes on when the other one waits. */
     private CompletableFuture<CompletableFuture<Void>> whenTheLockIsFirstTaken(String id, String subject,
             Runnable other) {

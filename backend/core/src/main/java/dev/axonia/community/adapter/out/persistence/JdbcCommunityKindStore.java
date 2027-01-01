@@ -3,11 +3,15 @@ package dev.axonia.community.adapter.out.persistence;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.axonia.community.application.port.out.CommunityKindStore;
 import dev.axonia.community.domain.CommunityKindRecord;
+import dev.axonia.shared.api.error.ConflictException;
+import dev.axonia.shared.api.error.NotFoundException;
 import lombok.RequiredArgsConstructor;
 
 @Component
@@ -43,13 +47,32 @@ public class JdbcCommunityKindStore implements CommunityKindStore {
     @Transactional
     public CommunityKindRecord save(CommunityKindRecord kind) {
 
-        return toRecord(communityKindRepository.save(toEntity(kind)));
+        try {
+            return toRecord(communityKindRepository.save(toEntity(kind)));
+        } catch (OptimisticLockingFailureException lostRace) {
+            throw lost(kind);
+        }
     }
 
     @Override
     public void delete(CommunityKindRecord kind) {
 
-        communityKindRepository.delete(toEntity(kind));
+        try {
+            communityKindRepository.delete(toEntity(kind));
+        } catch (OptimisticLockingFailureException lostRace) {
+            throw lost(kind);
+        } catch (DataIntegrityViolationException stillUsed) {
+            throw new ConflictException("KIND_IN_USE",
+                    "Kind is in use; a reassignment target is required to delete it");
+        }
+    }
+
+    private RuntimeException lost(CommunityKindRecord kind) {
+
+        return communityKindRepository.existsById(kind.getId())
+                ? new ConflictException("CONCURRENT_UPDATE",
+                        "Someone else changed this at the same time. Reload and try again.")
+                : new NotFoundException("Kind not found: " + kind.getId());
     }
 
     static CommunityKindRecord toRecord(CommunityKindEntity e) {

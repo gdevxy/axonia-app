@@ -13,6 +13,7 @@ import {
   useUpdateCommunity,
 } from "@/features/community/api/use-communities";
 import { useCommunityKinds } from "@/features/community/api/use-community-kinds";
+import { communityErrorMessage } from "@/features/community/community-errors";
 import {
   type Community,
   HUB_COMMUNITY_NAME_MAX_LENGTH,
@@ -41,8 +42,8 @@ export function CommunityForm({ community, onCreated }: Readonly<Props>) {
   const { data: organization } = useCurrentOrganization();
 
   const editing = Boolean(community);
+  const mutation = editing ? update : create;
   const disabled = name.trim() === "" || kindId === null;
-  const hasError = create.isError || update.isError;
   const kindOptions = (kinds.data ?? []).map((kind) => ({
     id: kind.id,
     label: kind.label,
@@ -55,7 +56,6 @@ export function CommunityForm({ community, onCreated }: Readonly<Props>) {
     }
     const input = { name, kindId, description };
     const onSuccess = (saved: Community) => onCreated(saved.slug);
-    const mutation = editing ? update : create;
     mutation.mutate(input, { onSuccess });
   }
 
@@ -103,7 +103,10 @@ export function CommunityForm({ community, onCreated }: Readonly<Props>) {
         {editing ? "Save" : "Create"}
       </Button>
 
-      <FormError error={hasError} />
+      <FormError
+        error={mutation.isError}
+        message={communityErrorMessage(mutation.error)}
+      />
     </form>
   );
 }

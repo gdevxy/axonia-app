@@ -9,6 +9,7 @@ import {
 } from "@/features/community/api/use-communities";
 import { useCommunityKinds } from "@/features/community/api/use-community-kinds";
 import { CommunityForm } from "@/features/community/ui/CommunityForm";
+import { ApiError } from "@/lib/api-client";
 
 vi.mock("@/features/community/api/use-communities", () => ({
   useCreateCommunity: vi.fn(),
@@ -119,6 +120,23 @@ describe("CommunityForm (edit)", () => {
 
     // then
     expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("says to reload when someone else saved the community first", () => {
+    // given
+    mockUseUpdate.mockReturnValue({
+      mutate: vi.fn(),
+      isError: true,
+      error: new ApiError(409, "x", "CONCURRENT_UPDATE"),
+    } as never);
+
+    // when
+    render(<CommunityForm community={community} onCreated={vi.fn()} />);
+
+    // then
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Someone else changed this at the same time. Reload the page before trying again.",
+    );
   });
 
   it("caps the name at the hub card limit inside a hub organization", () => {

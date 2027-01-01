@@ -25,6 +25,18 @@ describe("communityErrorMessage", () => {
     );
   });
 
+  it("says to reload when someone else saved first", () => {
+    // when
+    const actual = communityErrorMessage(
+      new ApiError(409, "x", "CONCURRENT_UPDATE"),
+    );
+
+    // then
+    expect(actual).toBe(
+      "Someone else changed this at the same time. Reload the page before trying again.",
+    );
+  });
+
   it("falls back to a friendly generic message for unknown errors", () => {
     // when
     const actual = communityErrorMessage(new Error("boom"));

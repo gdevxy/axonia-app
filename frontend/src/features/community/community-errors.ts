@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
     "Promote another organizer first. A community always needs one.",
   COMMUNITY_ARCHIVED: "This community is archived and read-only.",
   SLUG_TAKEN: "A community with a similar name already exists. Try another.",
+  CONCURRENT_UPDATE:
+    "Someone else changed this at the same time. Reload the page before trying again.",
   KIND_EXISTS: "That kind already exists in the vocabulary.",
   KIND_IN_USE:
     "Communities still use this kind. Choose where to move them first.",
