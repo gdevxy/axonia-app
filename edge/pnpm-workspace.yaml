@@ -2,3 +2,6 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+# miniflare pins an older ws; drop this once it asks for 8.23.4 or newer.
+overrides:
+  "miniflare>ws": 8.23.4
